@@ -309,6 +309,12 @@
 
 /* ───────────── Settings page ───────────── */
 
+/* Sticky at the bottom of .settings-modal-pane's own scrollport (the nearest
+   scrolling ancestor) so Save never scrolls out of view on a long page — the
+   same problem the modal variant (.ps-foot above) never had, since there
+   it's a pinned flex sibling of the scrollable body instead of trailing
+   content at the end of one long scroll. A background is required: sticky
+   content still paints over whatever scrolls underneath it. */
 .ps-pane-foot {
   display: flex;
   align-items: center;
@@ -316,6 +322,10 @@
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
+  position: sticky;
+  bottom: 0;
+  background: var(--surface-2, #ffffff);
+  z-index: 1;
 }
 .ps-pane-lede {
   margin: 0 0 16px;
