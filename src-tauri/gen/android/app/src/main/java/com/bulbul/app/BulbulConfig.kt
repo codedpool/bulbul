@@ -101,9 +101,37 @@ object BulbulConfig {
     fun localIdleUnloadMinutes(context: Context): Int =
         read(context)?.optInt("local_idle_unload_minutes", 5) ?: 5
 
-    /// Retry on Groq when the on-device model can't transcribe (needs a key).
+    /// Retry on Groq when the chosen STT provider (local or a custom server)
+    /// can't transcribe (needs a key).
     fun cloudFallback(context: Context): Boolean =
         read(context)?.optBoolean("stt_cloud_fallback", true) ?: true
+
+    /// The user's own OpenAI-compatible transcription server — only read
+    /// when sttProvider() is "openai_compatible". Mirrors config.rs's
+    /// stt_endpoint_url/model/key (empty string defaults, same as desktop).
+    fun sttEndpointUrl(context: Context): String =
+        read(context)?.optString("stt_endpoint_url", "").orEmpty().trim()
+
+    fun sttEndpointModel(context: Context): String =
+        read(context)?.optString("stt_endpoint_model", "").orEmpty().trim()
+
+    fun sttEndpointKey(context: Context): String =
+        read(context)?.optString("stt_endpoint_key", "").orEmpty().trim()
+
+    /// Which LLM handles cleanup/transforms: "groq" (default) or
+    /// "openai_compatible" (the user's own server). Independent of
+    /// sttProvider(). Mirrors config.rs's LlmProvider.
+    fun llmProvider(context: Context): String =
+        read(context)?.optString("llm_provider", "groq").orEmpty().ifBlank { "groq" }
+
+    fun llmEndpointUrl(context: Context): String =
+        read(context)?.optString("llm_endpoint_url", "").orEmpty().trim()
+
+    fun llmEndpointModel(context: Context): String =
+        read(context)?.optString("llm_endpoint_model", "").orEmpty().trim()
+
+    fun llmEndpointKey(context: Context): String =
+        read(context)?.optString("llm_endpoint_key", "").orEmpty().trim()
 
     /// Whether the React wizard has finished the CURRENT onboarding pass
     /// (false again during a deliberate "Re-run setup wizard" replay).

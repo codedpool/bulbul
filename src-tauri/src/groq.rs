@@ -660,23 +660,42 @@ struct ChatResponse {
     choices: Vec<ChatChoice>,
 }
 
+/// The cleaned text, plus whether the user's own cleanup server failed and
+/// Groq stepped in to clean this dictation instead.
+pub struct Cleaned {
+    pub text: String,
+    pub fell_back_from_custom_provider: bool,
+}
+
+/// One cleanup attempt against a single [`LlmTarget`]'s model chain.
+enum CleanupAttempt {
+    Cleaned(String),
+    /// A guard (expansion/answer-back) tripped: the raw transcript is
+    /// already the right thing to use, and trying another provider
+    /// wouldn't change that — this model answered when it shouldn't have,
+    /// not that it was unreachable.
+    GuardTripped,
+    /// Every model in this target's chain failed to produce any response.
+    AllFailed,
+}
+
 pub async fn cleanup(
     cfg: &Config,
     transcript: &str,
     style_extra: Option<&str>,
     app_context: Option<&str>,
     notify: Option<&RetryNotify<'_>>,
-) -> Result<String> {
+) -> Result<Cleaned> {
     if matches!(cfg.mode, CleanupMode::Raw) {
-        return Ok(transcript.to_string());
+        return Ok(Cleaned { text: transcript.to_string(), fell_back_from_custom_provider: false });
     }
     if transcript.trim().is_empty() {
-        return Ok(String::new());
+        return Ok(Cleaned { text: String::new(), fell_back_from_custom_provider: false });
     }
     // Speech may come from a local/self-hosted model with no LLM configured;
     // use the transcript as-is instead of firing a request that can only fail.
     if !cfg.can_clean_up() {
-        return Ok(transcript.to_string());
+        return Ok(Cleaned { text: transcript.to_string(), fell_back_from_custom_provider: false });
     }
 
     let style_block = style_extra
@@ -719,31 +738,69 @@ pub async fn cleanup(
     );
 
     let user_content = format!("Raw transcript:\n{transcript}");
-    let client = shared_client();
     let target = match llm_target(cfg) {
         Ok(t) => t,
         Err(e) => {
             tracing::warn!("cleanup: LLM not usable ({e:#}); using the raw transcript");
-            return Ok(transcript.to_string());
+            return Ok(Cleaned { text: transcript.to_string(), fell_back_from_custom_provider: false });
         }
     };
-    let url = target.url.clone();
-    let chain = target.chain.clone();
     let _ = notify; // the chain fails fast to the next model; no backoff to report
 
-    // Try each model in the fallback chain (user-selected primary first). A
-    // failure — rate limit, a decommissioned model, a 5xx, a network blip —
-    // falls straight through to the next model, each of which has its own Groq
-    // rate bucket. No 30s backoff. If every model fails, inject the raw
-    // transcript so the user always gets their words. This is what turns a
-    // model deprecation from an outage into a non-event.
-    for model in &chain {
+    let using_custom = matches!(cfg.llm_provider, crate::config::LlmProvider::OpenaiCompatible);
+    match cleanup_attempt(cfg, transcript, &system, &user_content, &target).await {
+        CleanupAttempt::Cleaned(text) => Ok(Cleaned { text, fell_back_from_custom_provider: false }),
+        CleanupAttempt::GuardTripped => {
+            Ok(Cleaned { text: transcript.trim().to_string(), fell_back_from_custom_provider: false })
+        }
+        CleanupAttempt::AllFailed => {
+            // Mirrors stt::transcribe's Groq retry: the user's own cleanup
+            // server is unreachable/broken, they've opted into the fallback,
+            // and a Groq key exists — one retry on Groq rather than shipping
+            // the raw transcript when cleanup was otherwise fully able to run.
+            if using_custom && cfg.stt_cloud_fallback && cfg.has_api_key() {
+                tracing::warn!("cleanup: your cleanup server failed; retrying this dictation's cleanup on Groq");
+                let groq_target = LlmTarget {
+                    url: format!("{BASE_URL}/chat/completions"),
+                    key: cfg.groq_api_key.trim().to_string(),
+                    chain: cleanup_chain(cfg),
+                    tuned_for_groq: true,
+                };
+                if let CleanupAttempt::Cleaned(text) =
+                    cleanup_attempt(cfg, transcript, &system, &user_content, &groq_target).await
+                {
+                    return Ok(Cleaned { text, fell_back_from_custom_provider: true });
+                }
+            }
+            tracing::warn!(
+                "cleanup: all {} models in the fallback chain failed; injecting raw transcript",
+                target.chain.len()
+            );
+            Ok(Cleaned { text: transcript.trim().to_string(), fell_back_from_custom_provider: false })
+        }
+    }
+}
+
+/// One cleanup attempt against a single target's model chain (user-selected
+/// primary first). A failure — rate limit, a decommissioned model, a 5xx, a
+/// network blip — falls straight through to the next model, each of which
+/// has its own Groq rate bucket. No 30s backoff.
+async fn cleanup_attempt(
+    cfg: &Config,
+    transcript: &str,
+    system: &str,
+    user_content: &str,
+    target: &LlmTarget,
+) -> CleanupAttempt {
+    let client = shared_client();
+    let url = target.url.clone();
+    for model in &target.chain {
         let model = model.as_str();
         let request = ChatRequest {
             model,
             messages: vec![
-                ChatMessage { role: "system", content: system.clone() },
-                ChatMessage { role: "user", content: user_content.clone() },
+                ChatMessage { role: "system", content: system.to_string() },
+                ChatMessage { role: "user", content: user_content.to_string() },
             ],
             temperature: 0.2,
             reasoning_effort: target.reasoning_effort(model),
@@ -804,7 +861,7 @@ pub async fn cleanup(
             tracing::warn!(
                 "cleanup expansion guard tripped ({model}): raw_words={raw_words} cleaned_words={cleaned_words} (threshold={threshold}). Falling back to raw transcript."
             );
-            return Ok(transcript.trim().to_string());
+            return CleanupAttempt::GuardTripped;
         }
 
         // Answer-back guard: the model answered a question instead of echoing
@@ -813,19 +870,13 @@ pub async fn cleanup(
             tracing::warn!(
                 "cleanup answer-back guard tripped ({model}): raw={transcript:?} cleaned={cleaned:?}. Falling back to raw transcript."
             );
-            return Ok(transcript.trim().to_string());
+            return CleanupAttempt::GuardTripped;
         }
 
-        return Ok(cleaned);
+        return CleanupAttempt::Cleaned(cleaned);
     }
 
-    // Every model in the chain failed (all rate-limited / down / deprecated) —
-    // degrade gracefully to the raw transcript rather than failing the dictation.
-    tracing::warn!(
-        "cleanup: all {} models in the fallback chain failed; injecting raw transcript",
-        chain.len()
-    );
-    Ok(transcript.trim().to_string())
+    CleanupAttempt::AllFailed
 }
 
 /// True when the cleaned output looks like the model answered a question

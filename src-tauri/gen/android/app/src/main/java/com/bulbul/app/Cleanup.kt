@@ -23,6 +23,19 @@ import android.util.Log
 import org.json.JSONObject
 import java.io.File
 
+/// The cleaned text, plus whether the user's own cleanup server failed and
+/// Groq stepped in to clean this dictation instead. Mirrors groq.rs's Cleaned.
+data class CleanResult(val text: String, val fellBackToGroq: Boolean)
+
+private sealed class ChainResult {
+    data class Cleaned(val text: String) : ChainResult()
+    /// A guard tripped: the raw transcript is already right; trying Groq
+    /// wouldn't change that, since this model answered when it shouldn't
+    /// have rather than being unreachable.
+    object GuardTripped : ChainResult()
+    object AllFailed : ChainResult()
+}
+
 object Cleanup {
     private const val TAG = "BulbulCleanup"
     private const val HISTORY_FILE = "history.jsonl"
@@ -34,8 +47,11 @@ object Cleanup {
 
     /// Clean [transcript] per [mode] ("raw" | "clean" | "polished"). Raw returns
     /// the transcript unchanged (no LLM). Otherwise builds the desktop-identical
-    /// prompt and runs the fallback chain; on any failure or a tripped guard it
-    /// falls back to the raw transcript so a dictation is never lost.
+    /// prompt and runs the fallback chain for whichever LLM provider the user
+    /// picked; on any failure or a tripped guard it falls back to the raw
+    /// transcript so a dictation is never lost. If the user's own cleanup
+    /// server failed and they've opted into Groq retry (same toggle as STT),
+    /// one more attempt runs on Groq before giving up.
     fun clean(
         context: Context,
         apiKey: String,
@@ -43,15 +59,75 @@ object Cleanup {
         mode: String,
         appPkg: String?,
         friendly: String?,
-    ): String {
-        if (mode == "raw") return transcript
-        if (transcript.isBlank()) return transcript
+    ): CleanResult {
+        if (mode == "raw") return CleanResult(transcript, false)
+        if (transcript.isBlank()) return CleanResult(transcript, false)
 
         val system = buildSystemPrompt(context, mode, appPkg, friendly)
         val user = "Raw transcript:\n$transcript"
-        val chain = cleanupChain(context, BulbulConfig.chatModel(context))
         val rawWords = wordCount(transcript)
+        val provider = BulbulConfig.llmProvider(context)
+        val usingCustom = provider == "openai_compatible"
 
+        val primary = if (usingCustom) {
+            customAttempt(context, system, user, rawWords, transcript)
+        } else {
+            groqAttempt(context, apiKey, system, user, mode, rawWords, transcript)
+        }
+
+        return when (primary) {
+            is ChainResult.Cleaned -> CleanResult(primary.text, false)
+            ChainResult.GuardTripped -> CleanResult(transcript.trim(), false)
+            ChainResult.AllFailed -> {
+                if (usingCustom && BulbulConfig.cloudFallback(context) && apiKey.isNotBlank()) {
+                    Log.w(TAG, "cleanup: your cleanup server failed; retrying this dictation's cleanup on Groq")
+                    val retry = groqAttempt(context, apiKey, system, user, mode, rawWords, transcript)
+                    if (retry is ChainResult.Cleaned) return CleanResult(retry.text, true)
+                }
+                Log.w(TAG, "cleanup: all models failed; injecting raw transcript")
+                CleanResult(transcript.trim(), false)
+            }
+        }
+    }
+
+    /// One attempt against the user's own OpenAI-compatible cleanup server.
+    private fun customAttempt(context: Context, system: String, user: String, rawWords: Int, transcript: String): ChainResult {
+        val (text, error) = EndpointLlm.chat(
+            BulbulConfig.llmEndpointUrl(context),
+            BulbulConfig.llmEndpointModel(context),
+            BulbulConfig.llmEndpointKey(context),
+            system,
+            user,
+        )
+        if (text == null) {
+            Log.w(TAG, "cleanup: your cleanup server failed ($error)")
+            return ChainResult.AllFailed
+        }
+        val cleaned = stripReasoning(text)
+        if (wordCount(cleaned) > maxOf(rawWords, 8) * 2) {
+            Log.w(TAG, "cleanup expansion guard tripped (custom server); using raw")
+            return ChainResult.GuardTripped
+        }
+        if (looksLikeAnswerBack(cleaned, transcript)) {
+            Log.w(TAG, "cleanup answer-back guard tripped (custom server); using raw")
+            return ChainResult.GuardTripped
+        }
+        return ChainResult.Cleaned(cleaned)
+    }
+
+    /// Tries each model in the Groq fallback chain in turn (user-selected
+    /// primary first). A failure — rate limit, a decommissioned model, a
+    /// 5xx, a network blip — falls straight through to the next model.
+    private fun groqAttempt(
+        context: Context,
+        apiKey: String,
+        system: String,
+        user: String,
+        mode: String,
+        rawWords: Int,
+        transcript: String,
+    ): ChainResult {
+        val chain = cleanupChain(context, BulbulConfig.chatModel(context))
         for (model in chain) {
             val started = System.currentTimeMillis()
             val raw = GroqClient.chat(apiKey, system, user, model, temperature = 0.2)
@@ -68,21 +144,17 @@ object Cleanup {
             // Floor at 8 raw words so short transcripts can't trip it.
             if (wordCount(cleaned) > maxOf(rawWords, 8) * 2) {
                 Log.w(TAG, "cleanup expansion guard tripped ($model): raw=$rawWords cleaned=${wordCount(cleaned)}; using raw")
-                return transcript.trim()
+                return ChainResult.GuardTripped
             }
             // Answer-back guard: the model answered instead of echoing.
             if (looksLikeAnswerBack(cleaned, transcript)) {
                 Log.w(TAG, "cleanup answer-back guard tripped ($model); using raw")
-                return transcript.trim()
+                return ChainResult.GuardTripped
             }
             Log.i(TAG, "cleanup model=$model mode=$mode ${ms}ms")
-            return cleaned
+            return ChainResult.Cleaned(cleaned)
         }
-
-        // Every model failed (rate-limited / down / deprecated) — degrade to the
-        // raw transcript rather than failing the dictation.
-        Log.w(TAG, "cleanup: all ${chain.size} models in the fallback chain failed; injecting raw transcript")
-        return transcript.trim()
+        return ChainResult.AllFailed
     }
 
     /// Fallback order comes from BulbulConfig.cachedCleanupChain when a

@@ -289,7 +289,15 @@ class BulbulForegroundService : Service() {
                 // Without a Groq key (an on-device-only setup) there is no
                 // cleanup service, so the words are typed as spoken.
                 val cleaned = if (apiKey.isBlank()) transcript.trim()
-                else Cleanup.clean(this, apiKey, transcript, mode, appPkg, friendly)
+                else {
+                    val result = Cleanup.clean(this, apiKey, transcript, mode, appPkg, friendly)
+                    // The audio left the phone for Groq even though the user
+                    // chose something else for cleanup — always say so.
+                    if (result.fellBackToGroq) {
+                        toast("Bulbul used Groq to clean up this dictation: your cleanup server didn't work")
+                    }
+                    result.text
+                }
 
                 // Apply the user's dictionary (whole-word substitutions) then
                 // expand snippets — same order as desktop — before injecting.
@@ -339,12 +347,14 @@ class BulbulForegroundService : Service() {
         }
     }
 
-    /// Speech to text with the provider the user chose. On-device first when
-    /// selected; if it can't produce text and a Groq key exists, that one
-    /// recording goes to Groq instead (and the user is told, since the audio
-    /// then leaves the phone). The setting can turn that off.
+    /// Speech to text with the provider the user chose. On-device or your own
+    /// server first when selected; if it can't produce text and a Groq key
+    /// exists, that one recording goes to Groq instead (and the user is
+    /// told, since the audio then leaves the phone/goes to a different
+    /// place than they configured). The setting can turn that off.
     private fun transcribe(wav: ByteArray, apiKey: String): String? {
-        if (BulbulConfig.sttProvider(this) == "local") {
+        val provider = BulbulConfig.sttProvider(this)
+        if (provider == "local") {
             val local = LocalStt.transcribe(
                 this,
                 wav,
@@ -358,6 +368,24 @@ class BulbulForegroundService : Service() {
                 return null
             }
             toast("Bulbul: on-device transcription failed, so this recording went to Groq")
+            return if (apiKey.isNotBlank()) GroqClient.transcribe(apiKey, wav, BulbulConfig.language(this)) else null
+        }
+        if (provider == "openai_compatible") {
+            val (text, error) = EndpointStt.transcribe(
+                BulbulConfig.sttEndpointUrl(this),
+                BulbulConfig.sttEndpointModel(this),
+                BulbulConfig.sttEndpointKey(this),
+                wav,
+                BulbulConfig.language(this),
+            )
+            if (text != null) return text
+            Log.w(TAG, "transcription server failed: $error")
+            if (apiKey.isBlank() || !BulbulConfig.cloudFallback(this)) {
+                toast("Bulbul: your transcription server didn't work" + (error?.let { " ($it)" } ?: ""))
+                return null
+            }
+            toast("Bulbul: your transcription server didn't work, so this recording went to Groq")
+            return GroqClient.transcribe(apiKey, wav, BulbulConfig.language(this))
         }
         return if (apiKey.isNotBlank()) GroqClient.transcribe(apiKey, wav, BulbulConfig.language(this)) else null
     }

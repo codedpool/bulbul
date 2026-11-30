@@ -596,7 +596,8 @@ mod tests {
         let out = groq::cleanup(&llm_cfg_for(port), "hello world", None, None, None)
             .await
             .unwrap();
-        assert_eq!(out, "Hello, world.");
+        assert_eq!(out.text, "Hello, world.");
+        assert!(!out.fell_back_from_custom_provider);
         let req = server.await.unwrap();
         assert!(req.starts_with("POST /v1/chat/completions"), "{}", &req[..50.min(req.len())]);
         assert!(req.contains(r#""model":"qwen2.5-7b""#));
@@ -621,7 +622,8 @@ mod tests {
         let out = groq::cleanup(&llm_cfg_for(port), "hello world", None, None, None)
             .await
             .unwrap();
-        assert_eq!(out, "hello world");
+        assert_eq!(out.text, "hello world");
+        assert!(!out.fell_back_from_custom_provider, "no Groq key in this test config, so no retry");
     }
 
     #[tokio::test]
@@ -630,7 +632,7 @@ mod tests {
         cfg.llm_provider = crate::config::LlmProvider::OpenaiCompatible;
         cfg.mode = crate::config::CleanupMode::Clean;
         let out = groq::cleanup(&cfg, "hello world", None, None, None).await.unwrap();
-        assert_eq!(out, "hello world");
+        assert_eq!(out.text, "hello world");
     }
 
     #[tokio::test]

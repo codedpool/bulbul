@@ -4205,7 +4205,18 @@ async fn process_pipeline(
         app_context.as_deref(),
         Some(notify_rl),
     ).await {
-        Ok(t) => t,
+        Ok(c) => {
+            // The audio left this machine for Groq even though the user
+            // chose something else for cleanup — always say so, same as STT.
+            if c.fell_back_from_custom_provider {
+                notify(
+                    &app,
+                    "Bulbul used Groq to clean up this dictation",
+                    "Your cleanup server didn't work, so Groq cleaned up the text.                          You can turn this off in Settings.",
+                );
+            }
+            c.text
+        }
         Err(e) => {
             tracing::warn!("cleanup failed, falling back to raw: {e:#}");
             transcript.clone()
