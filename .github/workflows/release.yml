@@ -219,6 +219,13 @@ jobs:
           } > src-tauri/gen/android/keystore.properties
           echo "Release keystore restored — APK will be release-signed."
 
+      - name: Fetch sherpa-onnx Android native libraries
+        # On-device transcription needs libsherpa-onnx-jni.so + libonnxruntime.so
+        # in jniLibs. They're git-ignored and not pulled in by the Rust/gradle
+        # build on their own — without this, every on-device model silently
+        # fails to load (UnsatisfiedLinkError) in the shipped APK.
+        run: python3 scripts/stt-engine/fetch_android_libs.py
+
       - name: Build APK (arm64)
         # tauri runs beforeBuildCommand (npm run build) itself, then the
         # Rust .so build + gradle assemble for the tracked gen/android
