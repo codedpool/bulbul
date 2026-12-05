@@ -6,9 +6,9 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, Stream, StreamConfig};
 use parking_lot::Mutex;
 use std::io::Cursor;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Shared state between the cpal input callback and the orchestrator.
 /// The callback always fires while the stream is playing, but only
@@ -18,6 +18,27 @@ use std::time::Instant;
 struct SessionState {
     recording: AtomicBool,
     samples: Mutex<Vec<i16>>,
+    /// When the first buffer of the current recording arrived, as
+    /// nanoseconds past `epoch()` plus one (0 = none yet). Lets `finish`
+    /// compare frames received against the wall clock without counting
+    /// device start-up time, which on Bluetooth headsets can be a second.
+    first_callback_ns: AtomicU64,
+}
+
+impl SessionState {
+    fn note_callback(&self) {
+        if self.first_callback_ns.load(Ordering::Relaxed) == 0 {
+            let ns = epoch().elapsed().as_nanos() as u64 + 1;
+            let _ = self
+                .first_callback_ns
+                .compare_exchange(0, ns, Ordering::Relaxed, Ordering::Relaxed);
+        }
+    }
+}
+
+fn epoch() -> Instant {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    *EPOCH.get_or_init(Instant::now)
 }
 
 /// Module-singleton persistent audio. Built once on first use (or at
@@ -28,6 +49,7 @@ struct SessionState {
 struct PersistentAudio {
     stream: Stream,
     state: Arc<SessionState>,
+    device_name: String,
     sample_rate: u32,
     channels: u16,
 }
@@ -70,6 +92,45 @@ fn ensure_built() -> Result<()> {
     Ok(())
 }
 
+/// Throw the persistent stream away so the next press builds a new one.
+fn invalidate_stream(reason: &str) {
+    if slot().lock().take().is_some() {
+        tracing::warn!("audio: dropping the input stream ({reason}); the next dictation reopens it");
+    }
+}
+
+/// `ensure_built`, but on macOS first drops a stream whose device is no
+/// longer the default input. The stream is opened once at launch and bound
+/// to whatever was default then; CoreAudio keeps feeding it from that
+/// device (or from nothing) after a headset connects, a USB mic is plugged
+/// in, or the user changes Sound settings, so recordings come out silent or
+/// from the wrong source until the app restarts. Only the device name is
+/// compared here because it is a cheap property read; a format change on
+/// the same device is caught after the recording by `check_capture_rate`.
+fn ensure_fresh() -> Result<()> {
+    if cfg!(target_os = "macos") {
+        let stale = {
+            let g = slot().lock();
+            match (g.as_ref(), default_input_name()) {
+                (Some(pa), Some(now)) if pa.device_name != now => {
+                    Some((pa.device_name.clone(), now))
+                }
+                _ => None,
+            }
+        };
+        if let Some((was, now)) = stale {
+            invalidate_stream(&format!("default input changed from {was:?} to {now:?}"));
+        }
+    }
+    ensure_built()
+}
+
+fn default_input_name() -> Option<String> {
+    cpal::default_host()
+        .default_input_device()
+        .and_then(|d| d.name().ok())
+}
+
 impl PersistentAudio {
     fn build() -> Result<Self> {
         let host = cpal::default_host();
@@ -91,9 +152,11 @@ impl PersistentAudio {
         let sample_rate = config.sample_rate().0;
         let channels = config.channels();
         let stream_config: StreamConfig = config.clone().into();
+        epoch();
         let state = Arc::new(SessionState {
             recording: AtomicBool::new(false),
             samples: Mutex::new(Vec::with_capacity((sample_rate as usize) * 4)),
+            first_callback_ns: AtomicU64::new(0),
         });
 
         let err_fn = |err| tracing::error!("audio stream error: {err}");
@@ -106,6 +169,7 @@ impl PersistentAudio {
                         if !st.recording.load(Ordering::Acquire) {
                             return;
                         }
+                        st.note_callback();
                         let mut g = st.samples.lock();
                         g.reserve(data.len());
                         for &s in data {
@@ -125,6 +189,7 @@ impl PersistentAudio {
                         if !st.recording.load(Ordering::Acquire) {
                             return;
                         }
+                        st.note_callback();
                         st.samples.lock().extend_from_slice(data);
                     },
                     err_fn,
@@ -139,6 +204,7 @@ impl PersistentAudio {
                         if !st.recording.load(Ordering::Acquire) {
                             return;
                         }
+                        st.note_callback();
                         let mut g = st.samples.lock();
                         g.reserve(data.len());
                         for &s in data {
@@ -165,6 +231,7 @@ impl PersistentAudio {
         Ok(Self {
             stream,
             state,
+            device_name: name,
             sample_rate,
             channels,
         })
@@ -176,6 +243,7 @@ impl PersistentAudio {
 /// lives in the static slot and is never dropped between dictations.
 pub struct Recorder {
     state: Arc<SessionState>,
+    device_name: String,
     sample_rate: u32,
     channels: u16,
 }
@@ -183,12 +251,13 @@ pub struct Recorder {
 impl Recorder {
     pub fn start() -> Result<Self> {
         let t0 = Instant::now();
-        ensure_built()?;
+        ensure_fresh()?;
         let g = slot().lock();
-        let pa = g.as_ref().expect("persistent audio present after ensure_built");
+        let pa = g.as_ref().expect("persistent audio present after ensure_fresh");
         // Reset session state before unpausing so the callback never sees
         // a stale buffer on its first invocation of the new session.
         pa.state.samples.lock().clear();
+        pa.state.first_callback_ns.store(0, Ordering::Release);
         pa.state.recording.store(true, Ordering::Release);
         let play_started = Instant::now();
         pa.stream.play().context("stream.play")?;
@@ -199,6 +268,7 @@ impl Recorder {
         );
         Ok(Self {
             state: pa.state.clone(),
+            device_name: pa.device_name.clone(),
             sample_rate: pa.sample_rate,
             channels: pa.channels,
         })
@@ -206,6 +276,7 @@ impl Recorder {
 
     /// Stop recording and return WAV bytes plus signal metrics.
     pub fn finish(self) -> Result<RecordingResult> {
+        let stop_ns = epoch().elapsed().as_nanos() as u64;
         // Stop the cpal callback from accepting more samples, then pause
         // the WASAPI stream so the mic-indicator goes back to "off"
         // between dictations. We drain the session buffer afterwards
@@ -221,6 +292,46 @@ impl Recorder {
             }
         }
         let samples = std::mem::take(&mut *self.state.samples.lock());
+
+        // Does the amount of audio delivered match the rate we declared?
+        // A stream whose device changed format after it was opened (Bluetooth
+        // headset switching profile, another app changing the device rate)
+        // keeps labelling the new audio with the old rate, so speech reaches
+        // Whisper at the wrong speed and comes back as gibberish. The wall
+        // clock can't be fooled by that, so we measure against it.
+        let frames = samples.len() / self.channels.max(1) as usize;
+        let first_ns = self.state.first_callback_ns.load(Ordering::Acquire);
+        let live_for = (first_ns != 0)
+            .then(|| Duration::from_nanos(stop_ns.saturating_sub(first_ns - 1)));
+        let mut rate = self.sample_rate;
+        let mut drop_reason: Option<String> = None;
+        if let Some(wall) = live_for.filter(|w| !w.is_zero()) {
+            tracing::info!(
+                "audio: {frames} frames in {:.2}s from {:?} = {:.0} Hz measured, {} Hz declared, {} ch",
+                wall.as_secs_f64(),
+                self.device_name,
+                frames as f64 / wall.as_secs_f64(),
+                self.sample_rate,
+                self.channels
+            );
+            if let RateCheck::Off { measured, fixed_to } =
+                check_capture_rate(self.sample_rate, frames, wall)
+            {
+                tracing::warn!(
+                    "audio: {:?} delivered ~{measured} Hz but the stream was opened at {} Hz; {}",
+                    self.device_name,
+                    self.sample_rate,
+                    match fixed_to {
+                        Some(r) => format!("labelling this clip {r} Hz"),
+                        None => "leaving the clip as recorded".to_string(),
+                    }
+                );
+                if let Some(r) = fixed_to {
+                    rate = r;
+                }
+                drop_reason = Some(format!("it delivered ~{measured} Hz, not {} Hz", self.sample_rate));
+            }
+        }
 
         // Downmix to mono if needed.
         let mono: Vec<i16> = if self.channels <= 1 {
@@ -247,12 +358,22 @@ impl Recorder {
         // one without the other.
         let peak_dbfs = compute_peak_dbfs(&mono);
         let rms_dbfs = compute_rms_dbfs(&mono);
-        let max_window_rms_dbfs = compute_max_window_rms_dbfs(&mono, self.sample_rate);
-        let seconds = if self.sample_rate == 0 {
+        let max_window_rms_dbfs = compute_max_window_rms_dbfs(&mono, rate);
+        let seconds = if rate == 0 {
             0.0
         } else {
-            mono.len() as f32 / self.sample_rate as f32
+            mono.len() as f32 / rate as f32
         };
+
+        // A live microphone always has a noise floor, so exactly-zero audio
+        // means the stream is dead (opened before Microphone access was
+        // granted, or bound to a route that went away). Reopen it next time.
+        if peak_dbfs <= -119.0 && seconds >= 0.5 {
+            drop_reason.get_or_insert_with(|| "it recorded pure digital silence".to_string());
+        }
+        if let Some(reason) = drop_reason {
+            invalidate_stream(&reason);
+        }
 
         // Strip sub-speech rumble and DC before AGC + upload. Windows'
         // microphone enhancement already high-passes the raw capture;
@@ -262,7 +383,7 @@ impl Recorder {
         // accuracy down. 80 Hz sits below the speech fundamental, so
         // nothing intelligible is removed. This is why the same mic
         // transcribes cleanly on Windows but noisier on Linux/macOS.
-        let mono = high_pass(mono, self.sample_rate, HIGH_PASS_HZ);
+        let mono = high_pass(mono, rate, HIGH_PASS_HZ);
 
         // Loudness-target AGC. Whisper mistranscribes low-amplitude input,
         // so we lift quiet speech to a healthy level. A pure peak-normalize
@@ -275,7 +396,7 @@ impl Recorder {
         // MAX_GAIN stops near-silence exploding into hiss.
         let (normalized, applied_gain) = normalize_loudness(
             mono,
-            self.sample_rate,
+            rate,
             TARGET_PEAK_DBFS,
             TARGET_RMS_DBFS,
             PEAK_CEILING_DBFS,
@@ -295,10 +416,10 @@ impl Recorder {
         // instead of uploading the full-rate WAV and letting Whisper downsample
         // on its end. Cuts the upload payload to ~1/3 on a 48 kHz mic. Mics
         // with other native rates pass through unchanged.
-        let (final_samples, out_rate) = if self.sample_rate == 48000 {
+        let (final_samples, out_rate) = if rate == 48000 {
             (decimate_48k_to_16k(&normalized), 16000u32)
         } else {
-            (normalized, self.sample_rate)
+            (normalized, rate)
         };
 
         let spec = hound::WavSpec {
@@ -345,6 +466,48 @@ pub struct RecordingResult {
     /// distant talkers even when their actual speech is clearly audible.
     pub max_window_rms_dbfs: f32,
     pub seconds: f32,
+}
+
+/// Rates capture devices really run at. A mislabelled stream delivers one
+/// of these, so a measurement is only trusted as a fix when it lands on one.
+const STANDARD_RATES: [u32; 10] = [
+    8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000,
+];
+
+/// Buffer granularity makes the measurement noisy on short clips, so
+/// anything shorter is never judged.
+const MIN_RATE_CHECK: Duration = Duration::from_millis(1500);
+
+#[derive(Debug, PartialEq)]
+enum RateCheck {
+    Ok,
+    Off { measured: u32, fixed_to: Option<u32> },
+}
+
+/// Compares the frames a recording actually received with what its declared
+/// sample rate says should have arrived in that time.
+fn check_capture_rate(declared: u32, frames: usize, wall: Duration) -> RateCheck {
+    if declared == 0 || wall < MIN_RATE_CHECK {
+        return RateCheck::Ok;
+    }
+    let measured = frames as f64 / wall.as_secs_f64();
+    let ratio = measured / declared as f64;
+    if (0.75..=1.33).contains(&ratio) {
+        return RateCheck::Ok;
+    }
+    // Relabel only on a clear-cut mismatch that lands on a real rate.
+    // Anything murkier is more likely dropped buffers, and relabelling
+    // those would make the clip worse.
+    let clear_cut = ratio <= 0.6 || ratio >= 1.5;
+    let fixed_to = STANDARD_RATES
+        .iter()
+        .copied()
+        .find(|&r| (r as f64 - measured).abs() / measured <= 0.04)
+        .filter(|_| clear_cut);
+    RateCheck::Off {
+        measured: measured.round() as u32,
+        fixed_to,
+    }
 }
 
 fn compute_peak_dbfs(samples: &[i16]) -> f32 {
@@ -621,4 +784,86 @@ fn lp_coefficients_48_to_16() -> &'static [f32; 33] {
         }
         c
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn secs(s: f64) -> Duration {
+        Duration::from_secs_f64(s)
+    }
+
+    #[test]
+    fn matching_rate_is_fine() {
+        assert_eq!(check_capture_rate(48_000, 144_000, secs(3.0)), RateCheck::Ok);
+    }
+
+    #[test]
+    fn ordinary_clock_drift_is_fine() {
+        assert_eq!(check_capture_rate(44_100, 138_000, secs(3.0)), RateCheck::Ok);
+    }
+
+    #[test]
+    fn short_clips_are_never_judged() {
+        assert_eq!(check_capture_rate(48_000, 16_000, secs(1.0)), RateCheck::Ok);
+    }
+
+    #[test]
+    fn a_headset_that_switched_to_16k_is_relabelled() {
+        assert_eq!(
+            check_capture_rate(48_000, 32_000, secs(2.0)),
+            RateCheck::Off { measured: 16_000, fixed_to: Some(16_000) }
+        );
+    }
+
+    #[test]
+    fn half_rate_and_faster_than_declared_are_relabelled() {
+        assert_eq!(
+            check_capture_rate(48_000, 48_000, secs(2.0)),
+            RateCheck::Off { measured: 24_000, fixed_to: Some(24_000) }
+        );
+        assert_eq!(
+            check_capture_rate(16_000, 48_000, secs(2.0)),
+            RateCheck::Off { measured: 24_000, fixed_to: Some(24_000) }
+        );
+    }
+
+    #[test]
+    fn a_murky_shortfall_is_flagged_but_not_relabelled() {
+        // 0.68x of 48 kHz sits close to 32 kHz but is not a clear-cut
+        // mismatch, so it is probably dropped buffers.
+        assert_eq!(
+            check_capture_rate(48_000, 65_000, secs(2.0)),
+            RateCheck::Off { measured: 32_500, fixed_to: None }
+        );
+    }
+
+    #[test]
+    fn a_rate_nobody_uses_is_flagged_but_not_relabelled() {
+        assert_eq!(
+            check_capture_rate(48_000, 24_000, secs(2.0)),
+            RateCheck::Off { measured: 12_000, fixed_to: None }
+        );
+    }
+
+    #[test]
+    fn a_zero_declared_rate_is_ignored() {
+        assert_eq!(check_capture_rate(0, 1_000, secs(3.0)), RateCheck::Ok);
+    }
+
+    #[test]
+    fn only_the_first_callback_is_timestamped() {
+        let st = SessionState {
+            recording: AtomicBool::new(true),
+            samples: Mutex::new(Vec::new()),
+            first_callback_ns: AtomicU64::new(0),
+        };
+        st.note_callback();
+        let first = st.first_callback_ns.load(Ordering::Relaxed);
+        assert!(first > 0);
+        std::thread::sleep(Duration::from_millis(5));
+        st.note_callback();
+        assert_eq!(st.first_callback_ns.load(Ordering::Relaxed), first);
+    }
 }
