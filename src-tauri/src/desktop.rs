@@ -560,16 +560,22 @@ fn nearest_overlay_zone(cx: f64, cy: f64, logical_w: f64, logical_h: f64) -> &'s
         .unwrap_or("bottom-center")
 }
 
-fn position_overlay(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("overlay") else {
-        return;
-    };
+/// The monitor the pill belongs on, and that monitor's top-left corner in
+/// logical points. On macOS it follows the cursor, so the pill shows up on
+/// the screen the user is dictating on; with `prefer_current` it stays on
+/// whichever screen it is already on (used while the pill resizes itself).
+/// Elsewhere it is the primary monitor, as before.
+fn overlay_monitor(
+    app: &AppHandle,
+    window: &tauri::WebviewWindow,
+    prefer_current: bool,
+) -> Option<(tauri::Monitor, f64, f64)> {
     // primary_monitor() can legitimately return None (seen on X11 inside a
     // VM). We used to bail out silently here, which left the pill wherever
     // the compositor happened to drop it — mid-screen, looking broken. Fall
     // back to the window's current monitor, then to any monitor at all,
-    // before giving up, and say so when we do.
-    let monitor = match window.primary_monitor() {
+    // before giving up.
+    let fallback = || match window.primary_monitor() {
         Ok(Some(m)) => Some(m),
         _ => match window.current_monitor() {
             Ok(Some(m)) => Some(m),
@@ -579,7 +585,59 @@ fn position_overlay(app: &AppHandle) {
                 .and_then(|ms| ms.into_iter().next()),
         },
     };
-    let Some(monitor) = monitor else {
+    #[cfg(target_os = "macos")]
+    let monitor = {
+        let current = || window.current_monitor().ok().flatten();
+        let under_cursor = || {
+            app.cursor_position()
+                .ok()
+                .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
+        };
+        if prefer_current {
+            current().or_else(under_cursor).or_else(fallback)
+        } else {
+            under_cursor().or_else(current).or_else(fallback)
+        }
+    };
+    #[cfg(not(target_os = "macos"))]
+    let monitor = {
+        let _ = (app, prefer_current);
+        fallback()
+    };
+    let monitor = monitor?;
+    #[cfg(target_os = "macos")]
+    let origin = {
+        let scale = monitor.scale_factor();
+        let pos = monitor.position();
+        (pos.x as f64 / scale, pos.y as f64 / scale)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let origin = (0.0, 0.0);
+    Some((monitor, origin.0, origin.1))
+}
+
+/// Logical y of the bottom of the usable area, measured from the top of the
+/// monitor the pill sits on. macOS asks for that specific screen, because
+/// the "main" screen it used to read is wherever the focused window is, not
+/// necessarily where the pill is.
+fn overlay_anchor_bottom(scale: f64, origin: (f64, f64), logical: (f64, f64)) -> f64 {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = scale;
+        work_area_bottom_for_screen(origin, logical).unwrap_or(logical.1)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = origin;
+        work_area_bottom_logical(scale).unwrap_or(logical.1)
+    }
+}
+
+fn position_overlay(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("overlay") else {
+        return;
+    };
+    let Some((monitor, origin_x, origin_y)) = overlay_monitor(app, &window, false) else {
         tracing::warn!("overlay: no monitor resolved — leaving the pill where the compositor put it");
         return;
     };
@@ -588,13 +646,16 @@ fn position_overlay(app: &AppHandle) {
     let logical_w = size.width as f64 / scale;
     let logical_h = size.height as f64 / scale;
 
-    // Anchor to the bottom of the Windows work area (i.e. just above the
-    // taskbar) when we can resolve it, otherwise fall back to the full
-    // monitor bottom.
-    let anchor_bottom = work_area_bottom_logical(scale).unwrap_or(logical_h);
+    // Anchor to the bottom of the monitor's work area (i.e. just above the
+    // taskbar or dock) when we can resolve it, otherwise fall back to the
+    // full monitor bottom.
+    let anchor_bottom = overlay_anchor_bottom(scale, (origin_x, origin_y), (logical_w, logical_h));
 
     let anchor = app.state::<AppState>().config.lock().overlay_position.clone();
     let (x, y, w, h) = overlay_geometry(&anchor, logical_w, logical_h, anchor_bottom);
+    // The geometry above is relative to the monitor's own top-left corner;
+    // a monitor that is not the primary one starts somewhere else.
+    let (x, y) = (x + origin_x, y + origin_y);
     let _ = window.set_size(tauri::LogicalSize::new(w, h));
     if let Err(e) = window.set_position(LogicalPosition::new(x, y)) {
         tracing::warn!("overlay: set_position({x}, {y}) failed: {e}");
@@ -803,13 +864,21 @@ fn spawn_hover_watcher(app: AppHandle) {
                 let new_y = cursor_y - offset_y;
                 let _ = overlay.set_position(tauri::LogicalPosition::new(new_x, new_y));
 
-                if let Ok(Some(monitor)) = overlay.primary_monitor() {
+                // Judge the drop against the screen the pill is on now, with
+                // coordinates relative to that screen's own top-left.
+                let monitor = overlay
+                    .current_monitor()
+                    .ok()
+                    .flatten()
+                    .or_else(|| overlay.primary_monitor().ok().flatten());
+                if let Some(monitor) = monitor {
                     let mscale = monitor.scale_factor();
                     let msize = monitor.size();
                     let logical_mw = msize.width as f64 / mscale;
                     let logical_mh = msize.height as f64 / mscale;
-                    let cx = new_x + w / 2.0;
-                    let cy = new_y + h / 2.0;
+                    let mpos = monitor.position();
+                    let cx = new_x + w / 2.0 - mpos.x as f64 / mscale;
+                    let cy = new_y + h / 2.0 - mpos.y as f64 / mscale;
                     let zone = nearest_overlay_zone(cx, cy, logical_mw, logical_mh);
                     if last_drag_zone != Some(zone) {
                         last_drag_zone = Some(zone);
@@ -1092,27 +1161,39 @@ fn work_area_bottom_logical(scale: f64) -> Option<f64> {
     Some(rect.bottom as f64 / scale)
 }
 
-/// Mac: NSScreen.visibleFrame gives us the work area minus menu bar
-/// and dock. We convert from Mac's bottom-left origin to the top-down
-/// coords the overlay positioning expects.
+/// Mac: NSScreen.visibleFrame gives the work area minus menu bar and dock.
+/// Returns the distance from the top of the screen at `origin` (top-left,
+/// logical points, as Tauri reports monitors) with size `logical` down to
+/// the bottom of that screen's usable area. Screens are matched by
+/// geometry; if none matches, the main screen is used.
 ///
-/// MainThreadMarker::new() returns None when called off the main thread,
-/// in which case we fall back to "no work area known" and the caller
-/// uses the full monitor bottom (the overlay sits flush with the dock).
-/// position_overlay runs from window event handlers which
-/// are dispatched on the main thread, so the marker normally resolves.
+/// MainThreadMarker::new() returns None off the main thread, in which case
+/// the caller falls back to the full monitor bottom (the pill sits flush
+/// with the screen edge instead of above the dock).
 #[cfg(target_os = "macos")]
-fn work_area_bottom_logical(_scale: f64) -> Option<f64> {
+fn work_area_bottom_for_screen(origin: (f64, f64), logical: (f64, f64)) -> Option<f64> {
     use objc2::MainThreadMarker;
     use objc2_app_kit::NSScreen;
     let mtm = MainThreadMarker::new()?;
-    let screen = NSScreen::mainScreen(mtm)?;
+    let screens = NSScreen::screens(mtm);
+    // NSScreen frames are bottom-left based and relative to the primary
+    // screen (the first one listed); Tauri's origins are top-left based.
+    let primary_h = screens.iter().next()?.frame().size.height;
+    let matched = screens.iter().find(|s| {
+        let f = s.frame();
+        let top = primary_h - (f.origin.y + f.size.height);
+        (f.origin.x - origin.0).abs() < 1.0
+            && (top - origin.1).abs() < 1.0
+            && (f.size.width - logical.0).abs() < 1.0
+            && (f.size.height - logical.1).abs() < 1.0
+    });
+    let screen = match matched {
+        Some(s) => s,
+        None => NSScreen::mainScreen(mtm)?,
+    };
     let frame = screen.frame();
     let visible = screen.visibleFrame();
-    // NSScreen geometry is in points (already logical) with origin at
-    // the screen's bottom-left. The overlay code expects top-down y.
-    //   top-down(work-area-bottom) = frame.height - visible.origin.y
-    Some(frame.size.height - visible.origin.y)
+    Some((frame.origin.y + frame.size.height) - visible.origin.y)
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -2118,16 +2199,16 @@ fn set_overlay_height(height: f64, app: AppHandle) {
         return;
     };
     let _ = window.set_size(tauri::LogicalSize::new(OVERLAY_WIDTH, height));
-    if let Ok(Some(monitor)) = window.primary_monitor() {
+    if let Some((monitor, origin_x, origin_y)) = overlay_monitor(&app, &window, true) {
         let scale = monitor.scale_factor();
         let size = monitor.size();
         let logical_w = size.width as f64 / scale;
         let logical_h = size.height as f64 / scale;
-        let anchor_bottom = work_area_bottom_logical(scale).unwrap_or(logical_h);
+        let anchor_bottom = overlay_anchor_bottom(scale, (origin_x, origin_y), (logical_w, logical_h));
         // Bottom-center is the only anchor that reaches here (guarded
         // above), so this always matches position_overlay's own X for it.
-        let x = (logical_w - OVERLAY_WIDTH) / 2.0;
-        let y = anchor_bottom - height - OVERLAY_BOTTOM_MARGIN;
+        let x = origin_x + (logical_w - OVERLAY_WIDTH) / 2.0;
+        let y = origin_y + anchor_bottom - height - OVERLAY_BOTTOM_MARGIN;
         let _ = window.set_position(LogicalPosition::new(x, y));
     }
 }
@@ -2211,7 +2292,18 @@ fn end_overlay_drag(state: tauri::State<'_, AppState>, app: AppHandle) -> Result
     let window = app
         .get_webview_window("overlay")
         .ok_or_else(|| "overlay window not found".to_string())?;
-    let Ok(Some(monitor)) = window.primary_monitor() else {
+    // macOS lets the pill live on any screen, so judge the drop against the
+    // one it is on, relative to that screen's own top-left. Other platforms
+    // keep it on the primary monitor.
+    #[cfg(target_os = "macos")]
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    #[cfg(not(target_os = "macos"))]
+    let monitor = window.primary_monitor().ok().flatten();
+    let Some(monitor) = monitor else {
         // No sane monitor to classify against — leave the pill wherever
         // the drag left it rather than guessing.
         return Ok(());
@@ -2222,8 +2314,15 @@ fn end_overlay_drag(state: tauri::State<'_, AppState>, app: AppHandle) -> Result
     let logical_h = msize.height as f64 / scale;
     let pos = window.outer_position().map_err(|e| e.to_string())?;
     let size = window.outer_size().map_err(|e| e.to_string())?;
-    let cx = (pos.x as f64 + size.width as f64 / 2.0) / scale;
-    let cy = (pos.y as f64 + size.height as f64 / 2.0) / scale;
+    #[cfg(target_os = "macos")]
+    let (pos_x, pos_y) = (
+        pos.x as f64 - monitor.position().x as f64,
+        pos.y as f64 - monitor.position().y as f64,
+    );
+    #[cfg(not(target_os = "macos"))]
+    let (pos_x, pos_y) = (pos.x as f64, pos.y as f64);
+    let cx = (pos_x + size.width as f64 / 2.0) / scale;
+    let cy = (pos_y + size.height as f64 / 2.0) / scale;
     let zone = nearest_overlay_zone(cx, cy, logical_w, logical_h);
 
     {

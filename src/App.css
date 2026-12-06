@@ -51,6 +51,25 @@ body, html, #root {
   display: none;
 }
 
+/* macOS drag handle. With the overlay title bar the webview covers the
+   native one, so a transparent strip across the header is what the user
+   grabs to move the window. It sits under every button in the header
+   (z-index 10 and up) and clears the traffic lights, which are native. */
+.mac-drag-strip {
+  display: none;
+}
+.platform-mac .mac-drag-strip {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 38px;
+  z-index: 5;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* ────────── Mac chrome header ──────────
    A distinct 44px strip along the top of the window that holds the
    OS traffic lights and our floating sidebar toggle. Slightly

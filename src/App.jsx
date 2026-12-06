@@ -586,6 +586,10 @@ function App() {
         />
         {IS_MAC && (
           <>
+          {/* The native title bar is transparent and the webview covers it,
+              so nothing there drags the window on its own. This invisible
+              strip is the grab area; the buttons above it sit on top. */}
+          <div className="mac-drag-strip" data-tauri-drag-region />
           <button
             className="mac-floating-sidebar-toggle"
             onClick={() => setSidebarOpen((v) => !v)}
