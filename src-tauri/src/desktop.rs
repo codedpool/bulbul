@@ -2581,37 +2581,7 @@ extern "C" {}
 #[cfg(target_os = "macos")]
 #[tauri::command]
 fn check_microphone_status_mac() -> String {
-    use objc2::msg_send;
-    use objc2::runtime::AnyClass;
-    use objc2_foundation::NSString;
-
-    // SAFETY: AVCaptureDevice.authorizationStatusForMediaType: is
-    // documented as a pure-query class method, callable from any
-    // thread. AnyClass::get is also thread-safe. The NSString param
-    // outlives the message send (dropped at unsafe-block exit).
-    unsafe {
-        let cls = match AnyClass::get(c"AVCaptureDevice") {
-            Some(c) => c,
-            None => {
-                tracing::warn!(
-                    "AVCaptureDevice class not found; AVFoundation linkage may have failed"
-                );
-                return "unknown".to_string();
-            }
-        };
-        // AVMediaTypeAudio's NSString value is the FourCC "soun".
-        // Hardcoded here to avoid linking just for the constant.
-        let media_type = NSString::from_str("soun");
-        let status: i64 = msg_send![cls, authorizationStatusForMediaType: &*media_type];
-        match status {
-            0 => "not_determined",
-            1 => "restricted",
-            2 => "denied",
-            3 => "granted",
-            _ => "unknown",
-        }
-        .to_string()
-    }
+    audio::microphone_status().to_string()
 }
 
 #[cfg(not(target_os = "macos"))]

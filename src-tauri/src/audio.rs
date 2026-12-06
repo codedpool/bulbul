@@ -52,6 +52,19 @@ struct PersistentAudio {
     device_name: String,
     sample_rate: u32,
     channels: u16,
+    /// Whether the OS had granted microphone access when the stream was
+    /// opened. macOS delivers silence, not an error, to a stream opened
+    /// before the grant, so such a stream is reopened once access arrives.
+    mic_access: bool,
+}
+
+/// What identifies an input setup: device name, sample rate, channel count.
+type InputSig = (String, u32, u16);
+
+impl PersistentAudio {
+    fn signature(&self) -> InputSig {
+        (self.device_name.clone(), self.sample_rate, self.channels)
+    }
 }
 
 // SAFETY: cpal's Windows (WASAPI) Stream is internally thread-safe — the
@@ -81,6 +94,8 @@ pub fn prewarm() {
         ),
         Err(e) => tracing::warn!("audio prewarm failed (will retry on first press): {e:#}"),
     }
+    #[cfg(target_os = "macos")]
+    spawn_input_watch();
 }
 
 fn ensure_built() -> Result<()> {
@@ -99,36 +114,164 @@ fn invalidate_stream(reason: &str) {
     }
 }
 
-/// `ensure_built`, but on macOS first drops a stream whose device is no
-/// longer the default input. The stream is opened once at launch and bound
-/// to whatever was default then; CoreAudio keeps feeding it from that
-/// device (or from nothing) after a headset connects, a USB mic is plugged
-/// in, or the user changes Sound settings, so recordings come out silent or
-/// from the wrong source until the app restarts. Only the device name is
-/// compared here because it is a cheap property read; a format change on
-/// the same device is caught after the recording by `check_capture_rate`.
+/// `ensure_built`, but on macOS first checks that the stream still matches
+/// the machine. The stream is opened once at launch and bound to whatever
+/// was default then; CoreAudio keeps feeding it from that device (or from
+/// nothing) after a headset connects, a USB mic is plugged in, a headset
+/// switches profile and changes rate, or the user changes Sound settings,
+/// so recordings come out silent or from the wrong source until the app
+/// restarts. A denied microphone permission is reported outright because
+/// macOS answers it with silence rather than an error.
 fn ensure_fresh() -> Result<()> {
     if cfg!(target_os = "macos") {
+        let status = microphone_status();
+        if status == "denied" || status == "restricted" {
+            invalidate_stream("microphone access is not granted");
+            return Err(anyhow!(
+                "Microphone access is {status} for Bulbul. Open System Settings > Privacy & Security > Microphone and turn Bulbul on."
+            ));
+        }
         let stale = {
             let g = slot().lock();
-            match (g.as_ref(), default_input_name()) {
-                (Some(pa), Some(now)) if pa.device_name != now => {
-                    Some((pa.device_name.clone(), now))
+            g.as_ref().and_then(|pa| {
+                if status == "granted" && !pa.mic_access {
+                    return Some("microphone access was granted after it opened".to_string());
                 }
-                _ => None,
-            }
+                match input_signature() {
+                    Some(now) if now != pa.signature() => Some(format!(
+                        "input changed from {:?} to {:?}",
+                        pa.signature(),
+                        now
+                    )),
+                    _ => None,
+                }
+            })
         };
-        if let Some((was, now)) = stale {
-            invalidate_stream(&format!("default input changed from {was:?} to {now:?}"));
+        if let Some(reason) = stale {
+            invalidate_stream(&reason);
         }
     }
     ensure_built()
 }
 
-fn default_input_name() -> Option<String> {
-    cpal::default_host()
-        .default_input_device()
-        .and_then(|d| d.name().ok())
+/// The default input device's name, rate and channel count, or `None` while
+/// there is no device or it is mid-switch and cannot be queried.
+fn input_signature() -> Option<InputSig> {
+    let device = cpal::default_host().default_input_device()?;
+    let name = device.name().ok()?;
+    let config = device.default_input_config().ok()?;
+    Some((name, config.sample_rate().0, config.channels()))
+}
+
+/// The OS's microphone authorization: "granted", "denied", "restricted",
+/// "not_determined" or "unknown". Only macOS has a per-app grant that can
+/// silently turn a stream into silence, so every other platform says
+/// "granted".
+#[cfg(target_os = "macos")]
+pub fn microphone_status() -> &'static str {
+    use objc2::msg_send;
+    use objc2::runtime::AnyClass;
+    use objc2_foundation::NSString;
+
+    // SAFETY: AVCaptureDevice.authorizationStatusForMediaType: is a
+    // documented pure-query class method, callable from any thread. The
+    // NSString argument outlives the message send.
+    unsafe {
+        let Some(cls) = AnyClass::get(c"AVCaptureDevice") else {
+            tracing::warn!("AVCaptureDevice class not found; AVFoundation linkage may have failed");
+            return "unknown";
+        };
+        // AVMediaTypeAudio's value is the FourCC "soun".
+        let media_type = NSString::from_str("soun");
+        let status: i64 = msg_send![cls, authorizationStatusForMediaType: &*media_type];
+        match status {
+            0 => "not_determined",
+            1 => "restricted",
+            2 => "denied",
+            3 => "granted",
+            _ => "unknown",
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn microphone_status() -> &'static str {
+    "granted"
+}
+
+/// Keeps the idle input stream matched to the machine on macOS. CoreAudio
+/// can be listened to for device changes, but a Bluetooth connect fires a
+/// burst of them while the device is half-switched; polling the
+/// default input once a second and acting only on a change seen twice in a
+/// row gives the same debounce with plain property reads. Never touches a
+/// stream that is recording (the next dictation's `ensure_fresh` and the
+/// post-recording rate check cover that case), and waits at least
+/// `MIN_REBUILD_GAP` between rebuilds so a device that never settles
+/// cannot spin.
+#[cfg(target_os = "macos")]
+fn spawn_input_watch() {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        let spawned = std::thread::Builder::new()
+            .name("bulbul-audio-watch".into())
+            .spawn(input_watch_loop);
+        if let Err(e) = spawned {
+            tracing::warn!("audio: could not start the input watcher: {e}");
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn input_watch_loop() {
+    const POLL: Duration = Duration::from_secs(1);
+    const MIN_REBUILD_GAP: Duration = Duration::from_secs(10);
+    let mut pending: Option<InputSig> = None;
+    let mut last_rebuild: Option<Instant> = None;
+    loop {
+        std::thread::sleep(POLL);
+        let Some(now) = input_signature() else {
+            pending = None;
+            continue;
+        };
+        let mut g = slot().lock();
+        let Some(pa) = g.as_ref() else {
+            // Nothing open (the launch-time build failed). Try again once
+            // the microphone is allowed, but never prompt from here.
+            drop(g);
+            pending = None;
+            if microphone_status() == "granted" {
+                if let Err(e) = ensure_built() {
+                    tracing::debug!("audio: watcher could not open the input: {e:#}");
+                }
+            }
+            continue;
+        };
+        if pa.state.recording.load(Ordering::Acquire) {
+            continue;
+        }
+        let changed = now != pa.signature()
+            || (microphone_status() == "granted" && !pa.mic_access);
+        if !changed {
+            pending = None;
+            continue;
+        }
+        if pending.as_ref() != Some(&now) {
+            pending = Some(now);
+            continue;
+        }
+        if last_rebuild.is_some_and(|t| t.elapsed() < MIN_REBUILD_GAP) {
+            continue;
+        }
+        let was = pa.signature();
+        pending = None;
+        last_rebuild = Some(Instant::now());
+        tracing::warn!("audio: input changed from {was:?} to {now:?} while idle; reopening");
+        *g = None;
+        match PersistentAudio::build() {
+            Ok(fresh) => *g = Some(fresh),
+            Err(e) => tracing::warn!("audio: reopening the input failed (will retry): {e:#}"),
+        }
+    }
 }
 
 impl PersistentAudio {
@@ -151,6 +294,7 @@ impl PersistentAudio {
 
         let sample_rate = config.sample_rate().0;
         let channels = config.channels();
+        let mic_access = microphone_status() == "granted";
         let stream_config: StreamConfig = config.clone().into();
         epoch();
         let state = Arc::new(SessionState {
@@ -234,6 +378,7 @@ impl PersistentAudio {
             device_name: name,
             sample_rate,
             channels,
+            mic_access,
         })
     }
 }
