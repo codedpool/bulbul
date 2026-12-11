@@ -44,5 +44,13 @@ html.dark .mascot-img { filter: drop-shadow(0 7px 8px rgba(0, 0, 0, 0.4)); }
   .mascot-slot { transition: none; }
 }
 
-/* The collapsed rail has no room for a character. */
-.app-shell.sidebar-collapsed .mascot-page { display: none; }
+/* The collapsed rail keeps the same per-page character, just small, above the
+   status dot. */
+.app-shell.sidebar-collapsed .mascot-page { padding-left: 0; padding-right: 0; }
+.app-shell.sidebar-collapsed .mascot-page .mascot-img { max-width: 40px; }
+/* The small bird fits where the full-size one would not, so undo the short-slot
+   hiding above until the slot is really too short for even this. */
+.app-shell.sidebar-collapsed .mascot-img { display: block; }
+@container (max-height: 52px) {
+  .app-shell.sidebar-collapsed .mascot-img { display: none; }
+}

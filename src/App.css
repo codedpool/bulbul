@@ -4858,35 +4858,8 @@ html.platform-android .fb-input { font-size: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .mode-panel, .mode-label, .mode-btn .toggle { transition: none; }
 }
-/* Collapsed sidebar: a small bird above the status dot. Only the collapsed
-   rail shows it; the expanded sidebar has the per-page characters instead. */
-.rail-bird-slot { display: none; }
-.app-shell.sidebar-collapsed .rail-bird-slot {
-  container-type: size;
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 6px 0 10px;
-  pointer-events: none;
-  user-select: none;
-}
-.rail-bird {
-  display: block;
-  max-width: 40px;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-  object-position: center bottom;
-}
-@container (max-height: 64px) {
-  .rail-bird { display: none; }
-}
-/* Both birds are mirrored so they face the dashboard: the left rail's card
-   sits against the window edge, and the right strip's bird looks inward. */
-.rail-bird, .mode-bird { transform: scaleX(-1); }
+/* Mirrored so the bird faces the dashboard. */
+.mode-bird { transform: scaleX(-1); }
 
 /* The empty stretch of the strip below the switches. The bird is a little
    wider than the strip so it reads as a character, not a speck, and it steps
