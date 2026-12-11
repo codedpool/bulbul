@@ -20,6 +20,7 @@ import { useFocusedInsert } from "./focusedInsert.js";
 import Mascot from "./components/Mascot.jsx";
 import bulbulMark from "./assets/bulbul-mark.png";
 import modeStripBird from "./assets/mode-strip-bird.webp";
+import railBird from "./assets/rail-bird.webp";
 import OnboardingWizard from "./onboarding/OnboardingWizard.jsx";
 import TooltipProvider from "./components/TooltipProvider.jsx";
 import FeedbackDialog from "./FeedbackDialog.jsx";
@@ -713,6 +714,13 @@ function App() {
           })}
         </nav>
         <Mascot scope="page" hidden={settingsOpen} />
+        {/* The full-size character has no room in the collapsed rail; this
+            small one takes the free stretch above the status dot instead. */}
+        {!IS_ANDROID && (
+          <div className="rail-bird-slot" aria-hidden>
+            <img className="rail-bird" src={railBird} alt="" draggable={false} />
+          </div>
+        )}
         <div className="sidebar-footer">
           <div className={`status status-${status.state}`}>
             <span className="dot" />
