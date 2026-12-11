@@ -319,3 +319,6 @@
 .settings-modal .sk-chip.on::before { content: "\2713"; margin-right: 6px; }
 .settings-modal .sk-chip:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .settings-modal .sk-chip { transition: none; } }
+
+/* Help and support: one action per row, all the same width so they line up. */
+.settings-modal .sk-help-btn { box-sizing: border-box; width: 168px; padding-inline: 12px; justify-content: center; text-align: center; white-space: nowrap; }

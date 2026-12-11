@@ -1519,37 +1519,32 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, st
             ? "Play Store keeps Bulbul up to date."
             : ready
               ? "Downloaded. It installs automatically next time Bulbul starts."
-              : "Bulbul checks GitHub releases on a schedule."
+              : updateState.state === "error"
+                ? <span className="err">{updateState.message}</span>
+                : updateState.state === "uptodate" && updateState.message
+                  ? updateState.message
+                  : "Bulbul checks GitHub releases on a schedule."
         }
-        stack
       >
-        <div className="row">
-          {ready ? (
-            <button onClick={installUpdate} disabled={installing}>
-              {installing ? "Installing…" : `Install v${stagedUpdate} & restart now`}
-            </button>
-          ) : (
-            <button onClick={checkUpdates} disabled={updateState.state === "checking"}>
-              {IS_ANDROID
-                ? "Open Play Store"
-                : updateState.state === "checking"
-                  ? "Checking…"
-                  : "Check for updates"}
-            </button>
-          )}
-        </div>
-        {!ready && !IS_ANDROID && updateState.state === "uptodate" && (
-          <p className="muted small">{updateState.message}</p>
-        )}
-        {!IS_ANDROID && updateState.state === "error" && (
-          <p className="err small">{updateState.message}</p>
+        {ready ? (
+          <button className="primary sk-help-btn" onClick={installUpdate} disabled={installing}>
+            {installing ? "Installing…" : "Install and restart"}
+          </button>
+        ) : (
+          <button className="sk-help-btn" onClick={checkUpdates} disabled={updateState.state === "checking"}>
+            {IS_ANDROID
+              ? "Open Play Store"
+              : updateState.state === "checking"
+                ? "Checking…"
+                : "Check for updates"}
+          </button>
         )}
       </Row>
-      <Row title="Setup wizard" hint="Re-do the first-run flow." stack>
-        <div className="row">
-          <button onClick={onResetSetup}>Re-run setup wizard</button>
-          <button onClick={() => openUrl("https://bulbultypes.xyz/sponsor")}>Sponsor</button>
-        </div>
+      <Row title="Setup wizard" hint="Go through the first-run setup again.">
+        <button className="sk-help-btn" onClick={onResetSetup}>Re-run setup</button>
+      </Row>
+      <Row title="Sponsor" hint="Bulbul is free and open source. Sponsoring helps keep it going.">
+        <button className="sk-help-btn" onClick={() => openUrl("https://bulbultypes.xyz/sponsor")}>Sponsor Bulbul</button>
       </Row>
       </Group>
             ),
@@ -1559,28 +1554,36 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, st
             label: "Help and support",
             node: (
       <Group title="Help and support">
+      {onOpenFeedback && (
+        <Row
+          title="Write to the developer"
+          hint="Ideas, problems, or just a hello. It goes straight to the person who makes Bulbul."
+        >
+          <button className="primary sk-help-btn" onClick={onOpenFeedback}>
+            Write a message
+          </button>
+        </Row>
+      )}
       <Row
-        title="Reach us"
-        hint="Questions, bugs, or feedback — every message is read."
-        stack
+        title="Email"
+        hint={<span style={{ userSelect: "text" }}>support@bulbultypes.xyz</span>}
       >
-        <div className="row sk-actions">
-          {onOpenFeedback && (
-            <button className="primary" onClick={onOpenFeedback}>
-              Write to the developer
-            </button>
-          )}
-          <code style={{ userSelect: "text" }}>support@bulbultypes.xyz</code>
-          <button onClick={copyEmail}>
-            {copied ? "Copied" : "Copy email"}
-          </button>
-          <button onClick={() => openUrl("https://github.com/codedpool/bulbul/issues/new")}>
-            Report on GitHub
-          </button>
-          <button onClick={() => openUrl("https://bulbultypes.xyz")}>
-            Website
-          </button>
-        </div>
+        <button className="sk-help-btn" onClick={copyEmail}>
+          {copied ? "Copied" : "Copy email"}
+        </button>
+      </Row>
+      <Row
+        title="Report a bug"
+        hint="Open an issue on GitHub with what happened and what you expected."
+      >
+        <button className="sk-help-btn" onClick={() => openUrl("https://github.com/codedpool/bulbul/issues/new")}>
+          Open GitHub
+        </button>
+      </Row>
+      <Row title="Website" hint="bulbultypes.xyz">
+        <button className="sk-help-btn" onClick={() => openUrl("https://bulbultypes.xyz")}>
+          Open website
+        </button>
       </Row>
       </Group>
             ),
