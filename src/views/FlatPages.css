@@ -600,7 +600,7 @@
 
 /* ─── Scratchpad: a writing surface, not a framed panel ─── */
 
-.flat-page.scratchpad-page { height: calc(100vh - 76px); }
+.flat-page.scratchpad-page { height: 100%; }
 
 .flat-page .scratchpad-layout {
   grid-template-columns: 250px minmax(0, 1fr);

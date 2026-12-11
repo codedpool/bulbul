@@ -403,6 +403,7 @@ export default function ScratchpadView() {
             {transformError && <div className="scratch-transform-err m-scratch-err">{transformError}</div>}
             <textarea
               ref={bodyRef}
+              data-own-insert
               className="scratch-body m-scratch-body"
               placeholder="Start typing, or tap the floating bubble to dictate…"
               value={body}
@@ -533,6 +534,7 @@ export default function ScratchpadView() {
               )}
               <textarea
                 ref={bodyRef}
+                data-own-insert
                 className="scratch-body"
                 placeholder="Start typing, or dictate with your hotkey…"
                 value={body}

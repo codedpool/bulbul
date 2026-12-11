@@ -15,6 +15,7 @@ import SnippetsView from "./views/SnippetsView.jsx";
 import TransformsView from "./views/TransformsView.jsx";
 import StyleView from "./views/StyleView.jsx";
 import ScratchpadView from "./views/ScratchpadView.jsx";
+import { useFocusedInsert } from "./focusedInsert.js";
 import bulbulMark from "./assets/bulbul-mark.png";
 import OnboardingWizard from "./onboarding/OnboardingWizard.jsx";
 import TooltipProvider from "./components/TooltipProvider.jsx";
@@ -150,6 +151,8 @@ const SECTIONS = [
 ];
 
 function App() {
+  // Dictation while Bulbul is in front lands in whichever text field is focused.
+  useFocusedInsert();
   const [section, setSection] = useState("home");
   const [moreOpen, setMoreOpen] = useState(false); // mobile "More" sheet
   // Settings now lives as a modal popup over the rest of the app, not
