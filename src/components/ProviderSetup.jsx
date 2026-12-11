@@ -677,7 +677,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
               test={d.sttTest} onTest={d.testStt}
             />
           )}
-          {choice === "local" && <LocalModelPicker selected={d.localModel} onSelect={d.pickLocalModel} showState onManage={onManage} onAddOwn={onAddOwn} />}
+          {choice === "local" && <LocalModelPicker selected={d.localModel} onSelect={d.pickLocalModel} showState onManage={onManage} onAddOwn={onAddOwn} onNone={() => d.pickChoice("groq")} />}
         </RoutePanel>
         {pane && fallbackToggle}
       </Step>
@@ -908,7 +908,7 @@ export function ProviderSetupPane({ config, updateConfig, guardRef, groq }) {
           config={config}
           updateConfig={updateConfig}
           embedded
-          selectedId={d.localModel}
+          selectedId={d.choice === "local" ? d.localModel : null}
           onPick={(id) => {
             d.pickLocalModel(id);
             setView("main");

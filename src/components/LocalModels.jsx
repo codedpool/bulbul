@@ -673,8 +673,9 @@ function EngineNote({ store }) {
 }
 
 const ADD_OWN = "__add-own__";
+const NONE = "__none__";
 
-export function LocalModelPicker({ selected, onSelect, showState = false, onManage, onAddOwn }) {
+export function LocalModelPicker({ selected, onSelect, showState = false, onManage, onAddOwn, onNone }) {
   const store = useLocalModels();
   if (!store.loaded) return <p className="lm-empty">Loading models…</p>;
   if (!store.models.length) return <p className="lm-empty">No models are available on this platform.</p>;
@@ -701,6 +702,19 @@ export function LocalModelPicker({ selected, onSelect, showState = false, onMana
       ),
     };
   });
+  // Downloaded models stay on disk; this just stops using them for dictation.
+  if (onNone) {
+    options.push({
+      code: NONE,
+      label: "None, use Groq instead",
+      icon: (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="8" />
+          <path d="M6.3 6.3l11.4 11.4" />
+        </svg>
+      ),
+    });
+  }
   if (onAddOwn) {
     options.push({
       code: ADD_OWN,
@@ -718,7 +732,7 @@ export function LocalModelPicker({ selected, onSelect, showState = false, onMana
       <Combobox
         value={selected}
         options={options}
-        onChange={(v) => (v === ADD_OWN ? onAddOwn() : onSelect(v))}
+        onChange={(v) => (v === ADD_OWN ? onAddOwn() : v === NONE ? onNone() : onSelect(v))}
         width="100%"
         ariaLabel="On-device model"
       />

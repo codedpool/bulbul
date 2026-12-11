@@ -9,6 +9,7 @@ import { applyTheme } from "../theme.js";
 import Combobox from "../components/Combobox.jsx";
 import MouseButtonRecorder from "../components/MouseButtonRecorder.jsx";
 import { PaneHeader, Group, Method, Tabs } from "../components/SettingsKit.jsx";
+import bulbulMark from "../assets/bulbul-mark.png";
 import { providerSummary } from "../provider.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
@@ -17,7 +18,7 @@ import { LocalModelsPane } from "../components/LocalModels.jsx";
 import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THEME_FOLLOW_HINT } from "../platform.js";
 
 const MODES = [
-  { value: "raw", label: "Raw", hint: "Fix obvious errors only. Keeps every word." },
+  { value: "raw", label: "Raw", hint: "Types exactly what was heard. No cleanup step, nothing sent for it." },
   { value: "clean", label: "Clean", hint: "Remove fillers, fix punctuation. Default." },
   { value: "polished", label: "Polished", hint: "Rewrite for clarity. Preserves intent." },
 ];
@@ -537,7 +538,7 @@ export default function SettingsView({
               <>
                 <PaneHeader
                   title="General"
-                  lede="The everyday choices: how Bulbul cleans up your words, how it looks, and how it starts."
+                  lede="How Bulbul cleans up your words, how it looks, and how it starts."
                 />
                 <Tabs
                   label="General settings"
@@ -584,7 +585,7 @@ export default function SettingsView({
               />
             )}
             {active === "privacy" && (
-              <PanePrivacy config={config} updateConfig={updateConfig} />
+              <PanePrivacy config={config} updateConfig={updateConfig} onOpenProviders={() => requestLeave(() => setActive("providers"))} />
             )}
             {active === "about" && (
               <PaneAbout
@@ -635,23 +636,71 @@ function PaneGeneral({ config, updateConfig }) {
   );
 }
 
+// One spoken sentence, shown the way each cleanup mode would type it. Struck
+// words are dropped, teal ones are added.
+const CLEANUP_SAID = "um so basically I think we should uh move the meeting to Thursday no wait Friday";
+const CLEANUP_DIFF = {
+  raw: [["keep", "Um, so basically I think we should, uh, move the meeting to Thursday, no wait, Friday."]],
+  clean: [
+    ["cut", "Um, "],
+    ["keep", "So basically, I think we should "],
+    ["cut", "uh, "],
+    ["keep", "move the meeting to Thursday, no wait, Friday."],
+  ],
+  polished: [
+    ["cut", "Um, so basically I think we should, uh, "],
+    ["add", "Let\u2019s "],
+    ["keep", "move the meeting to "],
+    ["cut", "Thursday, no wait, "],
+    ["keep", "Friday."],
+  ],
+};
+
 function GeneralDictation({ config, updateConfig }) {
-  const activeMode = MODES.find((m) => m.value === config.mode) || MODES[1];
+  const mode = config.mode || "clean";
+  const activeMode = MODES.find((m) => m.value === mode) || MODES[1];
   return (
     <>
       <Group title="Dictation">
-      <Row title="Cleanup mode" hint={activeMode.hint} field>
-        <Combobox
-          value={config.mode || "clean"}
-          options={MODE_OPTIONS}
-          onChange={(v) => updateConfig({ ...config, mode: v })}
-          width={240}
-          ariaLabel="Cleanup mode"
-        />
+      {IS_ANDROID ? (
+        <Row title="Cleanup mode" hint={activeMode.hint} field>
+          <Combobox
+            value={mode}
+            options={MODE_OPTIONS}
+            onChange={(v) => updateConfig({ ...config, mode: v })}
+            width={240}
+            ariaLabel="Cleanup mode"
+          />
+        </Row>
+      ) : (
+      <Row title="Cleanup mode" hint={activeMode.hint.replace(/ Default\.$/, "")} stack>
+        <div className="sk-seg">
+          <div className="segmented" role="radiogroup" aria-label="Cleanup mode">
+            {MODES.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                role="radio"
+                aria-checked={mode === m.value}
+                className={`segmented-btn ${mode === m.value ? "selected" : ""}`}
+                onClick={() => updateConfig({ ...config, mode: m.value })}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="sk-diff" aria-live="polite">
+          <p className="sk-diff-said">You say <i>&ldquo;{CLEANUP_SAID}&rdquo;</i></p>
+          <p className="sk-diff-text">
+            {CLEANUP_DIFF[mode].map(([k, t], n) => (k === "keep" ? t : <span key={n} className={k}>{t}</span>))}
+          </p>
+        </div>
       </Row>
+      )}
       <Row
         title="Language"
-        hint="Auto-detect works well for English, and writes Hindi and Urdu in Latin letters (Hinglish), so you can switch mid-sentence. Pick Hindi for Devanagari script, or choose any other language you dictate in."
+        hint="Auto-detect handles English and Hinglish, so you can switch mid-sentence. Pick Hindi for Devanagari script, or any other language you dictate in."
         field
       >
         <Combobox
@@ -699,18 +748,21 @@ function GeneralLook({ config, updateConfig }) {
         </div>
       </Row>
       {!IS_ANDROID && (
-        <Row title="Pill position" hint="Where the dictation pill sits along the bottom of the screen." field>
-          <div className="segmented">
+        <Row title="Pill position" hint="Halfway down the left or right edge, or centred along the bottom. You can also drag the pill there." stack>
+          <div className="sk-screen" role="radiogroup" aria-label="Pill position">
             {OVERLAY_POSITIONS.map((p) => (
               <button
                 key={p.value}
                 type="button"
-                className={`segmented-btn ${activePosition === p.value ? "selected" : ""}`}
+                role="radio"
+                aria-checked={activePosition === p.value}
+                aria-label={p.label}
+                title={p.label}
+                className={`sk-dock ${p.value}`}
                 onClick={() => updateConfig({ ...config, overlay_position: p.value })}
-              >
-                {p.label}
-              </button>
+              />
             ))}
+            <span className="sk-pill" data-pos={activePosition} aria-hidden />
           </div>
         </Row>
       )}
@@ -1121,8 +1173,23 @@ function PaneOverlay({ config, updateConfig }) {
 }
 
 function PanePersonalization({ config, updateConfig }) {
+  const [learned, setLearned] = useState(null);
+  useEffect(() => {
+    if (IS_ANDROID) return;
+    invoke("list_corrections").then((r) => setLearned(Array.isArray(r) ? r.length : null)).catch(() => {});
+  }, []);
+  const name = (config.display_name || "").trim();
+  const h = new Date().getHours();
+  const hello = h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   return (
-    <Group title="About you" lede="Stays on your computer.">
+    <>
+      {!IS_ANDROID && (
+        <div className="sk-hello" aria-live="polite">
+          <p className="sk-hello-line">{hello}{name ? <>, <em>{name}</em></> : ""}</p>
+          <p className="sk-hello-sub">{name ? "This is how Bulbul greets you and signs your Compose drafts. It never leaves your computer." : "Add your first name and Bulbul will greet you with it. It never leaves your computer."}</p>
+        </div>
+      )}
+    <Group title="About you">
       <Row
         title="Your name"
         hint="Used to greet you on the home page and sign Compose drafts. Stays on your machine — never sent anywhere."
@@ -1156,11 +1223,12 @@ function PanePersonalization({ config, updateConfig }) {
       )}
       <ToggleRow
         title="Learn from my corrections"
-        hint="When you edit what Bulbul typed, it remembers and applies the same fix next time. Password fields are always skipped."
+        hint={`When you edit what Bulbul typed, it remembers and applies the same fix next time. Password fields are always skipped.${learned ? ` ${learned >= 100 ? "100+" : learned} learned so far.` : ""}`}
         checked={config.learn_corrections !== false}
         onChange={(v) => updateConfig({ ...config, learn_corrections: v })}
       />
     </Group>
+    </>
   );
 }
 
@@ -1192,8 +1260,53 @@ function PaneStartup({ config, updateConfig, autostart, onAutostartChange, autos
   );
 }
 
-function PanePrivacy({ config, updateConfig }) {
+// The one-line answer to "where is my dictation going?" for the setup you have
+// right now, including the all-on-device case with no cleanup set.
+function privacyNow(config, summary) {
+  const local = config.stt_provider === "local";
+  const rawMode = config.mode === "raw";
+  const providerOff = summary.cleanup.startsWith("Off");
+  // Raw mode types the transcript as it came back, so dictation sends no text
+  // for cleanup whatever cleanup provider is set.
+  const cleanupOff = providerOff || rawMode;
+  const hasKey = (config.groq_api_key || "").trim() !== "";
+  let head;
+  let body;
+  if (local && cleanupOff) {
+    head = "Everything stays on this computer";
+    body = rawMode
+      ? "Your voice is transcribed on this computer and Raw mode skips cleanup, so your words are typed exactly as transcribed. Nothing is sent anywhere."
+      : "Your voice is transcribed on this computer and no cleanup is set, so your words are typed as you said them. Nothing is sent anywhere.";
+  } else if (local) {
+    head = `Your audio stays here, your text goes to ${summary.cleanup}`;
+    body = `Transcription runs on this computer. Cleanup sends the text it produces to ${summary.cleanup}.`;
+  } else if (cleanupOff) {
+    head = `Your audio goes to ${summary.transcription}`;
+    body = rawMode
+      ? "Raw mode skips cleanup, so no text is sent anywhere and your words are typed exactly as transcribed."
+      : "No cleanup is set, so no text is sent anywhere and your words are typed as you said them.";
+  } else {
+    const same = summary.transcription === summary.cleanup;
+    head = same
+      ? `Your audio and text go to ${summary.transcription}`
+      : `Your audio goes to ${summary.transcription}, your text to ${summary.cleanup}`;
+    body = same
+      ? `${summary.transcription} transcribes what you say, then cleans up the text.`
+      : `Transcription sends your audio to ${summary.transcription}. Cleanup sends the text it produces to ${summary.cleanup}.`;
+  }
+  // Raw mode only skips cleanup of dictation; these still use the cleanup provider.
+  if (rawMode && !providerOff) {
+    body = `${body} Command mode, Compose and Transforms still send their text to ${summary.cleanup} when you use them.`;
+  }
+  if (config.stt_provider !== "groq" && config.stt_cloud_fallback && hasKey) {
+    body = `${body} If transcription fails, your audio goes to Groq instead, because you turned that backup on.`.trim();
+  }
+  return { head, body, home: local && cleanupOff, cleanupOff, raw: rawMode && !providerOff };
+}
+
+function PanePrivacy({ config, updateConfig, onOpenProviders }) {
   const summary = providerSummary(config);
+  const now = privacyNow(config, summary);
   return (
     <>
       <PaneHeader title="Privacy" lede="What leaves your computer, and what doesn't." />
@@ -1201,21 +1314,49 @@ function PanePrivacy({ config, updateConfig }) {
         label="Privacy settings"
         items={[
           {
-            id: "data",
-            label: "Where your data goes",
+            id: "now",
+            label: "Right now",
             node: (
-              <Group title="Where your data goes">
-                <Row
-                  title="Right now"
-                  hint={
-                    <>
-                      Your audio goes to <strong>{summary.transcription}</strong>.
-                      <br />
-                      Your text for cleanup goes to <strong>{summary.cleanup}</strong>.
-                    </>
-                  }
-                  stack
-                />
+              <Group title="Right now">
+                <div className="sk-now">
+                  <p className={`sk-now-head ${now.home ? "home" : ""}`}>{now.head}</p>
+                  {now.body && <p className="sk-now-body">{now.body}</p>}
+                  {onOpenProviders && (
+                    <div className="sk-actions sk-now-actions">
+                      <button type="button" onClick={onOpenProviders}>Change providers</button>
+                    </div>
+                  )}
+                </div>
+                <div className="sk-route" role="img" aria-label={`${now.head}. ${now.body}`}>
+                  <div className="sk-stop">
+                    <span className="k">You speak</span>
+                    <span className="v">Microphone</span>
+                    <span className="w">Never saved</span>
+                  </div>
+                  <div className={`sk-stop ${config.stt_provider === "local" ? "" : "away"}`}>
+                    <span className="k">Transcription</span>
+                    <span className="v">{summary.transcription}</span>
+                    <span className="w">{config.stt_provider === "local" ? "Stays here" : "Audio goes there"}</span>
+                  </div>
+                  <div className={`sk-stop ${now.cleanupOff ? "" : "away"}`}>
+                    <span className="k">Cleanup</span>
+                    <span className="v">{now.cleanupOff ? (now.raw ? "Skipped (Raw mode)" : "Off") : summary.cleanup}</span>
+                    <span className="w">{now.cleanupOff ? "Nothing sent" : "Text goes there"}</span>
+                  </div>
+                  <div className="sk-stop">
+                    <span className="k">Typed</span>
+                    <span className="v">At your cursor</span>
+                    <span className="w">On this computer</span>
+                  </div>
+                </div>
+              </Group>
+            ),
+          },
+          {
+            id: "options",
+            label: "Your options",
+            node: (
+              <Group title="Your options">
                 <Row
                   title="With Groq, the default"
                   hint={
@@ -1289,7 +1430,33 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, inst
   const ready = !IS_ANDROID && !!stagedUpdate;
   return (
     <>
-      <PaneHeader title="About" lede="Updates, setup and where to reach us." />
+      {IS_ANDROID ? (
+        <p className="muted small settings-note">Bulbul v1.3.0 &middot; GPL-3.0</p>
+      ) : (
+      <div className="sk-about">
+        <img src={bulbulMark} alt="" />
+        <div className="sk-about-text">
+          <p className="sk-about-name">Bulbul</p>
+          <p className="sk-about-meta">
+            Version 1.3.0 &middot; GPL-3.0 &middot; <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); openUrl("https://bulbultypes.xyz"); }}
+            >bulbultypes.xyz</a>
+          </p>
+        </div>
+        <span className={`sk-about-status ${ready ? "ready" : ""}`}>
+          {IS_ANDROID
+            ? "Updates via Play Store"
+            : ready
+              ? `v${stagedUpdate} ready`
+              : updateState.state === "checking"
+                ? "Checking\u2026"
+                : updateState.state === "uptodate"
+                  ? "Up to date"
+                  : "Checks on a schedule"}
+        </span>
+      </div>
+      )}
       <Tabs
         label="About Bulbul"
         items={[
@@ -1368,12 +1535,6 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, inst
           },
         ]}
       />
-      <p className="muted small settings-note">
-        Bulbul v1.3.0 · GPL-3.0 · made with care · <a
-          href="#"
-          onClick={(e) => { e.preventDefault(); openUrl("https://bulbultypes.xyz"); }}
-        >bulbultypes.xyz</a>
-      </p>
     </>
   );
 }

@@ -147,3 +147,155 @@
 .settings-modal .sk-panel > .sk-group:last-child { margin-bottom: 0; }
 
 .settings-modal .setting-row-control:empty { display: none; }
+
+/* ───────────── what a setting does, shown rather than described ───────────── */
+
+.settings-modal .sk-seg { width: 300px; max-width: 100%; }
+.settings-modal .sk-seg .segmented { width: 100%; }
+
+/* the one sentence, as each cleanup mode would type it */
+.settings-modal .sk-diff { margin: 12px 0 0; }
+.settings-modal .sk-diff-said { margin: 0 0 6px; font-size: 12px; color: var(--text-muted); }
+.settings-modal .sk-diff-said i { font-style: italic; color: var(--text-2); }
+.settings-modal .sk-diff-text {
+  margin: 0;
+  min-height: 3.2em;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 17px;
+  line-height: 1.6;
+  letter-spacing: -0.003em;
+  color: var(--text);
+  max-width: 52ch;
+}
+.settings-modal .sk-diff-text .cut { color: var(--text-faint); text-decoration: line-through; text-decoration-thickness: 1px; }
+.settings-modal .sk-diff-text .add { color: var(--accent-text); }
+.settings-modal .sk-diff-key { margin: 6px 0 0; font-size: 11.5px; color: var(--text-faint); }
+
+/* the screen, and where the pill docks on it: halfway down the left or right
+   edge (a tall pill), or centred along the bottom (a wide one) */
+.settings-modal .sk-screen {
+  position: relative;
+  height: 96px;
+  margin-top: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background:
+    linear-gradient(var(--fill), var(--fill)) 50% 18px / 44% 7px no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 50% 34px / 32% 6px no-repeat,
+    var(--bg);
+}
+.settings-modal .sk-dock,
+.settings-modal .sk-pill {
+  position: absolute;
+  border-radius: 999px;
+  box-sizing: border-box;
+}
+.settings-modal .sk-dock {
+  padding: 0;
+  background: transparent;
+  border: 1.5px dashed var(--text-faint);
+  cursor: pointer;
+}
+.settings-modal .sk-dock::after { content: ""; position: absolute; inset: -8px; }
+.settings-modal .sk-dock:hover { border-color: var(--accent-text); }
+.settings-modal .sk-dock:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 3px; }
+.settings-modal .sk-dock.left,
+.settings-modal .sk-pill[data-pos="left"] { left: 10px; top: calc(50% - 25px); width: 18px; height: 50px; }
+.settings-modal .sk-dock.right,
+.settings-modal .sk-pill[data-pos="right"] { left: calc(100% - 28px); top: calc(50% - 25px); width: 18px; height: 50px; }
+.settings-modal .sk-dock.bottom-center,
+.settings-modal .sk-pill[data-pos="bottom-center"] { left: calc(50% - 28px); top: calc(100% - 28px); width: 56px; height: 18px; }
+.settings-modal .sk-pill { background: #5ec8c0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .settings-modal .sk-pill { transition: left 240ms cubic-bezier(0.3, 0.9, 0.3, 1), top 240ms cubic-bezier(0.3, 0.9, 0.3, 1), width 240ms ease, height 240ms ease; }
+}
+
+/* the greeting is the page's heading, not a widget */
+.settings-modal .sk-hello { margin: 2px 0 16px; }
+.settings-modal .sk-hello-line {
+  margin: 0;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text);
+}
+.settings-modal .sk-hello-line em { font-style: normal; color: var(--accent-text); }
+.settings-modal .sk-hello-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--text-muted); }
+
+/* the route your voice takes: a line with stops, because it really is a sequence */
+.settings-modal .sk-route { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 14px 0 12px; }
+.settings-modal .sk-stop { position: relative; padding: 20px 10px 0 0; min-width: 0; }
+.settings-modal .sk-stop::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: #5ec8c0;
+  box-shadow: 0 0 0 3px var(--surface-1);
+  z-index: 1;
+}
+.settings-modal .sk-stop.away::before { background: #d99a3d; }
+.settings-modal .sk-stop::after {
+  content: "";
+  position: absolute;
+  left: 11px; right: 0; top: 5px;
+  border-top: 2px solid #5ec8c0;
+  opacity: 0.55;
+}
+.settings-modal .sk-stop.away::after { border-top: 2px dashed #d99a3d; }
+.settings-modal .sk-stop:last-child::after { display: none; }
+.settings-modal .sk-stop .k { display: block; font-size: 11.5px; color: var(--text-muted); }
+.settings-modal .sk-stop .v { display: block; margin: 1px 0 2px; font-size: 13px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.settings-modal .sk-stop .w { display: block; font-size: 11.5px; color: var(--accent-text); }
+.settings-modal .sk-stop.away .w { color: #d99a3d; }
+
+/* About: a plain header row */
+.settings-modal .sk-about {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 0 16px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-modal .sk-about img { width: 46px; height: 46px; border-radius: 12px; flex: none; }
+.settings-modal .sk-about-text { flex: 1 1 auto; min-width: 0; }
+.settings-modal .sk-about-name { margin: 0; font-family: ui-serif, Georgia, serif; font-size: 22px; font-weight: 600; letter-spacing: -0.015em; color: var(--text); }
+.settings-modal .sk-about-meta { margin: 1px 0 0; font-size: 12px; color: var(--text-muted); }
+.settings-modal .sk-about-meta a { color: var(--accent-text); }
+.settings-modal .sk-about-status { flex: none; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-muted); }
+.settings-modal .sk-about-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.settings-modal .sk-about-status.ready { color: var(--accent-text); }
+.settings-modal .sk-about-status.ready::before { background: #5ec8c0; }
+
+/* the answer for your current setup, ahead of the route */
+.settings-modal .sk-now { padding: 14px 0 0; }
+.settings-modal .sk-now p { margin: 0; }
+.settings-modal .sk-now-k { font-size: 12px; color: var(--text-muted); }
+.settings-modal .sk-now-head {
+  margin-top: 1px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--text);
+}
+.settings-modal .sk-now-head.home { color: var(--accent-text); }
+.settings-modal .sk-now-body { margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--text-2); max-width: 64ch; }
+.settings-modal .sk-now + .sk-route { padding-top: 12px; }
+.settings-modal .sk-now-actions { margin-top: 12px; }
+.settings-modal .sk-now-body { font-size: 13px; }
+
+/* The option you've picked stands out in the accent colour, so it's clear
+   which one is on. */
+.settings-modal .segmented-btn.selected {
+  background: #5ec8c0;
+  color: #062321;
+  font-weight: 600;
+  box-shadow: none;
+}
+.settings-modal .segmented-btn:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 1px; }
