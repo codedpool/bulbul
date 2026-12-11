@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import FeatureHero from "../components/FeatureHero.jsx";
 import featureDictionaryImg from "../assets/feature-dictionary.png";
+import { IS_ANDROID } from "../platform.js";
+import "./FlatPages.css";
 
 const DICTIONARY_HERO_SAMPLES = [
   { trigger: "groq", expansion: "Groq" },
@@ -94,7 +96,7 @@ export default function DictionaryView() {
   }, [entries, search]);
 
   return (
-    <div className="page dictionary-page">
+    <div className={`page dictionary-page ${IS_ANDROID ? "" : "flat-page"}`}>
       <header className="page-header dictionary-header">
         <div>
           <h1>Dictionary</h1>

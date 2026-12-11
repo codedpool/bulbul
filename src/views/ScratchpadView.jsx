@@ -9,6 +9,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { IS_ANDROID } from "../platform.js";
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import featureScratchpadImg from "../assets/feature-scratchpad.png";
+import "./FlatPages.css";
 
 const AUTOSAVE_DELAY_MS = 600;
 
@@ -435,7 +436,7 @@ export default function ScratchpadView() {
   }
 
   return (
-    <div className="page scratchpad-page">
+    <div className="page scratchpad-page flat-page">
       <header className="page-header dictionary-header">
         <div>
           <h1>Scratchpad</h1>

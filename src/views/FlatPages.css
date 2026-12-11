@@ -431,3 +431,307 @@
 @media (prefers-reduced-motion: reduce) {
   .flat-page * { transition: none !important; }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Dictionary, Snippets, Scratchpad.
+
+   What you said or wrote is set in a serif (terms, triggers, expansions,
+   notes). The app's own words stay sans.
+   ───────────────────────────────────────────────────────────── */
+
+.flat-page {
+  --fp-serif: ui-serif, Georgia, serif;
+}
+
+/* ─── Shared list rows ─── */
+
+.flat-page .dict-toolbar { gap: 16px; }
+
+.flat-page .dict-entries {
+  border-top: 1px solid var(--border);
+}
+
+.flat-page .dict-row,
+.flat-page .snippet-row {
+  padding: 12px 4px;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.flat-page .dict-row-main {
+  gap: 12px;
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.flat-page .dict-from { color: var(--text-muted); }
+.flat-page .dict-term { font-weight: 450; color: var(--text-heading); }
+.flat-page .dict-arrow { font-family: inherit; color: var(--text-faint); }
+
+.flat-page .dict-case-tag {
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.flat-page .dict-hits { min-width: 64px; text-align: right; }
+
+.flat-page .snippet-row .dict-row-actions { opacity: 0; }
+.flat-page .snippet-row:hover .dict-row-actions,
+.flat-page .snippet-row:focus-within .dict-row-actions,
+.flat-page .dict-row:focus-within .dict-row-actions { opacity: 1; }
+
+.flat-page .dict-row-actions .icon-btn:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 1px; }
+
+/* ─── Dictionary: suggestions without the teal panel ─── */
+
+.flat-page .dict-suggestions {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.flat-page .dict-suggestions-head h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.flat-page .dict-suggestions-head { margin-bottom: 4px; }
+
+.flat-page .dict-suggestion-row {
+  padding: 10px 4px;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.flat-page .dict-suggestion-row:first-of-type { border-top: 1px solid var(--border); }
+
+.flat-page .dict-suggestion-main {
+  gap: 12px;
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-size: 18px;
+}
+
+.flat-page .dict-suggestion-count {
+  padding: 0;
+  font-family: var(--font-sans, inherit);
+  font-size: 12px;
+  background: transparent;
+  border: 0;
+  color: var(--text-faint);
+}
+
+/* ─── Snippets ─── */
+
+.flat-page .snippet-trigger-line {
+  gap: 14px;
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-size: 17px;
+}
+
+.flat-page .snippet-trigger {
+  font-weight: 500;
+  color: var(--text-heading);
+}
+
+.flat-page .snippet-trigger::before { content: "\201C"; }
+.flat-page .snippet-trigger::after { content: "\201D"; }
+
+.flat-page .snippet-expansion { color: var(--text-muted); }
+
+/* ─── Add / edit forms: no box ─── */
+
+.flat-page .dict-form,
+.flat-page .snippet-form,
+:root[data-theme] .flat-page .dict-form,
+:root[data-theme] .flat-page .snippet-form {
+  margin: 0;
+  padding: 18px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.flat-page .snippet-form-row label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-heading);
+}
+
+.flat-page .dict-form input[type="text"],
+.flat-page .snippet-form input[type="text"],
+.flat-page .snippet-form textarea {
+  background: var(--field);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.flat-page .snippet-form textarea {
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.flat-page .dict-form input[type="text"]:focus,
+.flat-page .snippet-form input[type="text"]:focus,
+.flat-page .snippet-form textarea:focus { border-color: #5ec8c0; }
+
+.flat-page .empty-state { text-align: left; padding: 12px 4px; }
+.flat-page .empty-state p {
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-size: 18px;
+  line-height: 1.5;
+  max-width: 44ch;
+}
+.flat-page .empty-state .examples { font-family: inherit; font-size: 13px; }
+
+/* ─── Scratchpad: a writing surface, not a framed panel ─── */
+
+.flat-page.scratchpad-page { height: calc(100vh - 76px); }
+
+.flat-page .scratchpad-layout {
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 0;
+}
+
+.flat-page .scratch-sidebar {
+  padding-right: 18px;
+  border-right: 1px solid var(--border);
+  gap: 10px;
+}
+
+.flat-page .scratch-list { gap: 0; padding-right: 0; }
+
+.flat-page .note-item,
+:root[data-theme] .flat-page .note-item {
+  padding: 11px 10px 11px 14px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.flat-page .note-item:hover { background: var(--row-hover); }
+
+/* The open note is a selected state: a solid teal dot before its title. */
+.flat-page .note-item.active { background: var(--row-hover); }
+.flat-page .note-item.active::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 17px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #5ec8c0;
+}
+
+.flat-page .note-item-title {
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-heading);
+}
+
+.flat-page .note-item-preview {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+
+.flat-page .note-item-time { font-size: 11.5px; }
+
+.flat-page .scratch-editor,
+:root[data-theme] .flat-page .scratch-editor {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-left: 28px;
+}
+
+.flat-page .scratch-editor-toolbar {
+  padding: 2px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.flat-page .scratch-title {
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-style: normal;
+  font-size: 28px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.flat-page .scratch-body {
+  padding: 20px 0 8px;
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-size: 18px;
+  line-height: 1.65;
+  color: var(--text-2);
+  max-width: 68ch;
+}
+
+.flat-page .scratch-transforms {
+  padding: 10px 0;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.flat-page .scratch-transforms-label { margin-right: 6px; font-size: 12.5px; }
+
+.flat-page .scratch-transform-chip {
+  padding: 3px 10px;
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+.flat-page .scratch-transform-chip:hover:not(:disabled) {
+  background: #5ec8c0;
+  border-color: #5ec8c0;
+  color: #062321;
+}
+
+/* Save state as quiet text, not a pill. */
+.flat-page .save-badge {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  background: transparent !important;
+  border: 0 !important;
+}
+.flat-page .save-badge.dirty { color: var(--text-faint); }
+.flat-page .save-badge.saving { color: #d4a657; }
+.flat-page .save-badge.saved { color: var(--text-muted); }
+
+.flat-page .scratch-empty {
+  align-items: flex-start;
+  text-align: left;
+  padding: 24px 0 0 28px;
+  justify-content: flex-start;
+}
+
+.flat-page .scratch-empty h2 {
+  font-family: var(--fp-serif, ui-serif, Georgia, serif);
+  font-style: normal;
+  font-size: 26px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  max-width: 22ch;
+}

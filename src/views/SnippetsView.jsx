@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import FeatureHero from "../components/FeatureHero.jsx";
 import featureSnippetsImg from "../assets/feature-snippets.png";
+import { IS_ANDROID } from "../platform.js";
+import "./FlatPages.css";
 
 const SNIPPETS_HERO_SAMPLES = [
   { trigger: "my LinkedIn", expansion: "https://linkedin.com/in/john-doe/" },
@@ -69,7 +71,7 @@ export default function SnippetsView() {
   }, [entries, search]);
 
   return (
-    <div className="page snippets-page">
+    <div className={`page snippets-page ${IS_ANDROID ? "" : "flat-page"}`}>
       <header className="page-header dictionary-header">
         <div>
           <h1>Snippets</h1>

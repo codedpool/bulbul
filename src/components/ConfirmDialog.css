@@ -25,33 +25,36 @@
 }
 
 .confirm-card {
-  background: var(--surface-2, #ffffff);
+  background: var(--surface-1, #ffffff);
   border: 1px solid var(--border-strong, rgba(0, 0, 0, 0.16));
-  border-radius: 12px;
-  padding: 22px 24px 20px;
+  border-radius: 14px;
+  padding: 24px 26px 20px;
   max-width: 420px;
   width: calc(100% - 48px);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
   color: var(--text, #1a1a1a);
-  animation: confirm-pop 140ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  animation: confirm-pop 140ms cubic-bezier(0.2, 0.8, 0.3, 1.1);
 }
 
 @keyframes confirm-pop {
-  from { transform: scale(0.96); opacity: 0; }
+  from { transform: scale(0.97); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
 
+/* Same voice as the Settings window: a serif title, plain body text. */
 .confirm-card h2 {
-  margin: 0 0 10px;
-  font-size: 16px;
+  margin: 0 0 8px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
+  color: var(--text-heading, var(--text, #1a1a1a));
 }
 
 .confirm-card p {
   margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--text-muted, rgba(0, 0, 0, 0.6));
 }
 
@@ -59,7 +62,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 22px;
 }
 
 .confirm-actions button {
@@ -67,17 +70,17 @@
   font-size: 13.5px;
   font-weight: 500;
   border: 1px solid var(--border-strong, rgba(0, 0, 0, 0.16));
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 8px 18px;
   min-width: 88px;
-  background: var(--fill, #f4f4f4);
+  background: transparent;
   color: var(--text, #1a1a1a);
   cursor: pointer;
   transition: background 100ms ease, border-color 100ms ease;
 }
 
 .confirm-actions button:hover {
-  background: var(--fill-hover, #ececec);
+  background: var(--fill, #ececec);
   border-color: var(--text-muted, rgba(0, 0, 0, 0.32));
 }
 
@@ -89,7 +92,8 @@
 .confirm-actions button.primary {
   background: #5ec8c0;
   border-color: #5ec8c0;
-  color: #0c2724;
+  color: #062321;
+  font-weight: 600;
 }
 
 .confirm-actions button.primary:hover {

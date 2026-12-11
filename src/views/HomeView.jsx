@@ -87,7 +87,14 @@ export default function HomeView({ displayName, config }) {
     <div className="page home">
       <header className="page-header">
         <h1>
-          Welcome back{displayName && displayName.trim() ? `, ${displayName.trim()}` : ""}
+          Welcome back
+          {displayName && displayName.trim() ? (
+            <>
+              , <span className="user-gold">{displayName.trim()}</span>
+            </>
+          ) : (
+            ""
+          )}
         </h1>
         <p className="muted small">{homeRouteLine(config)}</p>
       </header>

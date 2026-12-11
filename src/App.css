@@ -4855,3 +4855,90 @@ html.platform-android .fb-input { font-size: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .mode-panel, .mode-label, .mode-btn .toggle { transition: none; }
 }
+
+
+/* ─────────── Gold in dark mode ───────────
+   The wordmark and the person's own name take the logo's gold on the dark
+   theme. Light theme keeps the normal heading colour. */
+:root:not([data-theme="light"]) .brand-text,
+:root:not([data-theme="light"]) .user-gold,
+:root:not([data-theme="light"]) .settings-modal .sk-hello-line em,
+:root:not([data-theme="light"]) .settings-modal .sk-about-name {
+  color: #dccba0;
+}
+
+/* ─────────── Desktop dialogs: same look as the Settings window ─────────── */
+
+html:not(.platform-android) .modal-overlay {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+html:not(.platform-android) .modal {
+  max-width: 440px;
+  padding: 26px 28px 22px;
+  background: var(--surface-1);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+}
+
+html:not(.platform-android) .modal h2 {
+  margin: 0 0 10px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-heading);
+}
+
+html:not(.platform-android) .modal p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+html:not(.platform-android) .modal p strong { color: var(--text); font-weight: 600; }
+html:not(.platform-android) .modal p em { font-style: normal; color: var(--text); }
+
+html:not(.platform-android) .modal .muted.small { font-size: 13px; }
+
+html:not(.platform-android) .modal .primary {
+  display: block;
+  margin: 18px 0 0 auto;
+  min-width: 96px;
+}
+
+/* Feedback dialog */
+html:not(.platform-android) .fb-backdrop { background: rgba(0, 0, 0, 0.55); }
+
+html:not(.platform-android) .fb-dialog {
+  padding: 26px 28px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+}
+
+html:not(.platform-android) .fb-title {
+  margin-bottom: 8px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+html:not(.platform-android) .fb-text { font-size: 14px; line-height: 1.55; }
+html:not(.platform-android) .fb-label { font-size: 13px; font-weight: 600; color: var(--text-heading); }
+html:not(.platform-android) .fb-input { border-radius: 6px; }
+html:not(.platform-android) .fb-input:focus { outline: 0; border-color: #5ec8c0; }
+html:not(.platform-android) .fb-check input { accent-color: #5ec8c0; }
+
+html:not(.platform-android) .fb-primary {
+  background: #5ec8c0;
+  color: #062321;
+  font-weight: 600;
+}
+
+html:not(.platform-android) .fb-primary:hover:not(:disabled) { background: #4eb6ae; }
+
+html:not(.platform-android) .fb-secondary {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+}
+
+html:not(.platform-android) .fb-secondary:hover:not(:disabled) { background: var(--fill); }
