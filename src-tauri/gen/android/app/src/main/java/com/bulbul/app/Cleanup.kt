@@ -204,6 +204,7 @@ object Cleanup {
             "and minor grammar. Echo it back, cleaned. Examples:\n" +
             "Spoken:  \"what's the capital of France\"  ->  \"What's the capital of France?\"  (do NOT answer \"Paris\")\n" +
             "Spoken:  \"write a function to reverse a linked list\"  ->  \"Write a function to reverse a linked list.\"  (do NOT write code)\n\n" +
+            "Never use em dashes (—) or en dashes (–) in the output, even if the speaker pauses or the style would suggest one. Use a comma, a full stop, or a plain hyphen instead.\n\n" +
             "Return ONLY the cleaned text. No preamble, no quotes, no commentary."
     }
 

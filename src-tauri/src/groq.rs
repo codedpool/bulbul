@@ -735,6 +735,7 @@ pub async fn cleanup(
          and minor grammar. Echo it back, cleaned. Examples:\n\
          Spoken:  \"what's the capital of France\"  ->  \"What's the capital of France?\"  (do NOT answer \"Paris\")\n\
          Spoken:  \"write a function to reverse a linked list\"  ->  \"Write a function to reverse a linked list.\"  (do NOT write code)\n\n\
+         Never use em dashes (\u{2014}) or en dashes (\u{2013}) in the output, even if the speaker pauses or the style would suggest one. Use a comma, a full stop, or a plain hyphen instead.\n\n\
          Return ONLY the cleaned text. No preamble, no quotes, no commentary.",
         mode = cfg.mode.system_instruction(),
         style = style_block,
@@ -1083,6 +1084,7 @@ const COMMAND_SYSTEM_PROMPT: &str = "You are the command mode of a voice assista
 The user speaks an instruction; you return the text that will be inserted for them.\n\
 \n\
 Rules:\n\
+- Never use em dashes (\u{2014}) or en dashes (\u{2013}) in the text you write. Use a comma, a full stop, or a plain hyphen instead.\n\
 - Return ONLY the text to insert. No preamble (\"Here is...\"), no explanation, no quotation marks around it, and no markdown code fences unless the user asked for code.\n\
 - If selected text is provided, apply the instruction to it and return the whole result: it will REPLACE the selection. If the instruction asks for something new instead (for example \"write an essay about dogs\"), write that.\n\
 - If nothing is selected, do what the instruction asks and return the text to insert at the cursor. If the instruction is a question, answer it briefly in plain text.\n\
