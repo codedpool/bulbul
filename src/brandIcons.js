@@ -25,6 +25,8 @@ const ICONS = {
   deepseek: raw("deepseek-color"),
   sambanova: raw("sambanova-color"),
   cohere: raw("cohere-color"),
+  // Not a Deepgram logo: a plain square with a D, standing in for one.
+  deepgram: raw("deepgram"),
   nvidia: raw("nvidia-color"),
   qwen: raw("qwen-color"),
   meta: raw("meta-color"),

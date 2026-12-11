@@ -23,7 +23,7 @@ export const STT_PROVIDERS = [
   { id: "fireworks", icon: "fireworks", name: "Fireworks AI", url: "https://audio-turbo.api.fireworks.ai/v1", model: "whisper-v3-turbo", keyUrl: "https://fireworks.ai/account/api-keys" },
   { id: "mistral", icon: "mistral", name: "Mistral (Voxtral)", url: "https://api.mistral.ai/v1", model: "voxtral-mini-latest", keyUrl: "https://console.mistral.ai/api-keys" },
   { id: "deepgram", icon: "deepgram", name: "Deepgram", url: "https://api.deepgram.com/v1", model: "nova-3", keyUrl: "https://console.deepgram.com" },
-  { id: "gemini", icon: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-2.5-flash", keyUrl: "https://aistudio.google.com/apikey" },
+  { id: "gemini", icon: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-transcribe-1", keyUrl: "https://aistudio.google.com/apikey" },
 ];
 
 // Cleanup: services that accept the OpenAI /chat/completions request. Same

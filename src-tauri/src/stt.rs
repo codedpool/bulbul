@@ -296,22 +296,106 @@ fn parse_deepgram_body(body: &str) -> Result<String> {
     }
 }
 
-/// Gemini takes audio as part of a normal `generateContent` call, so the
-/// request asks it to transcribe and nothing else.
+/// Google's dedicated speech models (Gemini Transcribe 1 and its predecessor)
+/// are called through the Interactions API; any other Gemini model is a chat
+/// model that we ask to transcribe through `generateContent`.
+fn is_gemini_transcribe_model(model: &str) -> bool {
+    let m = model.trim().to_ascii_lowercase();
+    m.starts_with("gemini-transcribe") || m.contains("-transcribe")
+}
+
 async fn gemini_transcribe(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) -> Result<String> {
-    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
     let model = cfg.stt_endpoint_model.trim();
     if model.is_empty() {
-        return Err(anyhow!("No model name set for Gemini (gemini-2.5-flash is a good default)."));
+        return Err(anyhow!("No model name set for Gemini (gemini-transcribe-1 is the default)."));
     }
-    let key = cfg.stt_endpoint_key.trim();
-    if key.is_empty() {
+    if cfg.stt_endpoint_key.trim().is_empty() {
         return Err(anyhow!("Gemini needs an API key. Add it in Settings."));
     }
+    if is_gemini_transcribe_model(model) {
+        gemini_interactions_transcribe(cfg, wav, vocabulary).await
+    } else {
+        gemini_generate_content(cfg, wav, vocabulary).await
+    }
+}
+
+/// The base address with a copied chat suffix (…/v1beta/openai) removed, so
+/// it lands on Google's native API.
+fn gemini_base(cfg: &Config) -> &str {
     let raw = cfg.stt_endpoint_url.trim().trim_end_matches('/');
-    // Someone who copied the chat address (…/v1beta/openai) still lands on the
-    // native one.
-    let base = raw.strip_suffix("/openai").unwrap_or(raw);
+    raw.strip_suffix("/openai").unwrap_or(raw)
+}
+
+/// Gemini Transcribe: audio goes in as one input, language and vocabulary as
+/// `transcription_config`; the transcript comes back as a `model_output` step.
+async fn gemini_interactions_transcribe(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) -> Result<String> {
+    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+    let model = cfg.stt_endpoint_model.trim();
+    let key = cfg.stt_endpoint_key.trim();
+    let url = endpoint_url_for(gemini_base(cfg), "/interactions")?;
+    check_key_transport(&url, true)?;
+
+    let mut tcfg = serde_json::Map::new();
+    // An empty list means "detect it", which is what auto should do.
+    let langs: Vec<String> = groq::language_param(cfg).into_iter().collect();
+    tcfg.insert("language_codes".into(), serde_json::json!(langs));
+    let terms: Vec<&str> = vocabulary.iter().map(|t| t.trim()).filter(|t| !t.is_empty()).take(1000).collect();
+    if !terms.is_empty() {
+        tcfg.insert("custom_vocabulary".into(), serde_json::json!(terms));
+    }
+    let body = serde_json::json!({
+        "model": model,
+        "input": [{ "type": "audio", "data": BASE64.encode(&wav), "mime_type": "audio/wav" }],
+        "generation_config": { "transcription_config": tcfg }
+    });
+    let host = url.host_str().unwrap_or("Gemini").to_string();
+    let resp = client()
+        .post(url)
+        .header("x-goog-api-key", key)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| anyhow!("Couldn't reach {host}: {}", e.without_url()))?;
+    let status = resp.status();
+    let text = resp.text().await.context("reading Gemini's reply")?;
+    if !status.is_success() {
+        let bad_key = status.as_u16() == 400 && text.contains("API key not valid");
+        return Err(native_error(&host, status, &text, bad_key));
+    }
+    parse_interaction_body(&text)
+}
+
+/// The transcript is the text of the interaction's `model_output` steps.
+fn parse_interaction_body(body: &str) -> Result<String> {
+    let v: serde_json::Value = serde_json::from_str(body.trim())
+        .map_err(|_| anyhow!("Gemini's reply wasn't a transcript: {}", snippet(body)))?;
+    if let Some(s) = v.get("status").and_then(|s| s.as_str()) {
+        if s == "failed" || s == "cancelled" {
+            return Err(anyhow!("Gemini couldn't transcribe this audio (status: {s})."));
+        }
+    }
+    let mut out = String::new();
+    for step in v.get("steps").and_then(|s| s.as_array()).into_iter().flatten() {
+        if step.get("type").and_then(|t| t.as_str()) != Some("model_output") {
+            continue;
+        }
+        for c in step.get("content").and_then(|c| c.as_array()).into_iter().flatten() {
+            if let Some(t) = c.get("text").and_then(|t| t.as_str()) {
+                out.push_str(t);
+            }
+        }
+    }
+    Ok(out.trim().to_string())
+}
+
+/// Older and general Gemini models take audio as part of a normal
+/// `generateContent` call, so the request asks them to transcribe and nothing
+/// else.
+async fn gemini_generate_content(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) -> Result<String> {
+    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+    let model = cfg.stt_endpoint_model.trim();
+    let key = cfg.stt_endpoint_key.trim();
+    let base = gemini_base(cfg);
     let url = if base.contains(":generateContent") {
         endpoint_url_for(base, ":generateContent")?
     } else {
@@ -768,6 +852,42 @@ mod tests {
         assert!(req.to_ascii_lowercase().contains("x-goog-api-key: gkey"));
         assert!(req.contains("inline_data") && req.contains("audio/wav") && req.contains("AQID"), "audio base64 missing");
         assert!(req.contains("Bulbul") && req.contains("\\\"hi\\\""), "vocabulary and language hint missing");
+    }
+
+    #[tokio::test]
+    async fn gemini_transcribe_uses_the_interactions_api() {
+        assert!(is_gemini_transcribe_model("gemini-transcribe-1"));
+        assert!(is_gemini_transcribe_model("gemini-3.5-transcribe"));
+        assert!(!is_gemini_transcribe_model("gemini-2.5-flash"));
+
+        let (port, server) = serve_once(
+            "200 OK",
+            r#"{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":" namaste duniya "}]}]}"#,
+        )
+        .await;
+        let mut cfg = cfg_for(port); // language "hi"
+        cfg.stt_endpoint_model = "gemini-transcribe-1".into();
+        cfg.stt_endpoint_key = "gkey".into();
+        cfg.stt_endpoint_url = format!("http://127.0.0.1:{port}/v1beta");
+        let out = gemini_transcribe(&cfg, vec![1, 2, 3], &["Bulbul".into(), " ".into()]).await.unwrap();
+        assert_eq!(out, "namaste duniya");
+        let req = server.await.unwrap();
+        assert!(req.starts_with("POST /v1beta/interactions"), "{}", req.lines().next().unwrap());
+        assert!(req.to_ascii_lowercase().contains("x-goog-api-key: gkey"));
+        assert!(req.contains(r#""model":"gemini-transcribe-1""#), "model missing");
+        assert!(req.contains(r#""type":"audio""#) && req.contains(r#""data":"AQID""#) && req.contains("audio/wav"));
+        assert!(req.contains(r#""language_codes":["hi"]"#), "language hint missing");
+        assert!(req.contains(r#""custom_vocabulary":["Bulbul"]"#), "vocabulary missing or not trimmed");
+    }
+
+    #[test]
+    fn interaction_replies_are_parsed() {
+        let ok = r#"{"steps":[{"type":"thought","content":[{"type":"text","text":"x"}]},{"type":"model_output","content":[{"type":"text","text":"a "},{"type":"text","text":"b"}]}]}"#;
+        assert_eq!(parse_interaction_body(ok).unwrap(), "a b");
+        assert_eq!(parse_interaction_body(r#"{"status":"completed","steps":[]}"#).unwrap(), "");
+        let failed = parse_interaction_body(r#"{"status":"failed"}"#).unwrap_err();
+        assert!(failed.to_string().contains("couldn't transcribe"), "{failed}");
+        assert!(parse_interaction_body("nope").is_err());
     }
 
     #[tokio::test]

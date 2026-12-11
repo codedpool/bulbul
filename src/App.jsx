@@ -19,6 +19,7 @@ import SponsorView from "./views/SponsorView.jsx";
 import { useFocusedInsert } from "./focusedInsert.js";
 import Mascot from "./components/Mascot.jsx";
 import bulbulMark from "./assets/bulbul-mark.png";
+import modeStripBird from "./assets/mode-strip-bird.webp";
 import OnboardingWizard from "./onboarding/OnboardingWizard.jsx";
 import TooltipProvider from "./components/TooltipProvider.jsx";
 import FeedbackDialog from "./FeedbackDialog.jsx";
@@ -862,6 +863,7 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
           </button>
         ))}
       </div>
+      <img className="mode-bird" src={modeStripBird} alt="" aria-hidden draggable={false} />
     </aside>
   );
 }

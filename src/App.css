@@ -4858,6 +4858,21 @@ html.platform-android .fb-input { font-size: 16px; }
 @media (prefers-reduced-motion: reduce) {
   .mode-panel, .mode-label, .mode-btn .toggle { transition: none; }
 }
+/* The empty stretch of the strip below the switches. The bird is a little
+   wider than the strip so it reads as a character, not a speck, and it steps
+   aside when the window is too short to spare the room. */
+.mode-bird {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  width: 40px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+@media (max-height: 560px) {
+  .mode-bird { display: none; }
+}
 
 
 /* ─────────── Gold in dark mode ───────────
