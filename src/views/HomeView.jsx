@@ -9,10 +9,11 @@ import HowToCard from "../components/HowToCard.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { OS_NOUN, IS_ANDROID } from "../platform.js";
 import featureHomeImg from "../assets/feature-home.png";
+import { homeRouteLine } from "../provider.js";
 
 const PAGE_SIZE = 50;
 
-export default function HomeView({ displayName }) {
+export default function HomeView({ displayName, config }) {
   const [stats, setStats] = useState(null);
   const [recent, setRecent] = useState([]);
   const [hasMore, setHasMore] = useState(true);
@@ -88,7 +89,7 @@ export default function HomeView({ displayName }) {
         <h1>
           Welcome back{displayName && displayName.trim() ? `, ${displayName.trim()}` : ""}
         </h1>
-        <p className="muted small">Your dictation activity stays on your machine. Audio goes to Groq via your API key for transcription; history, dictionary, and snippets all live locally.</p>
+        <p className="muted small">{homeRouteLine(config)}</p>
       </header>
 
       <FeatureHero

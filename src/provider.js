@@ -78,3 +78,31 @@ export function providerSummary(cfg) {
   }
   return { transcription, cleanup };
 }
+
+// The sentence under the Home greeting: where your audio and text go with the
+// setup you have right now. Raw mode types the transcript as it came back, so
+// it sends no text for cleanup whatever cleanup provider is set.
+export function homeRouteLine(cfg) {
+  const summary = providerSummary(cfg);
+  // "Your server (host)" starts a sentence elsewhere; mid-sentence it needs a small y.
+  const mid = (t) => t.replace(/^Your server/, "your server");
+  const transcription = mid(summary.transcription);
+  const cleanup = mid(summary.cleanup);
+  const local = cfg?.stt_provider === "local";
+  const cleanupOff = summary.cleanup.startsWith("Off") || cfg?.mode === "raw";
+  const stored = "history, dictionary, and snippets all live locally.";
+  let route;
+  if (local && cleanupOff) {
+    route = "Audio is transcribed on this computer and nothing is sent anywhere";
+  } else if (local) {
+    route = `Audio is transcribed on this computer and your text goes to ${cleanup} for cleanup`;
+  } else {
+    const via = transcription === "Groq" ? " via your API key" : "";
+    route = cleanupOff
+      ? `Audio goes to ${transcription}${via} for transcription and no text is sent for cleanup`
+      : transcription === cleanup
+        ? `Audio and text go to ${transcription}${via} for transcription and cleanup`
+        : `Audio goes to ${transcription}${via} for transcription and your text to ${cleanup} for cleanup`;
+  }
+  return `Your dictation activity stays on your machine. ${route}; ${stored}`;
+}

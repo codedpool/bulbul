@@ -446,7 +446,7 @@ function App() {
 
   const mainView = (
     <>
-      {section === "home" && <HomeView displayName={config.display_name} />}
+      {section === "home" && <HomeView displayName={config.display_name} config={config} />}
       {section === "dictionary" && <DictionaryView />}
       {section === "insights" && <InsightsView />}
       {section === "snippets" && <SnippetsView />}
