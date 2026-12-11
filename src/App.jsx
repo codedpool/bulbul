@@ -770,23 +770,10 @@ function App() {
   );
 }
 
-// A slim strip down the right edge with the four switches that used to sit at
-// the bottom of the sidebar. It shows icons only; hover or focus opens it to
-// show names and switches. The first time the app opens it peeks open for a
-// few seconds, so nobody has to guess what the icons are.
+// A slim strip down the right edge with the switches that used to sit at the
+// bottom of the sidebar. It shows icons only and opens on hover or keyboard
+// focus, never by itself.
 function ModeStrip({ config, updateConfig, toggleHideTray }) {
-  const [peek, setPeek] = useState(() => {
-    try { return !localStorage.getItem("bulbul.modeStripSeen"); } catch { return false; }
-  });
-  useEffect(() => {
-    if (!peek) return;
-    const t = setTimeout(() => {
-      setPeek(false);
-      try { localStorage.setItem("bulbul.modeStripSeen", "1"); } catch {}
-    }, 5000);
-    return () => clearTimeout(t);
-  }, [peek]);
-
   // Open/close is state with a short delay each way, not :hover. A graze of
   // the edge no longer toggles the panel, and moving between buttons never
   // closes it in between.
@@ -835,7 +822,7 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
   ];
 
   return (
-    <aside className={`mode-strip ${open || peek ? "open" : ""}`} aria-label="Quick switches">
+    <aside className={`mode-strip ${open ? "open" : ""}`} aria-label="Quick switches">
       <div
         className="mode-panel"
         onMouseEnter={openSoon}
