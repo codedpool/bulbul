@@ -273,7 +273,7 @@ function useProviderDraft(config, updateConfig) {
     try {
       const patch = {
         stt_provider: choice === "groq" ? "groq" : choice === "local" ? "local" : "openai_compatible",
-        stt_cloud_fallback: fallback,
+        stt_cloud_fallback: fallback && hasGroqKey,
         llm_provider: llmChoice === "groq" ? "groq" : "openai_compatible",
       };
       if (choice === "local") patch.local_stt_model = localModel;
@@ -361,7 +361,7 @@ function RouteTabs({ label, value, routes, onChange }) {
 
 // The panel under the tabs: what the chosen route is, where your data goes,
 // then its settings.
-function RoutePanel({ route, children }) {
+function RoutePanel({ route, children, extra }) {
   const where = (
     <p className={`ps-where ${route.where.icon === "chip" ? "ps-where-local" : ""} ${children ? "ps-where-inline" : ""}`}>
       {icon[route.where.icon]}
@@ -382,6 +382,7 @@ function RoutePanel({ route, children }) {
       {!children && <p className="ps-route-desc">{route.desc}</p>}
       {!children && where}
       {children}
+      {extra}
     </div>
   );
 }
@@ -476,10 +477,11 @@ function CloudFields({ idp, providers, provider, onProvider, v, onEdit, test, on
   );
 }
 
-function ProviderForm({ d, variant, onManage, onAddOwn }) {
+function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
   const pane = variant === "pane";
   const { choice, stt, llmChoice, llm, fallback } = d;
   const noCleanup = llmChoice === "groq" && !d.hasGroqKey;
+  const groqKey = groq ? <GroqKey groq={groq} /> : null;
 
   const sttForm = (
     <div className="ps-form">
@@ -580,19 +582,39 @@ function ProviderForm({ d, variant, onManage, onAddOwn }) {
   );
 
 
+  // Retrying on Groq needs a Groq key. Without one the switch is off and says
+  // so, rather than looking on while there's nothing to retry on.
+  const fallbackOn = fallback && d.hasGroqKey;
   const fallbackToggle =
     choice !== "groq" ? (
-      <label className="toggle-row ps-fallback">
+      <label className={`toggle-row ps-fallback ${d.hasGroqKey ? "" : "off"}`}>
         <span className="toggle-text">
-          <span className="toggle-label">If transcription fails, retry on Groq</span>
+          <span className="toggle-label">
+            If transcription fails, retry on Groq
+            {!d.hasGroqKey && <span className="ps-tag ps-tag-off">Groq disconnected</span>}
+          </span>
           <span className="toggle-hint">
-            {d.hasGroqKey
-              ? "Sends that recording to Groq, and tells you."
-              : "Needs a Groq key; without one a failure shows an error."}
+            {d.hasGroqKey ? (
+              "Sends that recording to Groq, and tells you."
+            ) : groq ? (
+              <>
+                Add your Groq key to turn this on.{" "}
+                <button type="button" className="ps-link" onClick={(e) => { e.preventDefault(); d.pickChoice("groq"); }}>
+                  Connect Groq
+                </button>
+              </>
+            ) : (
+              "Add your Groq key on the previous screen to turn this on."
+            )}
           </span>
         </span>
-        <span className={`toggle ${fallback ? "on" : ""}`}>
-          <input type="checkbox" checked={fallback} onChange={(e) => d.editFallback(e.target.checked)} />
+        <span className={`toggle ${fallbackOn ? "on" : ""}`}>
+          <input
+            type="checkbox"
+            checked={fallbackOn}
+            disabled={!d.hasGroqKey}
+            onChange={(e) => d.editFallback(e.target.checked)}
+          />
           <span className="toggle-thumb" />
         </span>
       </label>
@@ -601,7 +623,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn }) {
   const sttRoutes = [
     {
       value: "groq", label: "Groq", icon: "bolt", brand: "groq", title: "Groq", tag: "Default",
-      desc: d.hasGroqKey ? "Fast, and free with your own key. Using the key you've already added." : "Fast, and free with your own key. Add the key on the previous screen or in Settings.",
+      desc: d.hasGroqKey ? "Fast, and free with your own key. Using the key you've already added." : "Fast, and free with your own key. Add the key on the previous screen, or later in Settings under Providers.",
       where: { icon: "cloud", text: "Audio is sent to Groq." },
     },
     {
@@ -646,7 +668,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn }) {
     <div className={`ps-flow ${pane ? "ps-flow-pane" : ""}`}>
       <Step id="ps-stt-title" title="Transcription" lede="Turns your voice into text.">
         <RouteTabs label="Transcription provider" value={choice} routes={sttRoutes} onChange={d.pickChoice} />
-        <RoutePanel route={sttRoute}>
+        <RoutePanel route={sttRoute} extra={choice === "groq" ? groqKey : null}>
           {choice === "self" && sttForm}
           {choice === "cloud" && (
             <CloudFields
@@ -662,7 +684,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn }) {
 
       <Step id="ps-clean-title" title="Cleanup" lede="Punctuation, filler words and polish. Needs a language model.">
         <RouteTabs label="Cleanup provider" value={llmChoice} routes={llmRoutes} onChange={d.pickLlm} />
-        <RoutePanel route={llmRoute}>
+        <RoutePanel route={llmRoute} extra={llmChoice === "groq" ? groqKey : null}>
           {llmChoice === "self" && llmForm}
           {llmChoice === "cloud" && (
             <CloudFields
@@ -770,13 +792,70 @@ export default function ProviderSetupModal({ open, config, updateConfig, onClose
 
 // ---------- Settings > Providers page ----------
 
-// `guardRef` (optional) lets Settings ask whether there are unsaved edits
-// before it switches page or closes: it reads `.dirty` and calls `.save()`.
-export function ProviderSetupPane({ config, updateConfig, guardRef }) {
+// Groq's key lives with Groq: it shows on the Groq tab of each step and
+// nowhere else. It saves by itself (after checking the key works), separately
+// from the rest of the page.
+function GroqKey({ groq }) {
+  const { hasKey, draftKey, setDraftKey, saveKey, removeKey, canRemove, keyState, keyError, setKeyState, editing, setEditing } = groq;
+  useEffect(() => {
+    if (keyState === "valid") setEditing(false);
+  }, [keyState, setEditing]);
+  const open = editing || !hasKey;
+  return (
+    <div className="ps-groq">
+      <div className="ps-groq-line">
+        <span className={`lm-dot ${hasKey ? "ok" : ""}`} aria-hidden />
+        <span className="ps-groq-state">{hasKey ? "Groq key connected" : "Groq isn't connected"}</span>
+        {!hasKey && (
+          <button type="button" className="ps-link" onClick={() => openUrl("https://console.groq.com/keys").catch(() => {})}>
+            Get a free key
+          </button>
+        )}
+        {hasKey && !open && (
+          <span className="ps-groq-actions">
+            <button type="button" className="ps-link" onClick={() => setEditing(true)}>Change key</button>
+            <button
+              type="button"
+              className="ps-link ps-link-quiet"
+              disabled={!canRemove}
+              title={canRemove ? "" : "Transcription is set to Groq. Choose another way to transcribe, save, then remove the key."}
+              onClick={removeKey}
+            >
+              Remove
+            </button>
+          </span>
+        )}
+      </div>
+      {open && (
+        <div className="ps-groq-edit">
+          <input
+            type="password"
+            value={draftKey}
+            placeholder="gsk_…"
+            aria-label="Groq API key"
+            onChange={(e) => { setDraftKey(e.target.value); setKeyState("idle"); }}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <button type="button" className="primary" disabled={!draftKey.trim() || keyState === "checking"} onClick={saveKey}>
+            {keyState === "checking" ? "Checking…" : hasKey ? "Update" : "Save"}
+          </button>
+          {hasKey && (
+            <button type="button" onClick={() => { setEditing(false); setKeyState("idle"); }}>Cancel</button>
+          )}
+        </div>
+      )}
+      {open && keyState === "invalid" && <p className="ps-err" role="alert">{keyError}</p>}
+    </div>
+  );
+}
+
+export function ProviderSetupPane({ config, updateConfig, guardRef, groq }) {
   const d = useProviderDraft(config, updateConfig);
   // "main" is the form; "models" is the on-device model manager laid over it.
   const [view, setView] = useState("main");
   const [adding, setAdding] = useState(false);
+  const [editingKey, setEditingKey] = useState(false);
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -844,7 +923,13 @@ export function ProviderSetupPane({ config, updateConfig, guardRef }) {
 
   return (
     <div className="ps-pane" ref={rootRef}>
-      <ProviderForm d={d} variant="pane" onManage={() => setView("models")} onAddOwn={() => setAdding(true)} />
+      <ProviderForm
+        d={d}
+        variant="pane"
+        onManage={() => setView("models")}
+        onAddOwn={() => setAdding(true)}
+        groq={groq && { ...groq, editing: editingKey, setEditing: setEditingKey }}
+      />
       {addDialog}
       <div className={`ps-pane-foot ${d.dirty ? "dirty" : ""}`}>
         <span className="ps-foot-status" role="status">

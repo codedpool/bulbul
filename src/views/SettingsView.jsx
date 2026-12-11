@@ -8,6 +8,8 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { applyTheme } from "../theme.js";
 import Combobox from "../components/Combobox.jsx";
 import MouseButtonRecorder from "../components/MouseButtonRecorder.jsx";
+import { PaneHeader, Group, Method, Tabs } from "../components/SettingsKit.jsx";
+import { providerSummary } from "../provider.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
 import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
@@ -75,11 +77,8 @@ const LANGUAGES = [
 
 const CATEGORIES = [
   { id: "general", label: "General" },
-  { id: "account", label: "Account" },
   { id: "providers", label: "Providers" },
   { id: "hotkeys", label: "Hotkeys" },
-  { id: "personalization", label: "Personalization" },
-  { id: "startup", label: "Startup" },
   { id: "privacy", label: "Privacy" },
   { id: "about", label: "About" },
 ];
@@ -362,6 +361,16 @@ export default function SettingsView({
     }
   }
 
+  // Removing the key switches Groq off for cleanup (words are typed as spoken)
+  // and for transcription, so it's only offered when something else is set to
+  // transcribe; the page explains why when it isn't.
+  async function removeKey() {
+    await updateConfig({ ...config, groq_api_key: "" });
+    setDraftKey("");
+    setKeyState("idle");
+    setKeyError("");
+  }
+
   // Android has no keyless way to ask "is there a newer version on Play"
   // (that needs the Google Play Developer API — real infra Bulbul doesn't
   // have), and unlike desktop's GitHub-release channel, Play already
@@ -525,26 +534,42 @@ export default function SettingsView({
           </aside>
           <main className="settings-modal-pane" ref={paneRef}>
             {active === "general" && (
-              <PaneGeneral config={config} updateConfig={updateConfig} />
-            )}
-            {active === "account" && (
-              <PaneAccount
-                config={config}
-                updateConfig={updateConfig}
-                hasKey={hasKey}
-                draftKey={draftKey}
-                setDraftKey={setDraftKey}
-                saveKey={saveKey}
-                keyState={keyState}
-                keyError={keyError}
-                setKeyState={setKeyState}
-              />
+              <>
+                <PaneHeader
+                  title="General"
+                  lede="The everyday choices: how Bulbul cleans up your words, how it looks, and how it starts."
+                />
+                <Tabs
+                  label="General settings"
+                  items={[
+                    { id: "dictation", label: "Dictation", node: <GeneralDictation config={config} updateConfig={updateConfig} /> },
+                    { id: "look", label: "Look and feel", node: <GeneralLook config={config} updateConfig={updateConfig} /> },
+                    { id: "you", label: "About you", node: <PanePersonalization config={config} updateConfig={updateConfig} /> },
+                    {
+                      id: "startup",
+                      label: "Startup and tray",
+                      node: (
+                        <PaneStartup
+                          config={config}
+                          updateConfig={updateConfig}
+                          autostart={autostart}
+                          onAutostartChange={onAutostartChange}
+                          autostartError={autostartError}
+                          onHideTrayChange={onHideTrayChange}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              </>
             )}
             {active === "providers" && (
-              <ProviderSetupPane config={config} updateConfig={updateConfig} guardRef={guardRef} />
-            )}
-            {active === "local" && (
-              <LocalModelsPane config={config} updateConfig={updateConfig} />
+              <ProviderSetupPane
+                config={config}
+                updateConfig={updateConfig}
+                guardRef={guardRef}
+                groq={{ hasKey, draftKey, setDraftKey, saveKey, removeKey, canRemove: config.stt_provider !== "groq", keyState, keyError, setKeyState }}
+              />
             )}
             {active === "hotkeys" && (
               <PaneHotkeys
@@ -556,19 +581,6 @@ export default function SettingsView({
                 clearRecordingError={() => setRecordingError("")}
                 hotkeyConflict={hotkeyConflict}
                 setHotkeyConflict={setHotkeyConflict}
-              />
-            )}
-            {active === "personalization" && (
-              <PanePersonalization config={config} updateConfig={updateConfig} />
-            )}
-            {active === "startup" && (
-              <PaneStartup
-                config={config}
-                updateConfig={updateConfig}
-                autostart={autostart}
-                onAutostartChange={onAutostartChange}
-                autostartError={autostartError}
-                onHideTrayChange={onHideTrayChange}
               />
             )}
             {active === "privacy" && (
@@ -612,33 +624,55 @@ export default function SettingsView({
 // other places that key on `value`.
 const MODE_OPTIONS = MODES.map((m) => ({ code: m.value, label: m.label }));
 
+// Android shows these two back to back; the desktop Settings window puts each
+// on its own tab.
 function PaneGeneral({ config, updateConfig }) {
-  const activeMode = MODES.find((m) => m.value === config.mode) || MODES[1];
-  const activeTheme = config.theme || "light";
-  const activePosition = config.overlay_position || "bottom-center";
   return (
     <>
-      <Row title="Cleanup mode" hint={activeMode.hint}>
+      <GeneralDictation config={config} updateConfig={updateConfig} />
+      <GeneralLook config={config} updateConfig={updateConfig} />
+    </>
+  );
+}
+
+function GeneralDictation({ config, updateConfig }) {
+  const activeMode = MODES.find((m) => m.value === config.mode) || MODES[1];
+  return (
+    <>
+      <Group title="Dictation">
+      <Row title="Cleanup mode" hint={activeMode.hint} field>
         <Combobox
           value={config.mode || "clean"}
           options={MODE_OPTIONS}
           onChange={(v) => updateConfig({ ...config, mode: v })}
-          width={180}
+          width={240}
           ariaLabel="Cleanup mode"
         />
       </Row>
       <Row
         title="Language"
-        hint="Pick a specific language if you dictate in anything other than English. Auto-detect is solid for English, and romanizes Hindi/Urdu-sounding speech into Hinglish (Latin letters) — handy if you switch between English and Hindi mid-sentence. Pick Hindi if you want Devanagari script instead."
+        hint="Auto-detect works well for English, and writes Hindi and Urdu in Latin letters (Hinglish), so you can switch mid-sentence. Pick Hindi for Devanagari script, or choose any other language you dictate in."
+        field
       >
         <Combobox
           value={config.language || "auto"}
           options={LANGUAGES}
           onChange={(v) => updateConfig({ ...config, language: v })}
-          width={220}
+          width={240}
           ariaLabel="Language"
         />
       </Row>
+      </Group>
+    </>
+  );
+}
+
+function GeneralLook({ config, updateConfig }) {
+  const activeTheme = config.theme || "light";
+  const activePosition = config.overlay_position || "bottom-center";
+  return (
+    <>
+      <Group title="Look and feel">
       {IS_ANDROID && (
         <ToggleRow
           title="Command mode"
@@ -647,7 +681,7 @@ function PaneGeneral({ config, updateConfig }) {
           onChange={(v) => updateConfig({ ...config, command_mode_enabled: v })}
         />
       )}
-      <Row title="Appearance" hint={THEME_FOLLOW_HINT}>
+      <Row title="Appearance" hint={THEME_FOLLOW_HINT} field>
         <div className="segmented">
           {THEMES.map((t) => (
             <button
@@ -665,7 +699,7 @@ function PaneGeneral({ config, updateConfig }) {
         </div>
       </Row>
       {!IS_ANDROID && (
-        <Row title="Pill position" hint="Where the dictation pill sits along the bottom of the screen.">
+        <Row title="Pill position" hint="Where the dictation pill sits along the bottom of the screen." field>
           <div className="segmented">
             {OVERLAY_POSITIONS.map((p) => (
               <button
@@ -680,6 +714,7 @@ function PaneGeneral({ config, updateConfig }) {
           </div>
         </Row>
       )}
+      </Group>
     </>
   );
 }
@@ -800,131 +835,170 @@ function PaneHotkeys({
       clearInterval(id);
     };
   }, []);
+  const holdKeys = formatHotkey(config.hotkey).join(" + ");
   return (
     <>
-      <Row
-        title="Dictation"
-        hint="Hold to record. Release to transcribe with your current cleanup mode."
-        stack
-      >
-        <HotkeyControl
-          combo={config.hotkey}
-          isRecording={recordingHotkeyFor === "dictation"}
-          error={recordingHotkeyFor === "dictation" ? recordingError : ""}
-          onStart={() => startRecording("dictation")}
-          onCancel={cancelRecording}
-        />
-        {conflictFor("hotkey")}
-      </Row>
-      <Row
-        title="Polish dictation"
-        hint="Hold to record. Release to transcribe with Polished mode forced — rewrites the transcript for clarity before pasting."
-        stack
-      >
-        <HotkeyControl
-          combo={config.polish_hotkey || "Shift+Alt+P"}
-          isRecording={recordingHotkeyFor === "polish"}
-          error={recordingHotkeyFor === "polish" ? recordingError : ""}
-          onStart={() => startRecording("polish")}
-          onCancel={cancelRecording}
-        />
-      </Row>
-      <ToggleRow
-        title="Command mode"
-        hint="Hold, say what you want, release. With text selected, your instruction is applied to it and the result replaces it (“make this friendlier”, “translate to Hindi”). With nothing selected, it does what you ask at the cursor (“write a short email asking for Friday off”). The selected text and your instruction go to your cleanup provider."
-        checked={config.command_mode_enabled !== false}
-        onChange={(v) => updateConfig({ ...config, command_mode_enabled: v })}
+      <PaneHeader
+        title="Hotkeys"
+        lede="Start dictating with a hotkey, one tap, or your mouse. Turn on whichever suits how you work."
       />
-      {config.command_mode_enabled !== false && (
-        <>
-          <Row title="Command hotkey" hint="Hold to speak a command. Release to run it." stack>
-            <HotkeyControl
-              combo={commandHotkeyOf(config)}
-              isRecording={recordingHotkeyFor === "command"}
-              error={recordingHotkeyFor === "command" ? recordingError : ""}
-              onStart={() => startRecording("command")}
-              onCancel={cancelRecording}
-            />
-            {conflictFor("command_hotkey")}
-          </Row>
-          <Row
-            title="Command mouse button"
-            hint="Optional. Click to start speaking a command, click again to run it. Pick a different button from Mouse mode's."
-            stack
-          >
-            <MouseButtonRecorder
-              value={config.command_mouse_button || ""}
-              onChange={(v) => {
-                if (config.mouse_mode && v === (config.mouse_button || "middle")) {
-                  setCommandMouseError("That button is already used for Mouse mode.");
-                  return;
-                }
-                setCommandMouseError("");
-                updateConfig({ ...config, command_mouse_button: v });
-              }}
-            />
-            {config.command_mouse_button && (
+      <Tabs
+        label="Hotkey settings"
+        items={[
+          {
+            id: "start",
+            label: "Start dictating",
+            node: (
+              <>
+      <Group title="How you start dictating">
+        <Method icon="hold" title="Hold a hotkey" hint="Hold to speak, let go to finish." locked>
+          <HotkeyControl
+            combo={config.hotkey}
+            isRecording={recordingHotkeyFor === "dictation"}
+            error={recordingHotkeyFor === "dictation" ? recordingError : ""}
+            onStart={() => startRecording("dictation")}
+            onCancel={cancelRecording}
+          />
+          {conflictFor("hotkey")}
+        </Method>
+        <Method
+          icon="tap"
+          title="Tap to talk"
+          hint={`Tap ${holdKeys} once to start and again to stop. Easier for long dictation.`}
+          on={!!config.tap_to_talk}
+          onToggle={(v) => updateConfig({ ...config, tap_to_talk: v })}
+        />
+        <Method
+          icon="mouse"
+          title="Mouse mode"
+          hint="Click a mouse button to start and click again to stop. Handy when your hands are on the mouse."
+          on={!!config.mouse_mode}
+          onToggle={(v) => updateConfig({ ...config, mouse_mode: v })}
+        >
+          {config.mouse_mode && (
+            <div className="sk-mouse-pick">
+              <span>Button</span>
+              <MouseButtonRecorder
+                value={config.mouse_button || "middle"}
+                onChange={(v) => {
+                  if (config.command_mode_enabled !== false && v === config.command_mouse_button) {
+                    setCommandMouseError("That button is already used for command mode.");
+                    return;
+                  }
+                  setCommandMouseError("");
+                  updateConfig({ ...config, mouse_button: v });
+                }}
+              />
+            </div>
+          )}
+          {config.mouse_mode && commandMouseError && <p className="err small" role="alert">{commandMouseError}</p>}
+          {!mouseModeOk && config.mouse_mode && (
+            <p className="err small" role="alert">
+              macOS is blocking Mouse mode — it needs permission to watch mouse
+              clicks.{" "}
               <button
                 type="button"
                 className="text-btn"
                 onClick={() => {
-                  setCommandMouseError("");
-                  updateConfig({ ...config, command_mouse_button: "" });
+                  invoke("open_mac_settings_pane", { pane: "accessibility" }).catch(() =>
+                    invoke("open_mac_settings_pane", { pane: "privacy" }).catch(() => {}),
+                  );
                 }}
               >
-                Remove
-              </button>
-            )}
-            {commandMouseError && <p className="err small" role="alert">{commandMouseError}</p>}
-          </Row>
-        </>
-      )}
-      <p className="muted small settings-note">
-        Transform shortcuts ({IS_MAC ? <><kbd>⌘1</kbd>…<kbd>⌘6</kbd></> : <><kbd>Alt+1</kbd>…<kbd>Alt+6</kbd></>}) for rewriting selected text live on the Transforms page.
+                Open System Settings
+              </button>{" "}
+              and add Bulbul under Accessibility (and Input Monitoring, if listed).
+              It starts working within a few seconds — no restart needed.
+            </p>
+          )}
+        </Method>
+      </Group>
+      <p className="sk-note">
+        Transform shortcuts ({IS_MAC ? <><kbd>⌘1</kbd>…<kbd>⌘6</kbd></> : <><kbd>Alt+1</kbd>…<kbd>Alt+6</kbd></>}) rewrite selected text live. Set them up on the Transforms page.
       </p>
-      {/* `stack` for the same reason the two hotkey rows above use it: this
-          control can grow a validation message under the button, and the
-          side-by-side layout gives the control column `flex-shrink: 0` while
-          the title/hint column is `flex: 1; min-width: 0`. An unconstrained
-          error string then wins the width fight outright and crushes the hint
-          down toward zero, wrapping it one word per line. Stacked, there's no
-          competition — hint and control each get the full row. */}
-      <Row
-        title="Mouse button"
-        hint="Which button triggers Mouse mode (the sidebar toggle) — click to start dictating, click again to stop."
-        stack
-      >
-        <MouseButtonRecorder
-          value={config.mouse_button || "middle"}
-          onChange={(v) => {
-            if (config.command_mode_enabled !== false && v === config.command_mouse_button) {
-              setCommandMouseError("That button is already used for command mode.");
-              return;
-            }
-            setCommandMouseError("");
-            updateConfig({ ...config, mouse_button: v });
-          }}
+              </>
+            ),
+          },
+          {
+            id: "polish",
+            label: "Polish",
+            node: (
+      <Group title="Polish dictation">
+        <Row
+          title="Hotkey"
+          hint="Hold to record. Let go and Bulbul transcribes with Polished mode, which rewrites for clarity before pasting."
+          stack
+        >
+          <HotkeyControl
+            combo={config.polish_hotkey || "Shift+Alt+P"}
+            isRecording={recordingHotkeyFor === "polish"}
+            error={recordingHotkeyFor === "polish" ? recordingError : ""}
+            onStart={() => startRecording("polish")}
+            onCancel={cancelRecording}
+          />
+        </Row>
+      </Group>
+            ),
+          },
+          {
+            id: "command",
+            label: "Command mode",
+            node: (
+      <Group title="Command mode">
+        <ToggleRow
+          title="Use command mode"
+          hint="Hold, say what you want, let go. With text selected it rewrites it; with nothing selected it writes at the cursor. Your instruction and any selected text go to your cleanup provider."
+          checked={config.command_mode_enabled !== false}
+          onChange={(v) => updateConfig({ ...config, command_mode_enabled: v })}
         />
-        {!mouseModeOk && config.mouse_mode && (
-          <p className="err small" role="alert">
-            macOS is blocking Mouse mode — it needs permission to watch mouse
-            clicks.{" "}
-            <button
-              type="button"
-              className="text-btn"
-              onClick={() => {
-                invoke("open_mac_settings_pane", { pane: "accessibility" }).catch(() =>
-                  invoke("open_mac_settings_pane", { pane: "privacy" }).catch(() => {}),
-                );
-              }}
+        {config.command_mode_enabled !== false && (
+          <>
+            <Row title="Command hotkey" hint="Hold to speak a command. Let go to run it." stack>
+              <HotkeyControl
+                combo={commandHotkeyOf(config)}
+                isRecording={recordingHotkeyFor === "command"}
+                error={recordingHotkeyFor === "command" ? recordingError : ""}
+                onStart={() => startRecording("command")}
+                onCancel={cancelRecording}
+              />
+              {conflictFor("command_hotkey")}
+            </Row>
+            <Row
+              title="Command mouse button"
+              hint="Optional. Click to start a command, click again to run it. Pick a different button from Mouse mode's."
+              stack
             >
-              Open System Settings
-            </button>{" "}
-            and add Bulbul under Accessibility (and Input Monitoring, if listed).
-            It starts working within a few seconds — no restart needed.
-          </p>
+              <MouseButtonRecorder
+                value={config.command_mouse_button || ""}
+                onChange={(v) => {
+                  if (config.mouse_mode && v === (config.mouse_button || "middle")) {
+                    setCommandMouseError("That button is already used for Mouse mode.");
+                    return;
+                  }
+                  setCommandMouseError("");
+                  updateConfig({ ...config, command_mouse_button: v });
+                }}
+              />
+              {config.command_mouse_button && (
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => {
+                    setCommandMouseError("");
+                    updateConfig({ ...config, command_mouse_button: "" });
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+            </Row>
+          </>
         )}
-      </Row>
+      </Group>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
@@ -1048,10 +1122,11 @@ function PaneOverlay({ config, updateConfig }) {
 
 function PanePersonalization({ config, updateConfig }) {
   return (
-    <>
+    <Group title="About you" lede="Stays on your computer.">
       <Row
         title="Your name"
         hint="Used to greet you on the home page and sign Compose drafts. Stays on your machine — never sent anywhere."
+        field
       >
         <input
           type="text"
@@ -1085,13 +1160,13 @@ function PanePersonalization({ config, updateConfig }) {
         checked={config.learn_corrections !== false}
         onChange={(v) => updateConfig({ ...config, learn_corrections: v })}
       />
-    </>
+    </Group>
   );
 }
 
 function PaneStartup({ config, updateConfig, autostart, onAutostartChange, autostartError, onHideTrayChange }) {
   return (
-    <>
+    <Group title="Startup and tray">
       <ToggleRow
         title={AUTOSTART_LABEL}
         hint="Boots silently in the tray on login."
@@ -1103,7 +1178,7 @@ function PaneStartup({ config, updateConfig, autostart, onAutostartChange, autos
       )}
       <ToggleRow
         title="Open this window when Bulbul starts"
-        hint="Off = land straight in the tray."
+        hint="Off, and Bulbul starts quietly in the tray."
         checked={!!config.open_dashboard_on_launch}
         onChange={(v) => updateConfig({ ...config, open_dashboard_on_launch: v })}
       />
@@ -1113,33 +1188,85 @@ function PaneStartup({ config, updateConfig, autostart, onAutostartChange, autos
         checked={!!config.hide_tray}
         onChange={(v) => onHideTrayChange?.(v)}
       />
-    </>
+    </Group>
   );
 }
 
 function PanePrivacy({ config, updateConfig }) {
+  const summary = providerSummary(config);
   return (
     <>
-      <ToggleRow
-        title="Share anonymous usage stats"
-        hint="Counts, durations, error categories, mode/language. Never your transcripts, audio, dictionary, or which app you're typing into. On by default — flip off if you'd rather not share. This includes which transcription option you use, and download outcomes for on-device models, never model files or folder names."
-        checked={!!config.telemetry_enabled}
-        onChange={(v) => updateConfig({ ...config, telemetry_enabled: v })}
+      <PaneHeader title="Privacy" lede="What leaves your computer, and what doesn't." />
+      <Tabs
+        label="Privacy settings"
+        items={[
+          {
+            id: "data",
+            label: "Where your data goes",
+            node: (
+              <Group title="Where your data goes">
+                <Row
+                  title="Right now"
+                  hint={
+                    <>
+                      Your audio goes to <strong>{summary.transcription}</strong>.
+                      <br />
+                      Your text for cleanup goes to <strong>{summary.cleanup}</strong>.
+                    </>
+                  }
+                  stack
+                />
+                <Row
+                  title="With Groq, the default"
+                  hint={
+                    <>
+                      Your audio and text go to Groq using your own key. Groq's docs say API data isn't retained or used for
+                      training by default, only brief troubleshooting logs (up to 30 days) that Zero Data Retention switches
+                      off. Policies can change.{" "}
+                      <a
+                        href="https://groq.com/privacy-policy"
+                        onClick={(e) => { e.preventDefault(); openUrl("https://groq.com/privacy-policy"); }}
+                      >
+                        Read Groq's policy
+                      </a>
+                    </>
+                  }
+                  stack
+                />
+                <Row
+                  title="Fully on this computer"
+                  hint="Choose an on-device model under Providers and your audio never leaves this computer. Add a cleanup server on your own network and your text stays home too."
+                  stack
+                />
+                <Row
+                  title="Your own server or another provider"
+                  hint="Your audio and text go only to the address you entered. Cleanup and command mode send your text, plus any text you've selected and your spoken instruction, to your cleanup provider. What it does with them follows its own privacy policy, not ours."
+                  stack
+                />
+              </Group>
+            ),
+          },
+          {
+            id: "keep",
+            label: "What we keep",
+            node: (
+              <Group title="What we keep">
+                <Row
+                  title="Nothing of what you say or type"
+                  hint="Bulbul has no servers that receive your audio or text, so we never see or store them, whichever option you use. Recordings aren't saved. Your dictation history, dictionary and settings stay on this computer."
+                  stack
+                />
+                <ToggleRow
+                  title="Share anonymous usage stats"
+                  hint="Counts, durations, error categories, mode and language, which transcription option you use, and download outcomes for on-device models. Never your transcripts, audio, dictionary, model files, folder names, or which app you're typing into. On by default."
+                  checked={!!config.telemetry_enabled}
+                  onChange={(v) => updateConfig({ ...config, telemetry_enabled: v })}
+                />
+              </Group>
+            ),
+          },
+        ]}
       />
-
-      {/* Informational — NOT a toggle. Bulbul can't work without sending audio
-          to Groq, so this is here to read, not to switch off. */}
-      <Row
-        title="Data sent to Groq"
-        hint="By default, to transcribe and clean up your dictation, Bulbul sends your audio and text to Groq using your own API key. If you pick an on-device model, your audio stays on this computer; with your own server or another provider it goes only to that address. Cleanup text goes to the cleanup provider you chose, and command mode sends the text you've selected, plus your spoken instruction, to that same provider. About Groq: Groq's docs say API data isn't retained or used for training by default — only brief troubleshooting/abuse logs (up to 30 days), which you can disable with Zero Data Retention in your Groq account. Policies can change, so always check Groq's latest privacy policy."
-        stack
-      >
-        <div className="row">
-          <button onClick={() => openUrl("https://groq.com/privacy-policy")}>
-            Groq privacy policy →
-          </button>
-        </div>
-      </Row>
     </>
   );
 }
@@ -1162,6 +1289,15 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, inst
   const ready = !IS_ANDROID && !!stagedUpdate;
   return (
     <>
+      <PaneHeader title="About" lede="Updates, setup and where to reach us." />
+      <Tabs
+        label="About Bulbul"
+        items={[
+          {
+            id: "updates",
+            label: "Updates and setup",
+            node: (
+      <Group title="Updates and setup">
       <Row
         title="Updates"
         hint={
@@ -1201,15 +1337,20 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, inst
           <button onClick={() => openUrl("https://bulbultypes.xyz/sponsor")}>Sponsor</button>
         </div>
       </Row>
+      </Group>
+            ),
+          },
+          {
+            id: "help",
+            label: "Help and support",
+            node: (
+      <Group title="Help and support">
       <Row
-        title="Help & support"
+        title="Reach us"
         hint="Questions, bugs, or feedback — every message is read."
         stack
       >
-        <div
-          className="row"
-          style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
-        >
+        <div className="row sk-actions">
           <code style={{ userSelect: "text" }}>support@bulbultypes.xyz</code>
           <button onClick={copyEmail}>
             {copied ? "Copied" : "Copy email"}
@@ -1222,6 +1363,11 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, inst
           </button>
         </div>
       </Row>
+      </Group>
+            ),
+          },
+        ]}
+      />
       <p className="muted small settings-note">
         Bulbul v1.3.0 · GPL-3.0 · made with care · <a
           href="#"
@@ -1237,9 +1383,9 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, inst
 /// One row inside a pane. Title + hint on the left, the control on
 /// the right. `stack` flips it to two-row layout (control under the
 /// hint) for wider controls like the API key field.
-function Row({ title, hint, children, stack }) {
+function Row({ title, hint, children, stack, field }) {
   return (
-    <div className={`setting-row ${stack ? "setting-row-stack" : ""}`}>
+    <div className={`setting-row ${stack ? "setting-row-stack" : ""} ${field ? "setting-row-field" : ""}`}>
       <div className="setting-row-meta">
         <div className="setting-row-title">{title}</div>
         {hint && <div className="setting-row-hint">{hint}</div>}

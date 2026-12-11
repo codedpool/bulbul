@@ -1,0 +1,149 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (c) 2026 Romanch Roshan Singh */
+
+/* Desktop Settings pages. Everything here is scoped to the Settings window, so
+   the phone's own Settings screens (which reuse some of the same rows) are
+   untouched. Colours come from the app's theme tokens. */
+
+.settings-modal .sk-head { margin: 0 0 18px; }
+.settings-modal .sk-head h2 {
+  margin: 0 0 2px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-transform: none;
+  color: var(--text);
+}
+.settings-modal .sk-head p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-muted); max-width: 62ch; }
+
+.settings-modal .sk-group { display: flex; flex-direction: column; gap: 8px; margin: 0 0 22px; }
+.settings-modal .sk-group:last-child { margin-bottom: 0; }
+.settings-modal .sk-group-head h3 {
+  margin: 0;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--text);
+}
+.settings-modal .sk-group-head p { margin: 1px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.settings-modal .sk-group-body {
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-1);
+  padding: 0 16px;
+  min-width: 0;
+}
+/* Rows inside a group: the group's own border does the framing. */
+.settings-modal .sk-group-body > .setting-row { padding: 13px 0; }
+.settings-modal .sk-group-body > .setting-row + .setting-row,
+.settings-modal .sk-group-body > .sk-method + .sk-method,
+.settings-modal .sk-group-body > .setting-row + .sk-method,
+.settings-modal .sk-group-body > .sk-method + .setting-row { border-top: 1px solid var(--border); }
+.settings-modal .sk-group-body > p.err,
+.settings-modal .sk-group-body > p.muted { margin: 0; padding: 0 0 10px; }
+.settings-modal .sk-note { margin: 0 0 22px; font-size: 12px; line-height: 1.5; color: var(--text-faint); }
+.settings-modal .sk-note kbd { font-size: 11px; }
+.settings-modal .sk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ───────────── ways to start dictating ───────────── */
+
+.sk-method {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 10px;
+  padding: 13px 0;
+}
+.sk-method-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--fill);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.sk-method.on .sk-method-icon { background: var(--accent-fill); border-color: var(--accent-border-strong); color: var(--accent-text); }
+.sk-method-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.sk-method-hint { margin-top: 1px; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.sk-method-always {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--accent-text);
+  background: var(--accent-fill);
+  border: 1px solid var(--accent-border-strong);
+}
+.sk-method-extra { grid-column: 2 / -1; min-width: 0; }
+.sk-method-extra .hotkey-row { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .sk-method-icon { transition: none; } }
+
+.sk-mouse-pick { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-2); }
+
+/* ───────────── tabs ───────────── */
+
+.settings-modal .sk-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 0 16px;
+  border-radius: 10px;
+  background: var(--fill);
+  border: 1px solid var(--border);
+}
+.settings-modal .sk-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.settings-modal .sk-tab:hover:not(.selected) { color: var(--text); background: var(--fill-active); }
+.settings-modal .sk-tab.selected {
+  color: var(--text);
+  background: var(--surface-1);
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.settings-modal .sk-tab:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 1px; }
+
+/* The tab already names the section, so the group's own title would say it twice. */
+.settings-modal .sk-panel .sk-group-head h3 { display: none; }
+.settings-modal .sk-panel .sk-group-head.bare { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .settings-modal .sk-panel { animation: sk-slide 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes sk-slide {
+  from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 14px)); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Controls on one side of a row all share a width, so a column of dropdowns,
+   segmented controls and fields lines up. */
+.settings-modal .sk-group-body > .setting-row-field > .setting-row-control { width: 240px; flex: none; }
+.settings-modal .setting-row-field .combobox { width: 100% !important; }
+.settings-modal .setting-row-field .segmented,
+.settings-modal .setting-row-field .settings-text-input { width: 100%; }
+
+.settings-modal .sk-panel > .sk-note:last-child { margin-bottom: 0; }
+.settings-modal .sk-panel > .sk-group:last-child { margin-bottom: 0; }
+
+.settings-modal .setting-row-control:empty { display: none; }
