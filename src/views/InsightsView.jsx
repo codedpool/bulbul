@@ -320,9 +320,8 @@ function UsageTab() {
         <div className="card-label">Words per minute</div>
         <div className="card-value-row">
           <div className="card-value-big">{Math.round(stats.wpm) || "—"}</div>
-          <WpmGauge percentile={stats.wpm_percentile} />
         </div>
-        <div className="card-subtitle">Last 7 days · Top {formatPercentile(stats.wpm_percentile)}</div>
+        <div className="card-subtitle">Last 7 days</div>
       </div>
 
       <div className="insight-card card-fixes">
@@ -416,8 +415,7 @@ function UsageFlat({ stats }) {
       <p className="ins-lede">
         {stats.wpm > 0 ? (
           <>
-            You dictate about <b>{n(stats.wpm)}</b> words a minute, which puts you in the top{" "}
-            <b>{formatPercentile(stats.wpm_percentile)}</b>.{" "}
+            You dictate about <b>{n(stats.wpm)}</b> words a minute.{" "}
           </>
         ) : (
           <>Dictate a little and your pace will show up here. </>
@@ -736,25 +734,6 @@ function deriveTitle(voice) {
 
 // ─────────────── Shared ───────────────
 
-function WpmGauge({ percentile }) {
-  const fill = Math.max(2, 100 - percentile);
-  return (
-    <svg viewBox="0 0 100 60" className="wpm-gauge" aria-hidden>
-      <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" style={{ stroke: "var(--fill-active)" }} strokeWidth="8" strokeLinecap="round" />
-      <path
-        d="M 10 50 A 40 40 0 0 1 90 50"
-        fill="none"
-        stroke="#5ec8c0"
-        strokeWidth="8"
-        strokeLinecap="round"
-        pathLength="100"
-        strokeDasharray="100"
-        strokeDashoffset={100 - fill}
-      />
-    </svg>
-  );
-}
-
 function AppBar({ category, count, percentage, isTop }) {
   const pct = Math.round(percentage);
   return (
@@ -938,11 +917,6 @@ function formatNumber(n) {
   if (n >= 10000) return `${Math.round(n / 100) / 10}K`;
   if (n >= 1000) return n.toLocaleString();
   return n.toString();
-}
-
-function formatPercentile(p) {
-  if (p < 1) return `${p.toFixed(1)}%`;
-  return `${Math.round(p)}%`;
 }
 
 function formatDate(unix) {

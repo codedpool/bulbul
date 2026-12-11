@@ -457,18 +457,6 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
-/// Same coarse WPM → percentile buckets the desktop uses (db.rs), so the
-/// gauge reads identically across platforms.
-fn wpm_percentile_estimate(wpm: f64) -> f64 {
-    if wpm >= 200.0 { 0.1 }
-    else if wpm >= 150.0 { 1.0 }
-    else if wpm >= 120.0 { 5.0 }
-    else if wpm >= 100.0 { 20.0 }
-    else if wpm >= 80.0 { 50.0 }
-    else if wpm >= 60.0 { 75.0 }
-    else { 90.0 }
-}
-
 /// Real usage stats computed from history.jsonl (the same file Home reads).
 /// Matches `db::UsageStats` shape. Fix counts stay 0 — mobile doesn't track
 /// per-dictation fixes yet — and app_usage stays empty (the React Insights
@@ -566,7 +554,6 @@ fn get_insights_usage(app: tauri::AppHandle) -> Value {
 
     json!({
         "wpm": wpm,
-        "wpm_percentile": wpm_percentile_estimate(wpm),
         "total_words": total_words,
         "words_this_month": words_this_month,
         "words_last_month": words_last_month,

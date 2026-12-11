@@ -1566,7 +1566,6 @@ pub struct HeatmapDay {
 #[derive(Debug, Serialize)]
 pub struct UsageStats {
     pub wpm: f32,
-    pub wpm_percentile: f32,
     pub total_words: i64,
     pub words_this_month: i64,
     pub words_last_month: i64,
@@ -1645,7 +1644,6 @@ pub fn usage_stats(db: &Db) -> Result<UsageStats> {
 
     Ok(UsageStats {
         wpm,
-        wpm_percentile: wpm_percentile_estimate(wpm),
         total_words,
         words_this_month,
         words_last_month,
@@ -1938,18 +1936,6 @@ fn format_hour(hour: &str) -> String {
         _ => (h - 12, "p.m."),
     };
     format!("{} {}", display, suffix)
-}
-
-/// Best-guess percentile mapping (we don't have a real population). Keeps the
-/// gauge value monotonic with WPM so users see it move with practice.
-fn wpm_percentile_estimate(wpm: f32) -> f32 {
-    if wpm >= 200.0 { 0.1 }
-    else if wpm >= 150.0 { 1.0 }
-    else if wpm >= 120.0 { 5.0 }
-    else if wpm >= 100.0 { 20.0 }
-    else if wpm >= 80.0 { 50.0 }
-    else if wpm >= 60.0 { 75.0 }
-    else { 90.0 }
 }
 
 fn compute_longest_streak(conn: &Connection) -> i64 {
