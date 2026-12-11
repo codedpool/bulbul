@@ -549,9 +549,8 @@ export default function ScratchpadView() {
               />
             </>
           )}
-          {/* Keeps the empty page company; gone as soon as there is a note with
-              anything in it. */}
-          {(activeId == null || (!title.trim() && !body.trim())) && (
+          {/* Keeps the empty page company; gone as soon as a note is open. */}
+          {activeId == null && (
             <img className="scratch-blank-bird" src={blankBird} alt="" aria-hidden draggable={false} />
           )}
         </main>
