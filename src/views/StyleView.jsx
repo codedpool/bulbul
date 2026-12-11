@@ -5,6 +5,8 @@ import { useState } from "react";
 import Combobox from "../components/Combobox.jsx";
 import FeatureHero from "../components/FeatureHero.jsx";
 import featureStyleImg from "../assets/feature-style.png";
+import { IS_ANDROID } from "../platform.js";
+import "./FlatPages.css";
 
 const APP_CATEGORY_OPTIONS = [
   { code: "personal", label: "Personal" },
@@ -65,6 +67,18 @@ const STYLES = [
   },
 ];
 
+const TONE_NAMES = { formal: "Formal", casual: "Casual", very_casual: "Very casual" };
+const TONE_RULES = {
+  formal: "Capitals and full punctuation",
+  casual: "Capitals, lighter punctuation",
+  very_casual: "No capitals, lighter punctuation",
+};
+
+function listApps(apps) {
+  if (apps.length <= 1) return apps.join("");
+  return `${apps.slice(0, -1).join(", ")} and ${apps[apps.length - 1]}`;
+}
+
 export default function StyleView({ config, updateConfig }) {
   const [activeCategory, setActiveCategory] = useState("personal");
 
@@ -82,6 +96,102 @@ export default function StyleView({ config, updateConfig }) {
 
   async function setOverrides(next) {
     await updateConfig({ ...config, style_app_overrides: next });
+  }
+
+  if (!IS_ANDROID) {
+    return (
+      <div className="page style-page flat-page">
+        <header className="page-header dictionary-header">
+          <div>
+            <h1>
+              Style <span className="beta-badge">Beta</span>
+            </h1>
+            <p className="muted small">
+              Bulbul notices which app you're dictating into and sets the tone to match: formal in email, relaxed in chat.
+            </p>
+          </div>
+          <label className="style-master-toggle">
+            <span className="muted small">{config.style_enabled ? "On" : "Off"}</span>
+            <span className={`toggle ${config.style_enabled ? "on" : ""}`}>
+              <input
+                type="checkbox"
+                checked={!!config.style_enabled}
+                onChange={(e) => toggleEnabled(e.target.checked)}
+              />
+              <span className="toggle-thumb" />
+            </span>
+          </label>
+        </header>
+
+        <FeatureHero
+          dismissKey="bulbul.style.hero.dismissed"
+          title={<>One voice, <em>many tones.</em></>}
+          blurb="Bulbul detects the app you're dictating into and adjusts the tone to match — formal in email, casual in chat."
+          image={featureStyleImg}
+        />
+
+        <div className="fp-seg" role="radiogroup" aria-label="Kind of app">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="radio"
+              aria-checked={activeCategory === c.id}
+              className={`fp-seg-btn ${activeCategory === c.id ? "on" : ""}`}
+              onClick={() => setActiveCategory(c.id)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        <p className="fp-where">
+          {cat.id === "other" ? (
+            <>Used in every other app.</>
+          ) : (
+            <>Used in {listApps(cat.apps)} and similar apps.</>
+          )}{" "}
+          <span className="fp-where-note">
+            {config.style_enabled
+              ? "Applied on top of your cleanup mode."
+              : "Style is off, so this doesn't apply yet."}
+          </span>
+        </p>
+
+        <div
+          className={`fp-tones ${config.style_enabled ? "" : "off"}`}
+          role="radiogroup"
+          aria-label={`Tone for ${cat.label.toLowerCase()}`}
+        >
+          {STYLES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={selected === t.id}
+              className={`fp-tone ${selected === t.id ? "on" : ""}`}
+              disabled={!config.style_enabled}
+              onClick={() => pick(t.id)}
+            >
+              <span className="fp-radio" aria-hidden />
+              <span className="fp-tone-main">
+                <span className="fp-tone-head">
+                  <span className="fp-tone-name">{TONE_NAMES[t.id]}</span>
+                  <span className="fp-tone-rule">{TONE_RULES[t.id]}</span>
+                </span>
+                <span className="fp-tone-sample">{t.sample}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <AppOverrides
+          overrides={config.style_app_overrides || []}
+          onChange={setOverrides}
+          disabled={!config.style_enabled}
+        />
+      </div>
+    );
   }
 
   return (
@@ -184,6 +294,7 @@ function StyleCard({ style, selected, disabled, onSelect }) {
 function AppOverrides({ overrides, onChange, disabled }) {
   const [draftExe, setDraftExe] = useState("");
   const [draftCategory, setDraftCategory] = useState("work");
+  const [open, setOpen] = useState(false);
 
   function add() {
     const exe = draftExe.trim();
@@ -206,6 +317,23 @@ function AppOverrides({ overrides, onChange, disabled }) {
 
   return (
     <section className={`style-overrides ${disabled ? "disabled" : ""}`}>
+      {!IS_ANDROID && (
+        <button
+          type="button"
+          className="fp-disclose"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="fp-disclose-title">Custom apps</span>
+          <span className="fp-disclose-count">
+            {overrides.length > 0 ? `${overrides.length} set` : "None yet"}
+          </span>
+          <svg className="fp-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+      )}
+      {(IS_ANDROID || open) && (<>
       <header className="style-overrides-header">
         <h3>Custom apps</h3>
         <p className="muted small">
@@ -280,6 +408,7 @@ function AppOverrides({ overrides, onChange, disabled }) {
           Add
         </button>
       </div>
+      </>)}
     </section>
   );
 }

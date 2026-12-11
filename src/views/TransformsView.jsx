@@ -8,6 +8,7 @@ import HowToCard from "../components/HowToCard.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { IS_MAC, IS_ANDROID, META_KEY_NAME } from "../platform.js";
 import featureTransformsImg from "../assets/feature-transforms.png";
+import "./FlatPages.css";
 
 const TRANSFORMS_HERO_SAMPLES = [
   { trigger: "Polish", expansion: "Fix grammar, tighten flow, keep meaning." },
@@ -114,14 +115,14 @@ export default function TransformsView() {
   }
 
   return (
-    <div className="page transforms-page">
+    <div className={`page transforms-page ${IS_ANDROID ? "" : "flat-page"}`}>
       <header className="page-header dictionary-header">
         <div>
           <h1>Transforms</h1>
           <p className="muted small">
             {IS_ANDROID
               ? "One-tap rewrite styles — polish, retone, or restructure. The one marked default is what Bulbul uses everywhere else."
-              : `Select text anywhere, press ${IS_MAC ? "⌘1 through ⌘6" : "Alt+1 through Alt+6"}, and Bulbul rewrites it — polish, retone, or restructure. The one marked default is what Bulbul uses everywhere else.`}
+              : `Select text anywhere, press ${IS_MAC ? "⌘1 through ⌘6" : "Alt+1 through Alt+6"}, and Bulbul rewrites it — polish, retone, or restructure.`}
           </p>
         </div>
         <div className="header-actions">
@@ -191,18 +192,32 @@ export default function TransformsView() {
           <p>No transforms yet. Click "Create new" or "Reset to defaults".</p>
         </div>
       ) : (
-        <div className="transform-grid">
-          {transforms.map((t) => (
-            <TransformCard
-              key={t.id}
-              transform={t}
-              slotStatus={statusForTransform(t.id)}
-              onEdit={() => setEditing(t)}
-              onDelete={() => remove(t.id)}
-              onSetDefault={() => setDefault(t.id)}
-            />
-          ))}
-        </div>
+        IS_ANDROID ? (
+          <div className="transform-grid">
+            {transforms.map((t) => (
+              <TransformCard
+                key={t.id}
+                transform={t}
+                slotStatus={statusForTransform(t.id)}
+                onEdit={() => setEditing(t)}
+                onDelete={() => remove(t.id)}
+                onSetDefault={() => setDefault(t.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <ul className="fp-list">
+            {transforms.map((t) => (
+              <TransformRow
+                key={t.id}
+                transform={t}
+                slotStatus={statusForTransform(t.id)}
+                onEdit={() => setEditing(t)}
+                onDelete={() => remove(t.id)}
+              />
+            ))}
+          </ul>
+        )
       )}
 
       <ConfirmDialog
@@ -306,6 +321,45 @@ function BindingFailureBanner({ slotStatuses, transforms, loading }) {
         <em>Reset to defaults</em> above to retry.
       </div>
     </div>
+  );
+}
+
+// Desktop list row. The shortcut is drawn as keycaps, since that is what a
+// person looks for; everything else is plain text on one hairline-separated
+// list, no card per item.
+function TransformRow({ transform, slotStatus, onEdit, onDelete }) {
+  const blocked = slotStatus && !slotStatus.registered;
+  const uses = transform.hit_count || 0;
+  return (
+    <li className="fp-row">
+      <div
+        className={`fp-keys ${blocked ? "blocked" : ""}`}
+        title={
+          !slotStatus
+            ? undefined
+            : blocked
+              ? `${slotStatus.combo} is unavailable: another app already owns this shortcut${slotStatus.error ? ` (${slotStatus.error})` : ""}`
+              : `Press ${slotStatus.combo} to run this on selected text`
+        }
+      >
+        {slotStatus
+          ? slotStatus.combo.split("+").map((k, i) => <kbd key={i}>{k}</kbd>)
+          : <span className="fp-nokey">No shortcut</span>}
+      </div>
+      <button type="button" className="fp-row-main" onClick={onEdit}>
+        <span className="fp-name">
+          {transform.name}
+        </span>
+        {transform.description && <span className="fp-desc">{transform.description}</span>}
+      </button>
+      <span className="fp-uses">
+        {uses > 0 ? `Used ${uses} ${uses === 1 ? "time" : "times"}` : "Not used yet"}
+      </span>
+      <span className="fp-actions">
+        <button type="button" className="icon-btn" onClick={onEdit} aria-label={`Edit ${transform.name}`} title="Edit"><EditIcon /></button>
+        <button type="button" className="icon-btn danger" onClick={onDelete} aria-label={`Delete ${transform.name}`} title="Delete"><TrashIcon /></button>
+      </span>
+    </li>
   );
 }
 

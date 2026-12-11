@@ -1,0 +1,433 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (c) 2026 Romanch Roshan Singh */
+
+/* ─────────────────────────────────────────────────────────────
+   Flat desktop pages (Style, Transforms).
+
+   Same approach as the Settings panes: no box around each item. A list is
+   rows separated by a hairline, the selected thing is a solid teal mark,
+   and the page's own content (a sentence in three tones, a shortcut drawn
+   as keys) is the design. Everything is scoped to .flat-page, which the
+   views only add on desktop, so Android keeps its cards.
+   ───────────────────────────────────────────────────────────── */
+
+/* These pages should fit the window without scrolling, so spacing is tight. */
+.flat-page.page { gap: 16px; }
+
+/* Reclaim a little height around the page and make the banner slimmer, so
+   banner + content still fit the window. */
+.content:has(.flat-page) { padding-top: 24px; padding-bottom: 18px; }
+
+.flat-page .page-header p { margin-top: 2px; }
+
+.flat-page .feature-hero,
+.flat-page .feature-hero-photo { min-height: 0; padding: 14px 24px; }
+.flat-page .feature-hero-title { font-size: 17px; }
+.flat-page .feature-hero-blurb { margin-top: 4px; }
+
+/* ─── Segmented switch (Style: kind of app) ─── */
+
+.flat-page .fp-seg {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--field);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.flat-page .fp-seg-btn {
+  flex: 1;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.flat-page .fp-seg-btn:hover { color: var(--text); }
+
+.flat-page .fp-seg-btn.on {
+  background: #5ec8c0;
+  color: #062321;
+  font-weight: 600;
+}
+
+.flat-page .fp-seg-btn:focus-visible,
+.flat-page .fp-tone:focus-visible,
+.flat-page .fp-row-main:focus-visible {
+  outline: 2px solid #5ec8c0;
+  outline-offset: 2px;
+}
+
+.flat-page .fp-where {
+  margin: -6px 0 0;
+  max-width: 64ch;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.flat-page .fp-where-note { color: var(--text-faint); }
+
+/* ─── Style: the same sentence in each tone ─── */
+
+.flat-page .fp-tones {
+  display: flex;
+  flex-direction: column;
+  margin-top: -4px;
+  border-top: 1px solid var(--border);
+}
+
+.flat-page .fp-tones.off { opacity: 0.6; }
+.flat-page .fp-tone:disabled { opacity: 1; }
+
+.flat-page .fp-tone {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 4px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.flat-page .fp-tone:disabled { cursor: default; }
+
+.flat-page .fp-radio {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.flat-page .fp-tone:hover:not(:disabled) .fp-radio { border-color: var(--text-muted); }
+
+.flat-page .fp-tone.on .fp-radio {
+  background: #5ec8c0;
+  border-color: #5ec8c0;
+}
+
+.flat-page .fp-tone.on .fp-radio::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 4px;
+  height: 8px;
+  border: solid #062321;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.flat-page .fp-tone-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.flat-page .fp-tone-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.flat-page .fp-tone-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.flat-page .fp-tone-rule {
+  font-size: 12.5px;
+  color: var(--text-faint);
+}
+
+/* The words themselves are set like text, not like a label. */
+.flat-page .fp-tone-sample {
+  max-width: 52ch;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 17.5px;
+  line-height: 1.45;
+  letter-spacing: -0.003em;
+  color: var(--text-muted);
+  transition: color 120ms ease;
+}
+
+.flat-page .fp-tone:hover:not(:disabled) .fp-tone-sample { color: var(--text-2); }
+.flat-page .fp-tone.on .fp-tone-sample { color: var(--text-heading); }
+
+/* ─── Style: custom apps, flattened ─── */
+
+/* Custom apps starts folded: it is a rare, advanced thing, and keeping it
+   closed lets the whole page fit. */
+.flat-page .fp-disclose {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 4px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.flat-page .fp-disclose:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; }
+.flat-page .fp-disclose-title { font-size: 14px; font-weight: 600; color: var(--text-heading); }
+.flat-page .fp-disclose-count { flex: 1; font-size: 12.5px; color: var(--text-faint); }
+.flat-page .fp-chevron { align-self: center; color: var(--text-muted); transition: transform 140ms ease; }
+.flat-page .fp-disclose[aria-expanded="true"] .fp-chevron { transform: rotate(180deg); }
+
+.flat-page .style-overrides-header { margin: 4px 4px 12px; }
+.flat-page .style-overrides-list,
+.flat-page .style-override-add { margin-left: 4px; margin-right: 4px; margin-bottom: 14px; }
+
+.flat-page .style-overrides-header h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-heading);
+}
+
+.flat-page .style-override-row,
+.flat-page .style-override-add {
+  grid-template-columns: minmax(0, 1fr) 140px 62px;
+}
+
+.flat-page .style-override-remove {
+  justify-self: center;
+}
+
+.flat-page .style-overrides {
+  margin-top: -20px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.flat-page .style-override-row input,
+.flat-page .style-override-add input {
+  background: var(--field);
+  border-color: var(--border-strong);
+  border-radius: 6px;
+}
+
+.flat-page .style-override-add {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* ─── Transforms: one list ─── */
+
+.flat-page .fp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.flat-page .fp-row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr) 112px 150px;
+  align-items: center;
+  column-gap: 20px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+  transition: background 120ms ease;
+}
+
+.flat-page .fp-row:hover { background: var(--row-hover); }
+
+/* The shortcut, drawn as the keys you press. */
+.flat-page .fp-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.flat-page .fp-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 7px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--field);
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+}
+
+.flat-page .fp-keys.blocked kbd {
+  color: #d4a657;
+  border-color: rgba(212, 166, 87, 0.4);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.flat-page .fp-nokey {
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.flat-page .fp-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.flat-page .fp-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+
+.flat-page .fp-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  max-width: 62ch;
+}
+
+.flat-page .fp-uses {
+  font-size: 12px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.flat-page .fp-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.flat-page .fp-row:hover .fp-actions,
+.flat-page .fp-row:focus-within .fp-actions {
+  opacity: 1;
+}
+
+/* ─── Transforms: banner and editor without boxes ─── */
+
+.flat-page .transforms-binding-banner {
+  margin: 0;
+  padding: 16px 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid rgba(212, 166, 87, 0.45);
+  border-bottom: 0;
+  border-radius: 0;
+}
+
+.flat-page .transforms-binding-banner-icon { color: #d4a657; }
+
+.flat-page .transforms-binding-banner-list {
+  padding: 0;
+  background: transparent;
+}
+
+.flat-page .transforms-binding-combo {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: #d4a657;
+}
+
+.flat-page .transform-editor,
+:root[data-theme] .flat-page .transform-editor {
+  margin: 0;
+  padding: 22px 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.flat-page .transform-editor .snippet-form-row label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-heading);
+}
+
+.flat-page .transform-editor input[type="text"],
+.flat-page .transform-editor textarea {
+  background: var(--field);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.flat-page .transform-editor textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text);
+  resize: vertical;
+  outline: none;
+}
+
+.flat-page .transform-editor textarea:focus { border-color: #5ec8c0; }
+
+@media (max-width: 760px) {
+  .flat-page .fp-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 8px;
+  }
+  .flat-page .fp-keys { grid-column: 1 / -1; }
+  .flat-page .fp-uses { display: none; }
+  .flat-page .fp-actions { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flat-page * { transition: none !important; }
+}
