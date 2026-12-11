@@ -665,13 +665,15 @@
 
 .flat-page .scratch-editor { position: relative; }
 
-/* Shown only while the page is blank (see ScratchpadView); it sits in the
-   corner, clear of the text, and never takes a click. */
+/* Shown only while the page is blank (see ScratchpadView). Placed from the top
+   of the editor, below the empty-state text, not from the bottom: the page
+   scrolls, and the editor's bottom edge can sit below the visible area. Never
+   takes a click. */
 .flat-page .scratch-blank-bird {
   position: absolute;
-  right: 28px;
-  bottom: 24px;
-  width: 150px;
+  right: 36px;
+  top: 184px;
+  width: 130px;
   height: auto;
   pointer-events: none;
   user-select: none;
@@ -682,7 +684,7 @@
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-@media (max-height: 640px) { .flat-page .scratch-blank-bird { display: none; } }
+@media (max-height: 740px) { .flat-page .scratch-blank-bird { display: none; } }
 @media (prefers-reduced-motion: reduce) { .flat-page .scratch-blank-bird { animation: none; } }
 
 .flat-page .scratch-editor-toolbar {
