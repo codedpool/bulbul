@@ -264,6 +264,8 @@ pub async fn run(
         return;
     }
 
+    let result = if cfg.lowercase_mode { result.to_lowercase() } else { result };
+
     crate::emit_status(&app, "injecting", None);
     // The result is pasted as returned: no dictionary or snippet pass, no
     // dictation formatting. With text selected the paste replaces it.

@@ -302,7 +302,8 @@ class BulbulForegroundService : Service() {
                 // Apply the user's dictionary (whole-word substitutions) then
                 // expand snippets — same order as desktop — before injecting.
                 val (corrected, dictionaryFixes) = BulbulConfig.applyDictionary(this, cleaned)
-                val finalText = BulbulConfig.applySnippets(this, corrected)
+                val expanded = BulbulConfig.applySnippets(this, corrected)
+                val finalText = if (BulbulConfig.lowercaseMode(this)) expanded.lowercase() else expanded
 
                 val injected = TextInjector.inject(finalText)
                 // Total fixes = raw-vs-final word diff, same meaning as

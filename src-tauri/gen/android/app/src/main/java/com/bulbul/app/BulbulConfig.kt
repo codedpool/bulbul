@@ -82,6 +82,10 @@ object BulbulConfig {
         read(context)?.optString("groq_api_key", "").orEmpty()
 
     /// Command mode on/off (double-tap the bubble). Defaults on, like desktop.
+    /** "All lowercase" mode: everything typed comes out in lowercase. */
+    fun lowercaseMode(context: Context): Boolean =
+        read(context)?.optBoolean("lowercase_mode", false) ?: false
+
     fun commandModeEnabled(context: Context): Boolean =
         read(context)?.optBoolean("command_mode_enabled", true) ?: true
 

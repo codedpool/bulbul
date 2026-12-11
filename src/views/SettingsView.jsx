@@ -717,6 +717,12 @@ function GeneralDictation({ config, updateConfig }) {
           ariaLabel="Language"
         />
       </Row>
+      <ToggleRow
+        title="All lowercase"
+        hint={`Everything Bulbul types comes out in small letters, with no capitals, whatever the cleanup mode.${IS_ANDROID ? "" : " You can also switch it from the strip on the right edge."}`}
+        checked={!!config.lowercase_mode}
+        onChange={(v) => updateConfig({ ...config, lowercase_mode: v })}
+      />
       </Group>
     </>
   );

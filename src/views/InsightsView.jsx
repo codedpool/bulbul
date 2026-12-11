@@ -7,17 +7,40 @@ import { listen } from "@tauri-apps/api/event";
 import { IS_ANDROID } from "../platform.js";
 import FeatureHero from "../components/FeatureHero.jsx";
 import featureInsightsImg from "../assets/feature-insights.png";
+import "./FlatPages.css";
 
 export default function InsightsView() {
   const [tab, setTab] = useState("usage");
 
   return (
-    <div className="page insights-page">
-      <header className="page-header">
-        <h1>Insights</h1>
-        <p className="muted small">
-          See how you actually use Bulbul — pace, fixes, where you spend your words, and what your dictation voice looks like over time.
-        </p>
+    <div className={`page insights-page ${IS_ANDROID ? "" : "flat-page"}`}>
+      <header className="page-header ins-head">
+        <div className="ins-head-text">
+          <h1>Insights</h1>
+          <p className="muted small">
+            See how you actually use Bulbul: pace, fixes, where you spend your words, and what your dictation voice looks like over time.
+          </p>
+        </div>
+        {!IS_ANDROID && (
+          <div className="fp-seg ins-tabs" role="tablist" aria-label="Insights">
+            {[
+              ["usage", "Your usage"],
+              ["voice", "Your voice"],
+              ["corrections", "Corrections"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                className={`fp-seg-btn ${tab === id ? "on" : ""}`}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <FeatureHero
@@ -27,30 +50,166 @@ export default function InsightsView() {
         image={featureInsightsImg}
       />
 
-      <div className="tabs">
-        <button
-          className={`tab ${tab === "usage" ? "active" : ""}`}
-          onClick={() => setTab("usage")}
-        >
-          Your Usage
-        </button>
-        <button
-          className={`tab ${tab === "voice" ? "active" : ""}`}
-          onClick={() => setTab("voice")}
-        >
-          Your Voice
-        </button>
-        <button
-          className={`tab ${tab === "corrections" ? "active" : ""}`}
-          onClick={() => setTab("corrections")}
-        >
-          Corrections
-        </button>
-      </div>
+      {IS_ANDROID && (
+        <div className="tabs">
+          <button className={`tab ${tab === "usage" ? "active" : ""}`} onClick={() => setTab("usage")}>Your Usage</button>
+          <button className={`tab ${tab === "voice" ? "active" : ""}`} onClick={() => setTab("voice")}>Your Voice</button>
+          <button className={`tab ${tab === "corrections" ? "active" : ""}`} onClick={() => setTab("corrections")}>Corrections</button>
+        </div>
+      )}
 
       {tab === "usage" && <UsageTab />}
       {tab === "voice" && <VoiceTab />}
       {tab === "corrections" && <CorrectionsTab />}
+    </div>
+  );
+}
+
+// ─────────────── Word diff (Corrections) ───────────────
+
+// Splits text into words, keeping each word's trailing space so the pieces
+// join back into the original sentence.
+function wordsOf(text) {
+  // A word, or one punctuation mark, each with the spaces after it. Keeping
+  // punctuation separate means "pricing" -> "pricing," shows as just an added
+  // comma instead of a whole replaced word.
+  return (text || "").match(/[\p{L}\p{N}'’]+\s*|[^\s\p{L}\p{N}'’]\s*|\s+/gu) || [];
+}
+
+// Longest-common-subsequence diff over words. Returns a list of
+// { kind: "same" | "del" | "add", text }. Falls back to null for very long
+// texts, where the caller shows plain before/after instead.
+function diffWords(before, after) {
+  const a = wordsOf(before);
+  const b = wordsOf(after);
+  const n = a.length;
+  const m = b.length;
+  if (n * m > 400000) return null;
+  const key = (w) => w.trim();
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = key(a[i]) === key(b[j]) ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const out = [];
+  const push = (kind, text) => {
+    const last = out[out.length - 1];
+    if (last && last.kind === kind) last.text += text;
+    else out.push({ kind, text });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (key(a[i]) === key(b[j])) { push("same", b[j]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { push("del", a[i]); i++; }
+    else { push("add", b[j]); j++; }
+  }
+  while (i < n) push("del", a[i++]);
+  while (j < m) push("add", b[j++]);
+  return out;
+}
+
+// Pairs each run of removed words with the run of added words that replaced it.
+function changesOf(parts) {
+  const out = [];
+  for (let k = 0; k < parts.length; k++) {
+    if (parts[k].kind === "same") continue;
+    const start = k;
+    let from = "";
+    let to = "";
+    while (k < parts.length && parts[k].kind !== "same") {
+      if (parts[k].kind === "del") from += parts[k].text;
+      else to += parts[k].text;
+      k++;
+    }
+    // The last unchanged word before this edit, so "added ," can say where.
+    let after = "";
+    for (let b = start - 1; b >= 0 && parts[b].kind === "same"; b--) {
+      after = parts[b].text + after;
+      if (after.trim().split(/\s+/).length >= 3) break;
+    }
+    after = after.trim().split(/\s+/).slice(-3).join(" ");
+    out.push({ from: from.trim(), to: to.trim(), after });
+  }
+  return out;
+}
+
+function CorrectionFlat({ c }) {
+  const [open, setOpen] = useState(false);
+  const parts = diffWords(c.injected, c.corrected);
+  const changes = parts ? changesOf(parts) : [];
+  const app = c.foreground_app ? stripExe(c.foreground_app) : "";
+  return (
+    <div className={`cf-row ${open ? "open" : ""}`}>
+      <button
+        type="button"
+        className="cf-head"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="cf-text">{c.corrected}</span>
+        <span className="cf-meta">
+          {parts && <span>{changes.length} {changes.length === 1 ? "change" : "changes"}</span>}
+          {app && <span>{app}</span>}
+          <span>{formatDate(c.ts)}</span>
+          {c.hit_count > 0 && <span>×{c.hit_count + 1}</span>}
+        </span>
+        <svg className="cf-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      {open && (
+        <div className="cf-body">
+          {parts ? (
+            <p className="cf-diff">
+              {parts.map((p, i) => (
+                <span key={i} className={`cf-${p.kind}`}>{p.text}</span>
+              ))}
+            </p>
+          ) : null}
+
+          {changes.length > 0 && (
+            <ul className="cf-changes">
+              {changes.map((ch, i) => (
+                <li key={i}>
+                  {!ch.from ? (
+                    <>
+                      <span className="cf-to">added</span>
+                      <span className="cf-add">{ch.to}</span>
+                      {ch.after && <span className="cf-to">after “{ch.after}”</span>}
+                    </>
+                  ) : !ch.to ? (
+                    <>
+                      <span className="cf-to">removed</span>
+                      <span className="cf-del">{ch.from}</span>
+                      {ch.after && <span className="cf-to">after “{ch.after}”</span>}
+                    </>
+                  ) : (
+                    <>
+                      <span className="cf-del">{ch.from}</span>
+                      <span className="cf-to">became</span>
+                      <span className="cf-add">{ch.to}</span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="cf-full">
+            <div>
+              <h4>Bulbul typed</h4>
+              <p>{c.injected}</p>
+            </div>
+            <div>
+              <h4>You changed it to</h4>
+              <p>{c.corrected}</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -85,6 +244,19 @@ function CorrectionsTab() {
     return (
       <div className="insights-empty">
         <p>No corrections yet. When you edit what Bulbul typed, your fixes land here — and recurring single-word ones become Dictionary suggestions.</p>
+      </div>
+    );
+  }
+
+  if (!IS_ANDROID) {
+    return (
+      <div className="cf">
+        <p className="cf-intro">
+          Edits you made to what Bulbul typed. Click one to see exactly what changed. Words you fix again and again are offered as Dictionary suggestions.
+        </p>
+        <div className="cf-list">
+          {rows.map((c, i) => <CorrectionFlat key={i} c={c} />)}
+        </div>
       </div>
     );
   }
@@ -139,6 +311,8 @@ function UsageTab() {
 
   if (loading) return <div className="empty-state"><p className="muted">Loading…</p></div>;
   if (!stats) return null;
+
+  if (!IS_ANDROID) return <UsageFlat stats={stats} />;
 
   return (
     <div className="insights-grid">
@@ -232,6 +406,87 @@ function UsageTab() {
   );
 }
 
+// Desktop "Your usage": the figures are written as a short passage rather than
+// stood up as number cards, and the two lists below are plain sections.
+function UsageFlat({ stats }) {
+  const n = (v) => Math.round(v).toLocaleString();
+  const rest = Math.max(0, stats.app_usage.length - 4);
+  return (
+    <div className="ins-flat">
+      <p className="ins-lede">
+        {stats.wpm > 0 ? (
+          <>
+            You dictate about <b>{n(stats.wpm)}</b> words a minute, which puts you in the top{" "}
+            <b>{formatPercentile(stats.wpm_percentile)}</b>.{" "}
+          </>
+        ) : (
+          <>Dictate a little and your pace will show up here. </>
+        )}
+        Bulbul has made <b>{n(stats.total_fixes)}</b> fixes, <b>{n(stats.ai_fixes)}</b> from AI cleanup and{" "}
+        <b>{n(stats.dictionary_fixes)}</b> from your dictionary. In all you have dictated{" "}
+        <b>{n(stats.total_words)}</b> words, <b>{n(stats.words_this_month)}</b> of them this month
+        {stats.words_last_month > 0 ? (
+          <>
+            , against <b>{n(stats.words_last_month)}</b> last month
+            {stats.mom_change_pct != null && (
+              <span className={`ins-change ${stats.mom_change_pct >= 0 ? "up" : "down"}`}>
+                {" "}({stats.mom_change_pct >= 0 ? "up" : "down"} {Math.abs(Math.round(stats.mom_change_pct))}%)
+              </span>
+            )}
+          </>
+        ) : null}
+        .
+      </p>
+
+      <div className="ins-cols">
+        <section className="ins-sec">
+          <h3>
+            Where you dictate
+            <span>{stats.total_apps_used} {stats.total_apps_used === 1 ? "app" : "apps"}</span>
+          </h3>
+          {stats.app_usage.length === 0 ? (
+            <p className="muted small">Nothing yet. Dictate in a few different apps and they will show up here.</p>
+          ) : (
+            <div className="app-bars">
+              {stats.app_usage.slice(0, 4).map((a) => (
+                <AppBar
+                  key={a.category}
+                  category={a.category}
+                  count={a.count}
+                  percentage={a.percentage}
+                  isTop={a === stats.app_usage[0]}
+                />
+              ))}
+              {rest > 0 && (
+                <div className="app-bars-more muted small">
+                  and {rest} more {rest === 1 ? "category" : "categories"}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="ins-sec">
+          <h3>
+            {stats.day_streak} day streak
+            <span>longest {stats.longest_streak} days</span>
+          </h3>
+          <Heatmap days={stats.heatmap} />
+          <div className="heatmap-legend">
+            <span className="muted small">Less</span>
+            <span className="legend-cell level-0" />
+            <span className="legend-cell level-1" />
+            <span className="legend-cell level-2" />
+            <span className="legend-cell level-3" />
+            <span className="legend-cell level-4" />
+            <span className="muted small">More</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
 // ─────────────── Your Voice ───────────────
 
 function VoiceTab() {
@@ -279,6 +534,79 @@ function VoiceTab() {
   const canRefresh = voice.has_api_key && voice.total_words > 0;
   const readyForFirstGen = voice.last_generated_at == null;
   const wordsToReady = Math.max(0, voice.min_words_to_refresh - voice.total_words);
+
+  if (!IS_ANDROID) {
+    const generateLocked = readyForFirstGen && wordsToReady > 0;
+    return (
+      <div className="vf">
+        <section className="vf-profile">
+          <div className="vf-profile-head">
+            <h2>{deriveTitle(voice)}</h2>
+            <button
+              className="refresh-btn"
+              onClick={refresh}
+              disabled={!canRefresh || refreshing || generateLocked}
+              title={
+                !voice.has_api_key
+                  ? "Set your Groq API key in Settings first"
+                  : generateLocked
+                  ? `Dictate ${wordsToReady} more words to unlock`
+                  : "Regenerate using Groq"
+              }
+            >
+              <RefreshIcon spinning={refreshing} />
+              {refreshing ? "Generating…" : voice.last_generated_at ? "Refresh" : "Generate"}
+            </button>
+          </div>
+          {voice.voice_narrative ? (
+            <p className="vf-narrative">{voice.voice_narrative}</p>
+          ) : (
+            <p className="vf-narrative vf-muted">
+              {generateLocked
+                ? `Your voice profile is written from your own dictations. Dictate ${wordsToReady} more words to unlock it.`
+                : hasData
+                ? "No voice profile yet. Press Generate to write one from your recent dictations."
+                : "Dictate something and your voice profile will start to take shape here."}
+            </p>
+          )}
+          {voice.last_generated_at && (
+            <p className="vf-meta">
+              Written {formatDate(voice.last_generated_at)}.{" "}
+              {Math.max(0, voice.min_words_to_refresh - voice.words_since_last_gen) > 0
+                ? `A fresh one is worth generating after ${Math.max(0, voice.min_words_to_refresh - voice.words_since_last_gen)} more words.`
+                : "Enough new dictation for a fresh one."}
+            </p>
+          )}
+          {refreshError && <p className="err">{refreshError}</p>}
+        </section>
+
+        <aside className="vf-side">
+        <section className="vf-quotes" aria-label="Your words">
+          <VoiceQuote label="Catchphrase" value={voice.catchphrase} />
+          <VoiceQuote label="Most used word" value={voice.most_used_word} />
+          <VoiceQuote label="Most corrected word" value={voice.most_corrected_word} />
+        </section>
+        </aside>
+
+        <section className="vf-peak">
+          <CategoryIcon category={voice.peak_app_category || "Other"} large />
+          <div className="vf-peak-text">
+            <h3>
+              {voice.peak_day_name && voice.peak_hour_label
+                ? `You dictate most on ${voice.peak_day_name} around ${voice.peak_hour_label}`
+                : "Your busiest time will show here"}
+            </h3>
+            <p title={voice.peak_narrative || undefined}>
+              {voice.peak_narrative ||
+                (voice.peak_app
+                  ? `Usually in ${stripExe(voice.peak_app)}.`
+                  : "Once you have dictated a little more, Bulbul can tell when and where you are most active.")}
+            </p>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="voice-grid">
@@ -371,6 +699,15 @@ function VoiceTab() {
         </div>
       )}
     </div>
+  );
+}
+
+function VoiceQuote({ label, value }) {
+  return (
+    <figure className="vf-quote">
+      <blockquote>{value ? `\u201C${value}\u201D` : "\u2014"}</blockquote>
+      <figcaption>{label}</figcaption>
+    </figure>
   );
 }
 

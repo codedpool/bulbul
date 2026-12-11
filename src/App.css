@@ -4789,25 +4789,29 @@ html.platform-android .fb-input { font-size: 16px; }
   padding-top: 56px;
   z-index: 6;
 }
+/* The panel is always its full width; what changes is how much of it is
+   shown. Collapsed, a clip-path leaves only the icon column visible (and
+   only that part takes the pointer); open, the whole panel shows. Animating
+   a clip instead of the width means nothing reflows while the pointer is on
+   it, and open/close is decided in JS with a short delay each way (see
+   ModeStrip), so the panel can't flap when the pointer grazes its edge. */
 .mode-panel {
   position: absolute;
   top: 56px;
-  right: 3px;
-  width: 30px;
+  right: 0;
+  width: 204px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 2px;
-  overflow: hidden;
+  padding: 2px 5px 2px 2px;
   border: 1px solid transparent;
   border-radius: 12px;
   background: transparent;
-  transition: width 190ms cubic-bezier(0.3, 0.9, 0.3, 1), background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  clip-path: inset(0 0 0 170px round 12px);
+  transition: clip-path 200ms cubic-bezier(0.3, 0.9, 0.3, 1), background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
-.mode-strip:hover .mode-panel,
-.mode-strip:focus-within .mode-panel,
-.mode-strip.peek .mode-panel {
-  width: 200px;
+.mode-strip.open .mode-panel {
+  clip-path: inset(-24px -24px -32px -24px round 12px);
   background: var(--surface-1);
   border-color: var(--border-strong);
   box-shadow: 0 8px 28px var(--shadow);
@@ -4841,17 +4845,15 @@ html.platform-android .fb-input { font-size: 16px; }
   color: var(--text-muted);
 }
 .mode-icon svg { width: 15px; height: 15px; }
+/* "A to a" is text, so it needs the whole tile to stay readable. */
+.mode-icon svg.ico-lower { width: 24px; height: 24px; }
 .mode-btn.on .mode-icon { color: #5ec8c0; background: rgba(94, 200, 192, 0.12); }
 .mode-label { flex: 1; min-width: 0; opacity: 0; transition: opacity 120ms ease; }
 .mode-btn .toggle { width: 28px; height: 16px; margin-left: 8px; opacity: 0; transition: opacity 120ms ease; }
 .mode-btn .toggle-thumb { width: 12px; height: 12px; }
 .mode-btn .toggle.on .toggle-thumb { transform: translateX(12px); }
-.mode-strip:hover .mode-label,
-.mode-strip:focus-within .mode-label,
-.mode-strip.peek .mode-label,
-.mode-strip:hover .mode-btn .toggle,
-.mode-strip:focus-within .mode-btn .toggle,
-.mode-strip.peek .mode-btn .toggle { opacity: 1; transition-delay: 60ms; }
+.mode-strip.open .mode-label,
+.mode-strip.open .mode-btn .toggle { opacity: 1; transition-delay: 60ms; }
 @media (prefers-reduced-motion: reduce) {
   .mode-panel, .mode-label, .mode-btn .toggle { transition: none; }
 }

@@ -59,6 +59,13 @@ const ICONS = {
       <path d="M12 2.5v6.5M6 9h12" />
     </svg>
   ),
+  lower: (
+    <svg className="ico-lower" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden>
+      <text x="0.5" y="16.5" fontSize="11.5" fontWeight="700" fontFamily="'DM Sans', 'Segoe UI', system-ui, sans-serif">A</text>
+      <path d="M10.2 12h3.6M12.4 10l1.9 2-1.9 2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="15.6" y="16.5" fontSize="11.5" fontWeight="700" fontFamily="'DM Sans', 'Segoe UI', system-ui, sans-serif">a</text>
+    </svg>
+  ),
   window: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 2v10" />
@@ -780,6 +787,15 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
     return () => clearTimeout(t);
   }, [peek]);
 
+  // Open/close is state with a short delay each way, not :hover. A graze of
+  // the edge no longer toggles the panel, and moving between buttons never
+  // closes it in between.
+  const [open, setOpen] = useState(false);
+  const timer = useRef(null);
+  const openSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(true), 70); };
+  const closeSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 300); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   const items = [
     {
       id: "tap",
@@ -794,6 +810,13 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
       on: !!config.mouse_mode,
       tip: "Click your chosen mouse button to start dictating, click again to stop. Change the button in Settings, Hotkeys.",
       set: (v) => updateConfig({ ...config, mouse_mode: v }),
+    },
+    {
+      id: "lower",
+      label: "All lowercase",
+      on: !!config.lowercase_mode,
+      tip: "Everything Bulbul types comes out in small letters, with no capitals.",
+      set: (v) => updateConfig({ ...config, lowercase_mode: v }),
     },
     {
       id: "window",
@@ -812,8 +835,14 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
   ];
 
   return (
-    <aside className={`mode-strip ${peek ? "peek" : ""}`} aria-label="Quick switches">
-      <div className="mode-panel">
+    <aside className={`mode-strip ${open || peek ? "open" : ""}`} aria-label="Quick switches">
+      <div
+        className="mode-panel"
+        onMouseEnter={openSoon}
+        onMouseLeave={closeSoon}
+        onFocus={(e) => { if (e.target.matches(":focus-visible")) { clearTimeout(timer.current); setOpen(true); } }}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) closeSoon(); }}
+      >
         {items.map((it) => (
           <button
             key={it.id}

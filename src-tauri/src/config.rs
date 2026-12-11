@@ -369,6 +369,11 @@ pub struct Config {
     pub overlay_show_scratchpad: bool,
     #[serde(default = "default_true")]
     pub overlay_show_hide: bool,
+    /// "All lowercase" mode: every piece of text Bulbul types (dictation,
+    /// transforms, commands) comes out in lowercase, no capital letters.
+    /// Off by default; toggled from the right-hand strip or Settings.
+    #[serde(default)]
+    pub lowercase_mode: bool,
 
     #[serde(default = "default_language")]
     pub language: String,
@@ -796,6 +801,7 @@ impl Default for Config {
             overlay_show_language: true,
             overlay_show_scratchpad: true,
             overlay_show_hide: true,
+            lowercase_mode: false,
             language: default_language(),
             style_enabled: default_style_enabled(),
             style_personal: default_style_personal(),

@@ -3920,6 +3920,7 @@ async fn transform_pipeline(app: AppHandle, cfg: Config, transform: Option<db::T
     if !dict_hits.is_empty() {
         let _ = db::bump_dictionary_hits(&db, &dict_hits);
     }
+    let final_text = if cfg.lowercase_mode { final_text.to_lowercase() } else { final_text };
 
     emit_status(&app, "injecting", None);
     let t_inject_start = Instant::now();
@@ -4304,6 +4305,9 @@ async fn process_pipeline(
         );
     }
     let (final_text, snip_hits) = regex_cache.apply_snippets(&db, &with_dict);
+    // "All lowercase" mode: the very last step, so nothing earlier (cleanup,
+    // dictionary, snippets) can bring a capital back.
+    let final_text = if cfg.lowercase_mode { final_text.to_lowercase() } else { final_text };
     if !snip_hits.is_empty() {
         tracing::debug!(
             "snippets expanded {} time(s)",
