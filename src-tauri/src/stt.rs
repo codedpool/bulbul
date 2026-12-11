@@ -182,6 +182,28 @@ fn snippet(s: &str) -> String {
     }
 }
 
+fn is_cohere_host(host: &str) -> bool {
+    let h = host.to_ascii_lowercase();
+    h == "cohere.com" || h.ends_with(".cohere.com") || h == "cohere.ai" || h.ends_with(".cohere.ai")
+}
+
+/// Languages Cohere Transcribe 2 accepts (ISO-639-1), from its model card.
+const COHERE_LANGUAGES: &[&str] =
+    &["ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh"];
+
+/// The `language` value Cohere needs: "auto" when the user left it on
+/// auto-detect, the code when it is one Cohere supports, otherwise a plain
+/// error (Hindi and Urdu are not supported) rather than a confusing 4xx.
+fn cohere_language(lang: Option<String>) -> Result<String> {
+    match lang {
+        None => Ok("auto".to_string()),
+        Some(l) if COHERE_LANGUAGES.contains(&l.as_str()) => Ok(l),
+        Some(l) => Err(anyhow!(
+            "Cohere Transcribe doesn't support this language (\"{l}\"). Pick a supported language in Settings, or use another transcription provider."
+        )),
+    }
+}
+
 async fn endpoint_transcribe(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) -> Result<String> {
     let url = endpoint_url(&cfg.stt_endpoint_url)?;
     let model = cfg.stt_endpoint_model.trim();
@@ -195,18 +217,24 @@ async fn endpoint_transcribe(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) 
         .file_name("recording.wav")
         .mime_str("audio/wav")
         .context("building the audio upload")?;
-    let mut form = multipart::Form::new()
-        .part("file", part)
-        .text("model", model.to_string())
-        .text("response_format", "json");
-    if let Some(l) = groq::language_param(cfg) {
-        form = form.text("language", l);
-    }
-    if let Some(v) = groq::vocab_prompt(vocabulary) {
-        form = form.text("prompt", v);
+    let host = url.host_str().unwrap_or("the server").to_string();
+    let mut form = multipart::Form::new().part("file", part).text("model", model.to_string());
+    if is_cohere_host(&host) {
+        // Cohere's request differs from OpenAI's: `language` is required
+        // (`auto` to detect), it takes no free-text prompt, and the plain
+        // response already carries `text`.
+        form = form.text("language", cohere_language(groq::language_param(cfg))?);
+    } else {
+        form = form.text("response_format", "json");
+        if let Some(l) = groq::language_param(cfg) {
+            form = form.text("language", l);
+        }
+        if let Some(v) = groq::vocab_prompt(vocabulary) {
+            form = form.text("prompt", v);
+        }
     }
 
-    let host = url.host_str().unwrap_or("the server").to_string();
+
     let mut req = client().post(url).multipart(form);
     if !key.is_empty() {
         req = req.bearer_auth(key);
@@ -469,6 +497,16 @@ mod tests {
         assert!(req.contains(r#"name="language""#) && req.contains("\r\nhi\r\n"));
         assert!(req.contains(r#"name="prompt""#) && req.contains("Bulbul, Groq"));
         assert!(req.contains(r#"name="file""#) && req.contains("recording.wav"));
+    }
+
+    #[test]
+    fn cohere_needs_a_language_and_rejects_unsupported_ones() {
+        assert!(is_cohere_host("api.cohere.com") && is_cohere_host("api.cohere.ai"));
+        assert!(!is_cohere_host("api.notcohere.com") && !is_cohere_host("localhost"));
+        assert_eq!(cohere_language(None).unwrap(), "auto");
+        assert_eq!(cohere_language(Some("en".into())).unwrap(), "en");
+        let err = cohere_language(Some("hi".into())).unwrap_err().to_string();
+        assert!(err.contains("doesn't support") && err.contains("hi"), "{err}");
     }
 
     #[tokio::test]
