@@ -134,7 +134,15 @@ export default function HomeView({ displayName, config }) {
         <StatCard
           label="Day streak"
           value={stats ? `${stats.day_streak}` : "—"}
-          subtitle={stats?.day_streak === 1 ? "day" : "days in a row"}
+          subtitle={
+            !stats
+              ? ""
+              : stats.day_streak > 1
+                ? "days in a row"
+                : stats.day_streak === 1
+                  ? "Come back tomorrow"
+                  : "Dictate today to start"
+          }
         />
         <StatCard
           label="Fixes by Bulbul"
