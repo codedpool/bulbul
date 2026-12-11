@@ -9,6 +9,15 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import bulbulMark from "../assets/bulbul-mark.png";
 import onboardGroq from "../assets/onboard-groq.png";
 import onboardLanguage from "../assets/onboard-language.png";
+import charWelcome from "../assets/onboarding/welcome.webp";
+import charGroq from "../assets/onboarding/groq.webp";
+import charLanguage from "../assets/onboarding/language.webp";
+import charHotkey from "../assets/onboarding/hotkey.webp";
+import charMouse from "../assets/onboarding/mouse.webp";
+import charDone from "../assets/onboarding/done.webp";
+import vcPrivacy from "../assets/onboarding/vc-privacy.webp";
+import vcOpen from "../assets/onboarding/vc-open.webp";
+import vcTime from "../assets/onboarding/vc-time.webp";
 import recapAssets from "@recap-assets";
 import { applyTheme } from "../theme.js";
 import { canTranscribe, providerSummary } from "../provider.js";
@@ -20,6 +29,7 @@ import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
 import MouseButtonRecorder, { mouseButtonLabel } from "../components/MouseButtonRecorder.jsx";
 import "./onboarding.css";
+import "./onboarding-desktop.css";
 
 // The stored hotkey VALUES are platform-independent — Bulbul's parser maps
 // "Win" to the OS meta key (Command on Mac, Super on Linux, Windows key on
@@ -435,6 +445,12 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
           <StepDone
             onFinish={finish}
             hotkey={config.hotkey}
+            language={languageLabel(config.language)}
+            sttSummary={
+              config.stt_provider === "local" || config.stt_provider === "openai_compatible"
+                ? providerSummary(config).transcription
+                : "Groq key saved"
+            }
             telemetryEnabled={!!config.telemetry_enabled}
             onToggleTelemetry={(v) => updateConfig({ ...config, telemetry_enabled: v })}
           />
@@ -442,6 +458,47 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
       </main>
     </div>
   );
+}
+
+// Desktop-only polish: Bulbul the bird on each step, and arrow icons on the
+// nav buttons. Android keeps its own artwork and the plain "← Back" /
+// "Continue →" text, so these all collapse to the old output there.
+const CHARS = {
+  welcome: charWelcome,
+  groq: charGroq,
+  language: charLanguage,
+  hotkey: charHotkey,
+  mouse: charMouse,
+  done: charDone,
+};
+
+function Char({ name }) {
+  if (IS_ANDROID) return null;
+  return (
+    <img
+      src={CHARS[name]}
+      alt=""
+      aria-hidden
+      draggable={false}
+      className={`onb-char onb-char-${name}`}
+    />
+  );
+}
+
+function ArrowIcon({ dir = "right" }) {
+  return (
+    <svg className="onb-arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {dir === "left" ? <path d="M13 8H3M7 4L3 8l4 4" /> : <path d="M3 8h10M9 4l4 4-4 4" />}
+    </svg>
+  );
+}
+
+function BackLabel() {
+  return IS_ANDROID ? "← Back" : <><ArrowIcon dir="left" />Back</>;
+}
+
+function NextLabel({ children }) {
+  return IS_ANDROID ? `${children} →` : <>{children}<ArrowIcon dir="right" /></>;
 }
 
 function StepWelcome({ config, updateConfig, onNext }) {
@@ -460,6 +517,7 @@ function StepWelcome({ config, updateConfig, onNext }) {
 
   return (
     <div className="onb-page-inner onb-welcome">
+      <Char name="welcome" />
       <img src={bulbulMark} alt="" className="onb-hero-mark" aria-hidden />
       <h1>Welcome to Bulbul.</h1>
       <p className="onb-lead">
@@ -467,16 +525,54 @@ function StepWelcome({ config, updateConfig, onNext }) {
           ? "Tap the floating bubble in any app. Speak. Your words appear where your cursor is."
           : "Hold a hotkey anywhere on your computer. Speak. Text appears where your cursor is."}
       </p>
+
+      <div className="onb-say" aria-label="Example of cleanup">
+        <div className="onb-say-col">
+          <div className="onb-say-label">Say it</div>
+          <p>
+            "Hey, <s>um</s>, can you push our meeting to, <s>uh</s>, Thursday at three? <s>Like</s>, I'm swamped until then."
+          </p>
+        </div>
+        <div className="onb-say-col">
+          <div className="onb-say-label">What lands</div>
+          <p>
+            Hey, can you push our meeting to Thursday at three? I'm swamped until then.
+          </p>
+        </div>
+        <div className="onb-say-foot">The ums and uhs never reach your document.</div>
+      </div>
+
       <div className="onb-value-grid">
         <div className="onb-value">
+          <span className={IS_ANDROID ? "onb-value-ic" : "onb-value-ic onb-value-bird"} aria-hidden>
+            {IS_ANDROID ? (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /><circle cx="12" cy="16" r="1" /></svg>
+            ) : (
+              <img src={vcPrivacy} alt="" draggable={false} />
+            )}
+          </span>
           <div className="onb-value-title">Your key, your audio</div>
-          <p>Bulbul talks to Groq using your own API key. Nothing is logged on our servers — there are no servers.</p>
+          <p>Use your own key with Groq or another provider, or run a model on this computer. Nothing is logged on our servers — there are no servers.</p>
         </div>
         <div className="onb-value">
+          <span className={IS_ANDROID ? "onb-value-ic" : "onb-value-ic onb-value-bird"} aria-hidden>
+            {IS_ANDROID ? (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>
+            ) : (
+              <img src={vcOpen} alt="" draggable={false} />
+            )}
+          </span>
           <div className="onb-value-title">Free and open source</div>
           <p>Local app, no subscription, no surprises. Yours to fork.</p>
         </div>
         <div className="onb-value">
+          <span className={IS_ANDROID ? "onb-value-ic" : "onb-value-ic onb-value-bird"} aria-hidden>
+            {IS_ANDROID ? (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+            ) : (
+              <img src={vcTime} alt="" draggable={false} />
+            )}
+          </span>
           <div className="onb-value-title">Two minutes to set up</div>
           <p>API key, hotkey, done. You'll be dictating before your coffee's cold.</p>
         </div>
@@ -486,30 +582,29 @@ function StepWelcome({ config, updateConfig, onNext }) {
         <label htmlFor="onb-name-input" className="onb-name-label">
           What should I call you? <span className="muted small">(optional, stays on your machine)</span>
         </label>
-        <input
-          id="onb-name-input"
-          type="text"
-          className="onb-name-input"
-          placeholder="First name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commitAndNext();
-            }
-          }}
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={48}
-        />
+        <div className="onb-name-row">
+          <input
+            id="onb-name-input"
+            type="text"
+            className="onb-name-input"
+            placeholder="First name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commitAndNext();
+              }
+            }}
+            spellCheck={false}
+            autoComplete="off"
+            maxLength={48}
+          />
+          <button className="onb-btn primary" onClick={commitAndNext}><NextLabel>Get started</NextLabel></button>
+        </div>
         <p className="muted small onb-name-hint">
           Used to sign your Compose drafts and greet you on the home page. Never sent anywhere — Bulbul keeps it in your local config.
         </p>
-      </div>
-
-      <div className="onb-actions onb-actions-center">
-        <button className="onb-btn primary" onClick={commitAndNext}>Get started →</button>
       </div>
     </div>
   );
@@ -580,8 +675,8 @@ function StepName({ config, updateConfig, onBack, onNext }) {
       </div>
 
       <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack}>← Back</button>
-        <button className="onb-btn primary" onClick={commitAndNext}>Continue →</button>
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
+        <button className="onb-btn primary" onClick={commitAndNext}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
   );
@@ -607,8 +702,8 @@ function StepRecap({ image, title, blurb, onBack, onNext }) {
         </div>
       </div>
       <div className={onBack ? "onb-actions" : "onb-actions onb-actions-center"}>
-        {onBack && <button className="onb-btn ghost" onClick={onBack}>← Back</button>}
-        <button className="onb-btn primary" onClick={onNext}>Continue →</button>
+        {onBack && <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>}
+        <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
   );
@@ -768,7 +863,7 @@ function StepPermissions({ onBack, onNext, recovery = false }) {
         <p className="onb-sub">
           {recovery
             ? "Bulbul cannot use Accessibility in this version, even if macOS still shows it as enabled after an update. Refresh the permission so Bulbul can type into other apps again."
-            : "Bulbul needs two macOS permissions to capture audio and inject text into other apps. Both grant via System Settings → Privacy &amp; Security."}
+            : "Bulbul needs two macOS permissions to capture audio and inject text into other apps. Both grant via System Settings → Privacy & Security."}
         </p>
       </header>
 
@@ -904,6 +999,7 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
 
   return (
     <div className={`onb-page-inner${IS_ANDROID ? " onb-page-inner-bleed" : ""}`}>
+      <Char name="groq" />
       <div className="onb-step-body">
       {IS_ANDROID ? (
         <div className="onb-hero-frame">
@@ -917,10 +1013,11 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
         </div>
       ) : (
         <header className="onb-step-head">
-          <h2>Paste your Groq API key</h2>
+          <h2>Set up transcription</h2>
           <p className="onb-sub">
-            Bulbul uses Groq to transcribe and clean up what you say. You need a free key
-            from <a href="#" onClick={(e) => { e.preventDefault(); openUrl("https://console.groq.com/keys"); }}>console.groq.com/keys</a>.
+            Bring your own: Groq or another cloud provider, a server you run, or a model on this
+            computer. We recommend Groq, the fastest and smoothest. Paste a free key
+            from <a href="#" onClick={(e) => { e.preventDefault(); openUrl("https://console.groq.com/keys"); }}>console.groq.com/keys</a> below.
           </p>
         </header>
       )}
@@ -1000,7 +1097,7 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
               Transcribing with <strong>{summary.transcription}</strong>. Cleanup: {summary.cleanup}.{" "}
             </>
           ) : (
-            <>Prefer not to use Groq? </>
+            <>Want a different provider or a local model? </>
           )}
           <button type="button" className="onb-alt-link" onClick={() => setProviderOpen(true)}>
             {usingOther ? "Change" : "Choose another method"}
@@ -1086,11 +1183,18 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
             Open on YouTube →
           </button>
         </div>
+        {!IS_ANDROID && (
+          <ol className="onb-video-steps">
+            <li>Open console.groq.com/keys</li>
+            <li>Create an API key and copy it</li>
+            <li>Paste it in the field above</li>
+          </ol>
+        )}
       </div>
       </div>
 
       <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack}>← Back</button>
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
         <button
           className="onb-btn primary"
           onClick={onNext}
@@ -1162,6 +1266,13 @@ function bucketFromCode(code) {
   return "other";
 }
 
+// Display name for the language stored in config, for the finish recap.
+function languageLabel(code) {
+  const bucket = bucketFromCode(code);
+  if (bucket === "other") return OTHER_LANGUAGES.find((l) => l.code === code)?.label || code;
+  return LANG_BADGE[bucket || "auto"];
+}
+
 function StepLanguage({ config, updateConfig, onBack, onNext }) {
   const detected = useRef(detectDefaultLanguage()).current;
   const initialBucket =
@@ -1213,6 +1324,7 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
         </header>
       )}
 
+      <div className="onb-lang-grid">
       <div className="onb-lang-list">
         <LangRow
           checked={pick === "english"}
@@ -1258,13 +1370,102 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
           suggested={detected.bucket === "auto"}
         />
       </div>
+      {!IS_ANDROID && (
+        <LangSide
+          pick={pick}
+          code={other}
+          label={
+            pick === "other"
+              ? OTHER_LANGUAGES.find((l) => l.code === other)?.label || "Other"
+              : LANG_BADGE[pick]
+          }
+        />
+      )}
+      </div>
       </div>
 
       <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack}>← Back</button>
-        <button className="onb-btn primary" onClick={onNext}>Continue →</button>
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
+        <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
+  );
+}
+
+const LANG_BADGE = {
+  english: "English",
+  hindi: "Hindi",
+  hinglish: "Hinglish",
+  auto: "Auto-detect",
+};
+
+// What the sample dictation looks like once cleaned up. Illustrative only:
+// "another language" and auto-detect show the English line, since the shape
+// (fillers dropped, punctuation added) is the same in every language.
+const LANG_SAMPLES = {
+  hindi: {
+    said: "हाय बुलबुल, उम, ये मेरा, उह, पहला टेस्ट है, और, मतलब, ये बढ़िया लग रहा है।",
+    lands: "हाय बुलबुल, ये मेरा पहला टेस्ट है, और ये बढ़िया लग रहा है।",
+  },
+  hinglish: {
+    said: "Hi Bulbul, um, yeh mera, uh, pehla test hai, aur like, yeh badhiya lag raha hai.",
+    lands: "Hi Bulbul, yeh mera pehla test hai, aur yeh badhiya lag raha hai.",
+  },
+  english: {
+    said: SAMPLE_LINE,
+    lands: "Hi Bulbul, this is my first test, and it looks great.",
+  },
+};
+
+// Same sentence as the English sample, in each language on the "Another
+// language" list: what you'd say (with fillers) and what lands.
+const OTHER_SAMPLES = {
+  ar: { dir: "rtl", said: "مرحباً بلبل، أممم، هذا، يعني، اختباري الأول، وكأنه، يبدو رائعاً.", lands: "مرحباً بلبل، هذا اختباري الأول، ويبدو رائعاً." },
+  zh: { said: "你好 Bulbul，嗯，这是，呃，我的第一次测试，然后，就是，看起来很棒。", lands: "你好 Bulbul，这是我的第一次测试，看起来很棒。" },
+  nl: { said: "Hoi Bulbul, eh, dit is, uhm, mijn eerste test, en, zeg maar, het ziet er geweldig uit.", lands: "Hoi Bulbul, dit is mijn eerste test, en het ziet er geweldig uit." },
+  fi: { said: "Hei Bulbul, öö, tämä on, noh, ensimmäinen testini, ja niinku, se näyttää hienolta.", lands: "Hei Bulbul, tämä on ensimmäinen testini, ja se näyttää hienolta." },
+  fr: { said: "Salut Bulbul, euh, ceci est, hum, mon premier test, et, genre, ça a l'air super.", lands: "Salut Bulbul, ceci est mon premier test, et ça a l'air super." },
+  de: { said: "Hallo Bulbul, äh, das ist, ähm, mein erster Test, und, sozusagen, er sieht super aus.", lands: "Hallo Bulbul, das ist mein erster Test, und er sieht super aus." },
+  el: { said: "Γεια σου Bulbul, εεε, αυτό είναι, χμ, το πρώτο μου τεστ, και, δηλαδή, φαίνεται τέλειο.", lands: "Γεια σου Bulbul, αυτό είναι το πρώτο μου τεστ και φαίνεται τέλειο." },
+  he: { dir: "rtl", said: "היי בולבול, אממ, זה, נו, המבחן הראשון שלי, וכאילו, זה נראה מעולה.", lands: "היי בולבול, זה המבחן הראשון שלי, וזה נראה מעולה." },
+  id: { said: "Halo Bulbul, eh, ini, anu, tes pertamaku, dan, kayak, kelihatannya bagus sekali.", lands: "Halo Bulbul, ini tes pertamaku, dan kelihatannya bagus sekali." },
+  it: { said: "Ciao Bulbul, ehm, questo è, ehm, il mio primo test, e, tipo, sembra fantastico.", lands: "Ciao Bulbul, questo è il mio primo test, e sembra fantastico." },
+  ja: { said: "こんにちは、Bulbul。えーと、これは、あの、私の最初のテストで、なんか、すごくいい感じです。", lands: "こんにちは、Bulbul。これは私の最初のテストで、すごくいい感じです。" },
+  ko: { said: "안녕 Bulbul, 음, 이건, 어, 내 첫 테스트인데, 뭐랄까, 정말 좋아 보여요.", lands: "안녕 Bulbul, 이건 내 첫 테스트인데, 정말 좋아 보여요." },
+  pl: { said: "Cześć Bulbul, yyy, to jest, no, mój pierwszy test, i, jakby, wygląda świetnie.", lands: "Cześć Bulbul, to jest mój pierwszy test i wygląda świetnie." },
+  pt: { said: "Oi Bulbul, hum, este é, é, o meu primeiro teste, e, tipo, parece ótimo.", lands: "Oi Bulbul, este é o meu primeiro teste, e parece ótimo." },
+  ru: { said: "Привет, Bulbul, эм, это, ну, мой первый тест, и, как бы, выглядит отлично.", lands: "Привет, Bulbul, это мой первый тест, и выглядит отлично." },
+  es: { said: "Hola Bulbul, eh, esta es, este, mi primera prueba, y, o sea, se ve genial.", lands: "Hola Bulbul, esta es mi primera prueba y se ve genial." },
+  sv: { said: "Hej Bulbul, eh, det här är, liksom, mitt första test, och, typ, det ser fantastiskt ut.", lands: "Hej Bulbul, det här är mitt första test, och det ser fantastiskt ut." },
+  th: { said: "สวัสดี Bulbul เอ่อ นี่คือ แบบ การทดสอบครั้งแรกของฉัน และ ก็ ดูดีมากเลย", lands: "สวัสดี Bulbul นี่คือการทดสอบครั้งแรกของฉัน และดูดีมากเลย" },
+  tr: { said: "Merhaba Bulbul, ııı, bu, yani, benim ilk testim, ve, işte, harika görünüyor.", lands: "Merhaba Bulbul, bu benim ilk testim ve harika görünüyor." },
+  uk: { said: "Привіт, Bulbul, ем, це, ну, мій перший тест, і, типу, виглядає чудово.", lands: "Привіт, Bulbul, це мій перший тест, і виглядає чудово." },
+  vi: { said: "Chào Bulbul, ừm, đây là, à, bài kiểm tra đầu tiên của tôi, và, kiểu, trông tuyệt lắm.", lands: "Chào Bulbul, đây là bài kiểm tra đầu tiên của tôi, và trông tuyệt lắm." },
+};
+
+function LangSide({ pick, code, label }) {
+  const sample =
+    (pick === "other" ? OTHER_SAMPLES[code] : LANG_SAMPLES[pick]) || LANG_SAMPLES.english;
+  return (
+    <aside className="onb-lang-side">
+      <div className="onb-sample-wrap">
+      <Char name="language" />
+      <div className="onb-sample-card">
+        <div className="onb-sample-head">
+          <span className="onb-sample-title">Sample output</span>
+          <span className="onb-sample-badge">{label}</span>
+        </div>
+        <p className="onb-sample-said" dir={sample.dir}>"{sample.said}"</p>
+        <p className="onb-sample-lands" dir={sample.dir}>
+          {sample.lands}
+          
+        </p>
+        <p className="onb-sample-foot">
+          This is the shape of every transcript: fillers dropped, punctuation added as it types.
+        </p>
+      </div>
+      </div>
+    </aside>
   );
 }
 
@@ -1276,6 +1477,23 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
 function LanguageCombo({ value, options, onChange }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  // Flip the list above the trigger when it wouldn't fit below (the sticky
+  // Back/Continue bar eats the bottom of the page), and cap its height to
+  // whatever room there is.
+  const [placement, setPlacement] = useState({ up: false, max: 220 });
+
+  function measure() {
+    const el = rootRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const page = el.closest(".onb-page")?.getBoundingClientRect();
+    const bottom = (page ? page.bottom : window.innerHeight) - 84;
+    const top = (page ? page.top : 0) + 8;
+    const below = bottom - r.bottom - 8;
+    const above = r.top - top - 8;
+    const up = below < 190 && above > below;
+    setPlacement({ up, max: Math.max(120, Math.min(220, up ? above : below)) });
+  }
 
   // Close when clicking anywhere outside, or pressing Escape. Mousedown
   // (not click) so we close before any click handler on outside content runs.
@@ -1300,7 +1518,7 @@ function LanguageCombo({ value, options, onChange }) {
       <button
         type="button"
         className={`onb-combo-trigger ${open ? "open" : ""}`}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((v) => !v); }}
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!open) measure(); setOpen((v) => !v); }}
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -1308,7 +1526,11 @@ function LanguageCombo({ value, options, onChange }) {
         <ComboChevron />
       </button>
       {open && (
-        <div className="onb-combo-list" role="listbox">
+        <div
+          className={`onb-combo-list${placement.up ? " up" : ""}`}
+          role="listbox"
+          style={{ maxHeight: placement.max }}
+        >
           {options.map((o) => (
             <button
               key={o.code}
@@ -1419,8 +1641,8 @@ function StepOverlayAdjuster({ config, updateConfig, onBack, onNext }) {
       </div>
 
       <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack}>← Back</button>
-        <button className="onb-btn primary" onClick={onNext}>Continue →</button>
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
+        <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
   );
@@ -1647,8 +1869,8 @@ function StepDictateTest({ onBack, onNext }) {
       </div>
 
       <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack}>← Back</button>
-        <button className="onb-btn primary" onClick={onNext}>Continue →</button>
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
+        <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
   );
@@ -1964,26 +2186,11 @@ function StepHotkey({ config, updateConfig, onBack, onNext }) {
   }
 
   return (
-    <div className="onb-page-inner">
+    <div className="onb-page-inner onb-step-hotkey">
       <header className="onb-step-head">
         <h2>Pick your dictation hotkey</h2>
         <p className="onb-sub">Hold the keys to record. Release to transcribe and paste.</p>
       </header>
-
-      {IS_WINDOWS && (
-        <div className="onb-hotkey-note" role="note">
-          <InfoIcon />
-          <p>
-            <strong>Some shortcuts can be blocked on your PC.</strong> Security
-            software (antivirus, corporate, or anti-cheat) sometimes blocks
-            modifier-only shortcuts like{" "}
-            <code>{formatComboForDisplay("Ctrl+Win")}</code> — that's your machine,
-            not a Bulbul bug. If yours doesn't respond, pick{" "}
-            <code>{formatComboForDisplay("Ctrl+Shift+Space")}</code>, which works
-            everywhere.
-          </p>
-        </div>
-      )}
 
       {conflict && (
         <HotkeyConflict
@@ -2004,7 +2211,9 @@ function StepHotkey({ config, updateConfig, onBack, onNext }) {
                 onChange={() => choose(p.value)}
               />
               <div className="onb-hotkey-meta">
-                <div className="onb-hotkey-label">{p.label}</div>
+                <div className="onb-hotkey-label">
+                  {p.value === "custom" ? p.label : <ChordCaps parts={parseChordParts(p.value)} />}
+                </div>
                 <div className="onb-hotkey-detail">{p.detail}</div>
                 {p.value === "custom" && selected.value === "custom" && (
                   <div className="onb-hotkey-custom">
@@ -2036,58 +2245,82 @@ function StepHotkey({ config, updateConfig, onBack, onNext }) {
             </label>
           ))}
 
-          <div className="onb-conflict-hint">
-            Already using another dictation app on <code>{formatComboForDisplay("Ctrl+Win")}</code>? Pick a different combo
-            above and the conflict goes away.
+          <div className="onb-keymap-card">
+            <div className="onb-keymap-title">Where those keys sit</div>
+            <KeyMap parts={requiredParts} />
+            <div className="onb-conflict-hint">
+              Using another dictation app on <code>{formatComboForDisplay(HOTKEY_PRESETS[0].value)}</code>? Pick a different
+              combo above and the clash goes away.
+            </div>
           </div>
         </div>
 
-        <div className="onb-test-pane">
-          <div className="onb-test-header">
-            <div className="onb-test-eyebrow">Try it now</div>
-            <div className="onb-test-instructions">
-              Press and hold all of these keys together, then read the sample line aloud:
+        <div className="onb-test-col">
+          <div className="onb-test-pane">
+            <div className="onb-test-header">
+              <div className="onb-test-eyebrow">Try it now</div>
+              <div className="onb-test-instructions">
+                Press and hold all of these keys together, then read the sample line aloud:
+              </div>
+              <ChordDisplay parts={requiredParts} pressedKeys={pressedKeys} />
+              <div className="onb-sample-line">"{SAMPLE_LINE}"</div>
             </div>
-            <ChordDisplay parts={requiredParts} pressedKeys={pressedKeys} />
-            <div className="onb-sample-line">"{SAMPLE_LINE}"</div>
-          </div>
 
-          <HoldIndicator
-            state={hotkeyState}
-            hotkey={formatComboForDisplay(activeHotkey)}
-            errorMsg={errorMsg}
-            requiredParts={requiredParts}
-            pressedKeys={pressedKeys}
-          />
+            <HoldIndicator
+              state={hotkeyState}
+              hotkey={formatComboForDisplay(activeHotkey)}
+              errorMsg={errorMsg}
+              requiredParts={requiredParts}
+              pressedKeys={pressedKeys}
+            />
 
-          <textarea
-            ref={textareaRef}
-            className="onb-textarea"
-            placeholder="Hold your hotkey, speak, and the transcript will land here…"
-            onChange={(e) => setTranscript(e.target.value)}
-            spellCheck={false}
-          />
+            <textarea
+              ref={textareaRef}
+              className="onb-textarea"
+              placeholder="Hold your hotkey, speak, and the transcript will land here…"
+              onChange={(e) => setTranscript(e.target.value)}
+              spellCheck={false}
+            />
 
-          <div className="onb-test-foot">
-            {transcript.trim().length > 0 && (
-              <span className="onb-ok">✓ Dictation works — that's your transcript.</span>
+            <div className="onb-test-foot">
+              {transcript.trim().length > 0 && (
+                <span className="onb-ok">✓ Dictation works — that's your transcript.</span>
+              )}
+              <button className="onb-link" type="button" onClick={clearTest}>Clear and try again</button>
+            </div>
+
+            {usedInPageFallback && (
+              <div className="onb-fallback-note">
+                Note: if {formatComboForDisplay(activeHotkey)} doesn't fire in your other apps, a
+                recent Windows update may be blocking it — you can switch to{" "}
+                <code>{formatComboForDisplay("Ctrl+Shift+Space")}</code> anytime in Settings.
+              </div>
             )}
-            <button className="onb-link" type="button" onClick={clearTest}>Clear and try again</button>
           </div>
 
-          {usedInPageFallback && (
-            <div className="onb-fallback-note">
-              Note: if {formatComboForDisplay(activeHotkey)} doesn't fire in your other apps, a
-              recent Windows update may be blocking it — you can switch to{" "}
-              <code>{formatComboForDisplay("Ctrl+Shift+Space")}</code> anytime in Settings.
+          <div className="onb-char-row">
+          {IS_WINDOWS && (
+            <div className="onb-hotkey-note" role="note">
+              <InfoIcon />
+              <p>
+                <strong>Some shortcuts can be blocked on your PC.</strong> Security
+                software (antivirus, corporate, or anti-cheat) sometimes blocks
+                modifier-only shortcuts like{" "}
+                <code>{formatComboForDisplay("Ctrl+Win")}</code> — that's your machine,
+                not a Bulbul bug. If yours doesn't respond, pick{" "}
+                <code>{formatComboForDisplay("Ctrl+Shift+Space")}</code>, which works
+                everywhere.
+              </p>
             </div>
           )}
+          <Char name="hotkey" />
+          </div>
         </div>
       </div>
 
       <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack}>← Back</button>
-        <button className="onb-btn primary" onClick={onNext}>Continue →</button>
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
+        <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
   );
@@ -2161,6 +2394,11 @@ function StepMouseMode({ config, updateConfig, onBack, onNext }) {
     return () => clearTimeout(t);
   }, [clickState]);
 
+  // "Middle click", "Side button (back)": a button that is already named
+  // "... click" shouldn't read "Click middle click".
+  const buttonName = mouseButtonLabel(mouseButton);
+  const clickVerb = /click$/i.test(buttonName) ? buttonName : `Click ${buttonName.toLowerCase()}`;
+
   let title;
   let subtitle;
   switch (clickState) {
@@ -2189,7 +2427,7 @@ function StepMouseMode({ config, updateConfig, onBack, onNext }) {
       subtitle = errorMsg || "Look at the dashboard's overlay for details, or try again.";
       break;
     default:
-      title = `Click ${mouseButtonLabel(mouseButton).toLowerCase()} to start`;
+      title = `${clickVerb} to start`;
       subtitle = "Click it again when you're done speaking.";
   }
 
@@ -2202,7 +2440,7 @@ function StepMouseMode({ config, updateConfig, onBack, onNext }) {
   }
 
   return (
-    <div className="onb-page-inner">
+    <div className="onb-page-inner onb-step-mouse">
       <header className="onb-step-head">
         <h2>Or dictate with your mouse</h2>
         <p className="onb-sub">
@@ -2249,67 +2487,82 @@ function StepMouseMode({ config, updateConfig, onBack, onNext }) {
               )}
             </div>
           </label>
+
+          <div className="onb-mouse-card">
+            <div className="onb-keymap-title">Your mouse</div>
+            <MouseMap button={customPicked && mouseButton === "middle" ? null : mouseButton} />
+            <p className="onb-mouse-note">
+              {mouseButton === "back" || mouseButton === "forward" ? (
+                <>The side button you picked is the one under your thumb. Click it once to start, once to stop — <strong>no holding</strong>.</>
+              ) : (
+                <>The middle button is the one under the wheel. Click it once to start, once to stop — <strong>no holding</strong>.</>
+              )}
+            </p>
+          </div>
         </div>
 
-        <div className="onb-test-pane">
-          <div className="onb-test-header">
-            <div className="onb-test-eyebrow">Try it now</div>
-            <div className="onb-test-instructions">
-              Click {mouseButtonLabel(mouseButton).toLowerCase()}, read the sample line aloud, then click again:
+        <div className="onb-test-col">
+          <div className="onb-test-pane">
+            <div className="onb-test-header">
+              <div className="onb-test-eyebrow">Try it now</div>
+              <div className="onb-test-instructions">
+                {clickVerb}, read the sample line aloud, then click again:
+              </div>
+              <div className="onb-sample-line">"{SAMPLE_LINE}"</div>
             </div>
-            <div className="onb-sample-line">"{SAMPLE_LINE}"</div>
-          </div>
 
-          <div className={`onb-hold-indicator state-${clickState}`} role="status" aria-live="polite">
-            <div className="onb-hold-visual">
-              {clickState === "listening" && (
-                <>
-                  <div className="onb-hold-mic">
-                    <MicIcon active />
-                    <div className="onb-hold-pulse" aria-hidden />
+            <div className={`onb-hold-indicator state-${clickState}`} role="status" aria-live="polite">
+              <div className="onb-hold-visual">
+                {clickState === "listening" && (
+                  <>
+                    <div className="onb-hold-mic">
+                      <MicIcon active />
+                      <div className="onb-hold-pulse" aria-hidden />
+                    </div>
+                    <div className="onb-hold-waveform" aria-hidden>
+                      <span /><span /><span /><span /><span />
+                    </div>
+                  </>
+                )}
+                {clickState === "processing" && <div className="onb-hold-spinner" aria-hidden />}
+                {clickState === "done" && <div className="onb-hold-check" aria-hidden>✓</div>}
+                {(clickState === "too_short" || clickState === "silent") && (
+                  <div className="onb-hold-warn" aria-hidden>!</div>
+                )}
+                {clickState === "error" && <div className="onb-hold-error" aria-hidden>✕</div>}
+                {clickState === "idle" && (
+                  <div className="onb-hold-mic idle">
+                    <MicIcon />
                   </div>
-                  <div className="onb-hold-waveform" aria-hidden>
-                    <span /><span /><span /><span /><span />
-                  </div>
-                </>
-              )}
-              {clickState === "processing" && <div className="onb-hold-spinner" aria-hidden />}
-              {clickState === "done" && <div className="onb-hold-check" aria-hidden>✓</div>}
-              {(clickState === "too_short" || clickState === "silent") && (
-                <div className="onb-hold-warn" aria-hidden>!</div>
-              )}
-              {clickState === "error" && <div className="onb-hold-error" aria-hidden>✕</div>}
-              {clickState === "idle" && (
-                <div className="onb-hold-mic idle">
-                  <MicIcon />
-                </div>
-              )}
+                )}
+              </div>
+              <div className="onb-hold-meta">
+                <div className="onb-hold-title">{title}</div>
+                <div className="onb-hold-sub">{subtitle}</div>
+              </div>
             </div>
-            <div className="onb-hold-meta">
-              <div className="onb-hold-title">{title}</div>
-              <div className="onb-hold-sub">{subtitle}</div>
+
+            <textarea
+              ref={textareaRef}
+              className="onb-textarea"
+              placeholder="Click, speak, click again — the transcript will land here…"
+              onChange={(e) => setTranscript(e.target.value)}
+              spellCheck={false}
+            />
+
+            <div className="onb-test-foot">
+              {transcript.trim().length > 0 && (
+                <span className="onb-ok">✓ Dictation works — that's your transcript.</span>
+              )}
+              <button className="onb-link" type="button" onClick={clearTest}>Clear and try again</button>
             </div>
           </div>
-
-          <textarea
-            ref={textareaRef}
-            className="onb-textarea"
-            placeholder="Click, speak, click again — the transcript will land here…"
-            onChange={(e) => setTranscript(e.target.value)}
-            spellCheck={false}
-          />
-
-          <div className="onb-test-foot">
-            {transcript.trim().length > 0 && (
-              <span className="onb-ok">✓ Dictation works — that's your transcript.</span>
-            )}
-            <button className="onb-link" type="button" onClick={clearTest}>Clear and try again</button>
-          </div>
+          <div className="onb-char-row"><Char name="mouse" /></div>
         </div>
       </div>
 
       <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack}>← Back</button>
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
         <div className="onb-actions-right">
           <button
             className="onb-btn ghost"
@@ -2323,16 +2576,46 @@ function StepMouseMode({ config, updateConfig, onBack, onNext }) {
           >
             Skip
           </button>
-          <button className="onb-btn primary" onClick={onNext}>Continue →</button>
+          <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
         </div>
       </div>
     </div>
   );
 }
 
-function StepDone({ onFinish, hotkey, telemetryEnabled, onToggleTelemetry }) {
+// Top-down mouse with the chosen trigger button lit. "middle" lights the
+// wheel; "back"/"forward" light a thumb button on the left edge; null (custom
+// picked, nothing recorded yet) lights nothing.
+function MouseMap({ button }) {
+  const side = button === "back" || button === "forward";
+  const legend = [
+    { key: "left", label: "Left", on: false },
+    { key: "middle", label: "Middle", on: button === "middle" },
+    { key: "right", label: "Right", on: false },
+  ];
+  if (side) legend.push({ key: "side", label: button === "back" ? "Side (back)" : "Side (forward)", on: true });
+  return (
+    <div className="onb-mouse">
+      <svg className="onb-mouse-svg" viewBox="0 0 76 112" width="76" height="112" aria-hidden>
+        <rect x="2" y="2" width="72" height="108" rx="34" className="onb-ms-body" />
+        <path d="M2 44h72" className="onb-ms-seam" />
+        <path d="M38 2v42" className="onb-ms-seam" />
+        <rect x="32.5" y="12" width="11" height="22" rx="5.5" className={`onb-ms-wheel ${button === "middle" ? "lit" : ""}`} />
+        {side && <rect x="-1" y={button === "back" ? 52 : 40} width="7" height="14" rx="3.5" className="onb-ms-wheel lit" />}
+      </svg>
+      <ul className="onb-mouse-legend">
+        {legend.map((l) => (
+          <li key={l.key} className={l.on ? "on" : ""}>{l.label}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, onToggleTelemetry }) {
   return (
     <div className="onb-page-inner onb-done">
+      <Char name="done" />
       <div className="onb-done-check">✓</div>
       <h2>You're all set.</h2>
       <p className="onb-lead">
@@ -2343,6 +2626,16 @@ function StepDone({ onFinish, hotkey, telemetryEnabled, onToggleTelemetry }) {
           and Bulbul will type what you said.</>
         )}
       </p>
+      {!IS_ANDROID && (
+        <div className="onb-recap" aria-label="Your setup">
+          <span className="onb-chip">
+            <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 8.5l3.2 3L13 4.8" /></svg>
+            {sttSummary}
+          </span>
+          <span className="onb-chip">Language <b>{language}</b></span>
+          <span className="onb-chip">Hotkey <b>{formatComboForDisplay(hotkey)}</b></span>
+        </div>
+      )}
       <div className="onb-tour-grid">
         <div className="onb-tour-card">
           <div className="onb-tour-title">Transform selections</div>
@@ -2388,7 +2681,7 @@ function StepDone({ onFinish, hotkey, telemetryEnabled, onToggleTelemetry }) {
       </label>
 
       <div className="onb-actions onb-actions-center">
-        <button className="onb-btn primary" onClick={onFinish}>Open Bulbul →</button>
+        <button className="onb-btn primary" onClick={onFinish}><NextLabel>Open Bulbul</NextLabel></button>
       </div>
     </div>
   );
@@ -2525,20 +2818,19 @@ function MicIcon({ active }) {
 
 function EyeIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
-      <circle cx="12" cy="12" r="3" />
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2.5 12C4.4 8 7.9 5.75 12 5.75S19.6 8 21.5 12C19.6 16 16.1 18.25 12 18.25S4.4 16 2.5 12z" />
+      <circle cx="12" cy="12" r="2.9" />
     </svg>
   );
 }
 
 function EyeOffIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-      <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-      <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-      <line x1="2" y1="2" x2="22" y2="22" />
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2.5 12C4.4 8 7.9 5.75 12 5.75S19.6 8 21.5 12C19.6 16 16.1 18.25 12 18.25S4.4 16 2.5 12z" />
+      <circle cx="12" cy="12" r="2.9" />
+      <path d="M4 20L20 4" />
     </svg>
   );
 }
@@ -2646,6 +2938,62 @@ function ChordDisplay({ parts, pressedKeys }) {
           <KeyCap part={part} pressed={pressedKeys ? pressedKeys.has(part) : false} />
         </span>
       ))}
+    </div>
+  );
+}
+
+// Small keycaps used in the preset rows (no live pressed state).
+function ChordCaps({ parts }) {
+  return (
+    <span className="onb-chord-mini">
+      {parts.map((part, i) => (
+        <span className="onb-chord-cell" key={`${part}:${i}`}>
+          {i > 0 && <span className="onb-chord-plus" aria-hidden>+</span>}
+          <KeyCap part={part} pressed={false} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// A faint QWERTY with the active combo lit, so "Ctrl + Alt + Space" is a
+// place on the keyboard rather than three words. Keys that aren't drawn
+// (a custom F-key, say) are simply left off the map.
+const KEYMAP_ROWS = [
+  ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+  ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+  ["Shift", "Z", "X", "C", "V", "B", "N", "M"],
+];
+
+function KeyMap({ parts }) {
+  const lit = new Set(parts || []);
+  const cell = (name, label, cls = "") => (
+    <span key={name} className={`onb-km-key ${cls} ${lit.has(name) ? "lit" : ""}`}>{label ?? name}</span>
+  );
+  return (
+    <div className="onb-keymap" aria-hidden>
+      {KEYMAP_ROWS.map((row, i) => (
+        <div className="onb-km-row" key={i}>
+          {row.map((k) => cell(k, k, k === "Shift" ? "wide" : ""))}
+        </div>
+      ))}
+      <div className="onb-km-row">
+        {cell("Ctrl", IS_MAC ? "⌃" : "Ctrl", "wide")}
+        {/* Real bottom-row order: Ctrl, Win/Super, Alt, Space. Mac swaps the
+            middle pair: Control, Option, Command. */}
+        {IS_MAC ? (
+          <>
+            {cell("Alt", "⌥", "wide")}
+            {cell("Win", "⌘", "wide")}
+          </>
+        ) : (
+          <>
+            {cell("Win", IS_LINUX ? "Super" : "Win", "wide")}
+            {cell("Alt", "Alt", "wide")}
+          </>
+        )}
+        {cell("Space", "Space", "space")}
+      </div>
     </div>
   );
 }
