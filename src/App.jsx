@@ -712,7 +712,7 @@ function App() {
             );
           })}
         </nav>
-        <Mascot scope="page" hidden={settingsOpen} />
+        <Mascot scope="page" hidden={settingsOpen} collapsed={!sidebarOpen} />
         <div className="sidebar-footer">
           <div className={`status status-${status.state}`}>
             <span className="dot" />

@@ -15,13 +15,17 @@ const POSES = Object.fromEntries(
 
 // Fills the free space at the bottom of a sidebar, so it shrinks and
 // disappears on its own when the window is short.
-export default function Mascot({ scope, hidden = false }) {
+export default function Mascot({ scope, hidden = false, collapsed = false }) {
   const key = useMascotKey(scope);
   if (IS_ANDROID) return null;
-  const src = key ? POSES[key] : null;
+  // The collapsed rail can have its own pose for a page (filed as "<key>-rail");
+  // it falls back to the normal one.
+  const railKey = collapsed && key ? `${key}-rail` : null;
+  const useRail = !!(railKey && POSES[railKey]);
+  const src = key ? (useRail ? POSES[railKey] : POSES[key]) : null;
   return (
     <div className={`mascot-slot mascot-${scope}${hidden || !src ? " is-hidden" : ""}`} aria-hidden>
-      {src && <img key={key} className="mascot-img" src={src} alt="" draggable={false} />}
+      {src && <img key={useRail ? railKey : key} className={`mascot-img${useRail ? " rail-pose" : ""}`} src={src} alt="" draggable={false} />}
     </div>
   );
 }

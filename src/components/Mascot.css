@@ -54,3 +54,6 @@ html.dark .mascot-img { filter: drop-shadow(0 7px 8px rgba(0, 0, 0, 0.4)); }
 @container (max-height: 52px) {
   .app-shell.sidebar-collapsed .mascot-img { display: none; }
 }
+/* A rail-only pose is drawn facing away from the dashboard; `scale` (not
+   transform) so the entrance animation doesn't undo the mirror. */
+.app-shell.sidebar-collapsed .mascot-img.rail-pose { scale: -1 1; }
