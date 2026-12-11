@@ -9,6 +9,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { IS_MAC, IS_ANDROID, META_KEY_NAME } from "../platform.js";
 import featureTransformsImg from "../assets/feature-transforms.png";
 import "./FlatPages.css";
+import { useMascot } from "../mascot.js";
 
 const TRANSFORMS_HERO_SAMPLES = [
   { trigger: "Polish", expansion: "Fix grammar, tighten flow, keep meaning." },
@@ -19,6 +20,8 @@ const TRANSFORMS_HERO_SAMPLES = [
 export default function TransformsView() {
   const [transforms, setTransforms] = useState([]);
   const [slotStatuses, setSlotStatuses] = useState([]);
+  // The caution pose shows while a shortcut conflict warning is on the page.
+  useMascot("page", slotStatuses.some((s) => s && !s.registered) ? "transforms-caution" : "transforms");
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null); // null | { id?, name, description, system_prompt }
 

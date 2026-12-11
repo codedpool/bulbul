@@ -7,6 +7,7 @@ import FeatureHero from "../components/FeatureHero.jsx";
 import featureDictionaryImg from "../assets/feature-dictionary.png";
 import { IS_ANDROID } from "../platform.js";
 import "./FlatPages.css";
+import { useMascot } from "../mascot.js";
 
 const DICTIONARY_HERO_SAMPLES = [
   { trigger: "groq", expansion: "Groq" },
@@ -15,6 +16,7 @@ const DICTIONARY_HERO_SAMPLES = [
 ];
 
 export default function DictionaryView() {
+  useMascot("page", "dictionary");
   const [entries, setEntries] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [loading, setLoading] = useState(true);

@@ -16,6 +16,7 @@ import TransformsView from "./views/TransformsView.jsx";
 import StyleView from "./views/StyleView.jsx";
 import ScratchpadView from "./views/ScratchpadView.jsx";
 import { useFocusedInsert } from "./focusedInsert.js";
+import Mascot from "./components/Mascot.jsx";
 import bulbulMark from "./assets/bulbul-mark.png";
 import OnboardingWizard from "./onboarding/OnboardingWizard.jsx";
 import TooltipProvider from "./components/TooltipProvider.jsx";
@@ -702,6 +703,7 @@ function App() {
             );
           })}
         </nav>
+        <Mascot scope="page" hidden={settingsOpen} />
         <div className="sidebar-footer">
           <div className={`status status-${status.state}`}>
             <span className="dot" />

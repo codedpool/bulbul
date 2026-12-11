@@ -111,3 +111,17 @@
   background: #b54848;
   border-color: #b54848;
 }
+
+/* Delete and remove confirmations: Bulbul sweeps up. The text wraps around
+   the bird, so the card keeps its height. */
+.confirm-body { display: flow-root; }
+.confirm-sweep {
+  float: right;
+  height: 86px;
+  width: auto;
+  margin: -12px -6px 0 14px;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 5px 6px rgba(28, 40, 70, 0.16));
+}
+:root[data-theme="dark"] .confirm-sweep { filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.45)); }

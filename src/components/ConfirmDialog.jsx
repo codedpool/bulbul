@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Romanch Roshan Singh
 
 import { useEffect, useRef } from "react";
+import { IS_ANDROID } from "../platform.js";
+import sweepingBird from "../assets/sweeping.webp";
 import "./ConfirmDialog.css";
 
 /**
@@ -37,6 +39,8 @@ export default function ConfirmDialog({
   onCancel,
 }) {
   const focusRef = useRef(null);
+  // Anything that deletes or removes gets Bulbul with the broom.
+  const sweeping = !IS_ANDROID && /^(delete|remove)/i.test(confirmLabel ?? "");
   const isAlert = cancelLabel === null || onCancel == null;
   // Default the primary button label to "OK" in alert mode (single
   // dismissal button), "Confirm" in confirm mode (paired with Cancel).
@@ -74,8 +78,11 @@ export default function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-modal-title"
       >
-        <h2 id="confirm-modal-title">{title}</h2>
-        {message && <p>{message}</p>}
+        <div className="confirm-body">
+          {sweeping && <img className="confirm-sweep" src={sweepingBird} alt="" aria-hidden draggable={false} />}
+          <h2 id="confirm-modal-title">{title}</h2>
+          {message && <p>{message}</p>}
+        </div>
         <div className="confirm-actions">
           {!isAlert && (
             <button ref={focusRef} onClick={onCancel}>{cancelLabel}</button>

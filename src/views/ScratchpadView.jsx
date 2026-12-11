@@ -10,10 +10,12 @@ import { IS_ANDROID } from "../platform.js";
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import featureScratchpadImg from "../assets/feature-scratchpad.png";
 import "./FlatPages.css";
+import { useMascot } from "../mascot.js";
 
 const AUTOSAVE_DELAY_MS = 600;
 
 export default function ScratchpadView() {
+  useMascot("page", "scratchpad");
   // In-page hotkey fallback for the WebView2 focus bug (Windows). No-op unless
   // the saved hotkey is a modifier-only chord the global hook isn't catching
   // while this window is focused; then it drives the real dictation in-page.

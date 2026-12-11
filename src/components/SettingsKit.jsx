@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { IS_ANDROID } from "../platform.js";
 import "./SettingsKit.css";
+import { useMascot } from "../mascot.js";
 
 // The building blocks every desktop Settings page is made from, so they all
 // share one look: a page title with a line saying what the page is for, then
@@ -84,8 +85,9 @@ export function Method({ icon, title, hint, on, locked, onToggle, children }) {
 // the Providers page uses, so a page doesn't turn into a long scroll. The
 // panel slides in from the side the new tab is on. On Android the sections
 // simply follow one another, as they always did.
-export function Tabs({ items, label }) {
+export function Tabs({ items, label, mascot }) {
   const [active, setActive] = useState(items[0].id);
+  useMascot("settings", mascot ? `${mascot}-${active}` : null);
   const index = Math.max(0, items.findIndex((i) => i.id === active));
   const prev = useRef(index);
   const dir = index >= prev.current ? 1 : -1;

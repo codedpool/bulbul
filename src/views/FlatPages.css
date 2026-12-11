@@ -1198,3 +1198,17 @@
   text-transform: none;
   color: var(--text-2);
 }
+
+/* Home: a small Bulbul fills the empty right-hand end of the greeting. The
+   text wraps around it, so the header keeps its height. */
+.page-header.home-head { display: flow-root; }
+.home-greet-bird {
+  float: right;
+  height: 76px;
+  width: auto;
+  margin: -4px 8px 2px 16px;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 5px 6px rgba(28, 40, 70, 0.16));
+}
+:root[data-theme="dark"] .home-greet-bird { filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.4)); }

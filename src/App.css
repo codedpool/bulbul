@@ -1182,7 +1182,8 @@ kbd {
 }
 
 .settings-modal-nav {
-  width: 168px;
+  /* Wide enough for a properly sized Bulbul under the categories. */
+  width: 196px;
   flex-shrink: 0;
   border-right: 1px solid var(--border);
   padding: 10px 8px;
@@ -4944,3 +4945,17 @@ html:not(.platform-android) .fb-secondary {
 }
 
 html:not(.platform-android) .fb-secondary:hover:not(:disabled) { background: var(--fill); }
+
+/* Write to me: Bulbul with a pencil sits beside the heading. The text wraps
+   around it, so the dialog keeps its height. */
+html:not(.platform-android) .fb-head { display: flow-root; }
+html:not(.platform-android) .fb-bird {
+  float: right;
+  height: 84px;
+  width: auto;
+  margin: -8px -2px 0 12px;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 5px 6px rgba(28, 40, 70, 0.16));
+}
+:root[data-theme="dark"] .fb-bird { filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.45)); }

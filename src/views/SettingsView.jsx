@@ -16,6 +16,8 @@ import { commandHotkeyOf, commandModeOn, sameCombo, DEFAULT_POLISH_HOTKEY } from
 import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
 import { LocalModelsPane } from "../components/LocalModels.jsx";
 import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THEME_FOLLOW_HINT } from "../platform.js";
+import Mascot from "../components/Mascot.jsx";
+import { useMascot } from "../mascot.js";
 
 const MODES = [
   { value: "raw", label: "Raw", hint: "Types exactly what was heard. No cleanup step, nothing sent for it." },
@@ -133,6 +135,7 @@ export default function SettingsView({
   onOpenFeedback,
 }) {
   const [active, setActive] = useState("general");
+  useMascot("settings", open && active === "about" ? "about" : null);
   useEffect(() => {
     if (open && openCategory) setActive(openCategory);
   }, [open, openCategory]);
@@ -546,6 +549,7 @@ export default function SettingsView({
                 <span className="settings-nav-label">{c.label}</span>
               </button>
             ))}
+            <Mascot scope="settings" />
           </aside>
           <main className="settings-modal-pane" ref={paneRef}>
             {active === "general" && (
@@ -555,6 +559,7 @@ export default function SettingsView({
                   lede="How Bulbul cleans up your words, how it looks, and how it starts."
                 />
                 <Tabs
+                  mascot="general"
                   label="General settings"
                   items={[
                     { id: "dictation", label: "Dictation", node: <GeneralDictation config={config} updateConfig={updateConfig} /> },
@@ -942,6 +947,7 @@ function PaneHotkeys({
         lede="Start dictating with a hotkey, one tap, or your mouse. Turn on whichever suits how you work."
       />
       <Tabs
+        mascot="hotkeys"
         label="Hotkey settings"
         items={[
           {
@@ -1358,6 +1364,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
     <>
       <PaneHeader title="Privacy" lede="What leaves your computer, and what doesn't." />
       <Tabs
+        mascot="privacy"
         label="Privacy settings"
         items={[
           {

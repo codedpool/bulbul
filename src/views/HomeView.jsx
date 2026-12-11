@@ -9,12 +9,15 @@ import HowToCard from "../components/HowToCard.jsx";
 import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { OS_NOUN, IS_ANDROID } from "../platform.js";
 import featureHomeImg from "../assets/feature-home.png";
+import greetingBird from "../assets/home-greeting.webp";
 import { homeRouteLine } from "../provider.js";
 import "./FlatPages.css";
+import { useMascot } from "../mascot.js";
 
 const PAGE_SIZE = 50;
 
 export default function HomeView({ displayName, config }) {
+  useMascot("page", "home");
   const [stats, setStats] = useState(null);
   const [recent, setRecent] = useState([]);
   const [hasMore, setHasMore] = useState(true);
@@ -86,7 +89,8 @@ export default function HomeView({ displayName, config }) {
 
   return (
     <div className="page home">
-      <header className="page-header">
+      <header className={`page-header${IS_ANDROID ? "" : " home-head"}`}>
+        {!IS_ANDROID && <img className="home-greet-bird" src={greetingBird} alt="" aria-hidden draggable={false} />}
         <h1>
           Welcome back
           {displayName && displayName.trim() ? (

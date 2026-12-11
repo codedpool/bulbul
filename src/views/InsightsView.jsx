@@ -8,9 +8,11 @@ import { IS_ANDROID } from "../platform.js";
 import FeatureHero from "../components/FeatureHero.jsx";
 import featureInsightsImg from "../assets/feature-insights.png";
 import "./FlatPages.css";
+import { useMascot } from "../mascot.js";
 
 export default function InsightsView() {
   const [tab, setTab] = useState("usage");
+  useMascot("page", `insights-${tab}`);
 
   return (
     <div className={`page insights-page ${IS_ANDROID ? "" : "flat-page"}`}>

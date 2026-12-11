@@ -13,6 +13,7 @@ import { AddModelDialog, LocalModelPicker, LocalModelsPane } from "./LocalModels
 import Combobox from "./Combobox.jsx";
 import BrandIcon from "./BrandIcon.jsx";
 import "./ProviderSetup.css";
+import { useMascot } from "../mascot.js";
 
 // Where the data goes is the real difference between the options, so every
 // one says it in plain words.
@@ -852,6 +853,8 @@ function GroqKey({ groq }) {
 
 export function ProviderSetupPane({ config, updateConfig, guardRef, groq }) {
   const d = useProviderDraft(config, updateConfig);
+  // One bird per way of transcribing: Groq, another cloud, my own server, this device.
+  useMascot("settings", `providers-${d.choice}`);
   // "main" is the form; "models" is the on-device model manager laid over it.
   const [view, setView] = useState("main");
   const [adding, setAdding] = useState(false);

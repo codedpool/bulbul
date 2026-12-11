@@ -1,0 +1,48 @@
+/* Bulbul perched in the blank space at the bottom of a sidebar. */
+.mascot-slot {
+  container-type: size;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 6px 0 10px;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 160ms ease;
+}
+.mascot-slot.is-hidden { opacity: 0; }
+
+.mascot-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 7px 7px rgba(28, 40, 70, 0.16));
+  animation: mascotIn 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+:root[data-theme="dark"] .mascot-img,
+html.dark .mascot-img { filter: drop-shadow(0 7px 8px rgba(0, 0, 0, 0.4)); }
+
+.mascot-page .mascot-img { max-width: 136px; }
+.mascot-settings .mascot-img { max-width: 186px; }
+
+/* Too short to show a bird properly: show none rather than a thumbnail. */
+@container (max-height: 84px) {
+  .mascot-img { display: none; }
+}
+
+@keyframes mascotIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot-img { animation: none; }
+  .mascot-slot { transition: none; }
+}
+
+/* The collapsed rail has no room for a character. */
+.app-shell.sidebar-collapsed .mascot-page { display: none; }

@@ -7,6 +7,7 @@ import FeatureHero from "../components/FeatureHero.jsx";
 import featureSnippetsImg from "../assets/feature-snippets.png";
 import { IS_ANDROID } from "../platform.js";
 import "./FlatPages.css";
+import { useMascot } from "../mascot.js";
 
 const SNIPPETS_HERO_SAMPLES = [
   { trigger: "my LinkedIn", expansion: "https://linkedin.com/in/john-doe/" },
@@ -15,6 +16,7 @@ const SNIPPETS_HERO_SAMPLES = [
 ];
 
 export default function SnippetsView() {
+  useMascot("page", "snippets");
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");

@@ -7,6 +7,7 @@ import FeatureHero from "../components/FeatureHero.jsx";
 import featureStyleImg from "../assets/feature-style.png";
 import { IS_ANDROID } from "../platform.js";
 import "./FlatPages.css";
+import { useMascot } from "../mascot.js";
 
 const APP_CATEGORY_OPTIONS = [
   { code: "personal", label: "Personal" },
@@ -81,6 +82,7 @@ function listApps(apps) {
 
 export default function StyleView({ config, updateConfig }) {
   const [activeCategory, setActiveCategory] = useState("personal");
+  useMascot("page", `style-${activeCategory}`);
 
   if (!config) return null;
   const cat = CATEGORIES.find((c) => c.id === activeCategory) || CATEGORIES[0];

@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { IS_ANDROID } from "./platform.js";
+import writingBird from "./assets/feedback-write.webp";
+import sentBird from "./assets/feedback-sent.webp";
 
 const MAX_MESSAGE = 2000;
 const MAX_NAME = 80;
@@ -78,11 +80,14 @@ export default function FeedbackDialog({ defaultName = "", onClose }) {
       <div className="fb-dialog" role="dialog" aria-modal="true" aria-labelledby="fb-title">
         {state === "sent" ? (
           <div className="fb-done">
-            <h2 id="fb-title" className="fb-title">Message sent</h2>
-            <p className="fb-text">
-              Thank you.{" "}
-              {shareEmail ? "I'll reply by email if your message needs an answer." : "I read every message, though without your email I can't reply."}
-            </p>
+            <div className="fb-head">
+              {!IS_ANDROID && <img className="fb-bird" src={sentBird} alt="" aria-hidden draggable={false} />}
+              <h2 id="fb-title" className="fb-title">Message sent</h2>
+              <p className="fb-text">
+                Thank you.{" "}
+                {shareEmail ? "I'll reply by email if your message needs an answer." : "I read every message, though without your email I can't reply."}
+              </p>
+            </div>
             <div className="fb-actions">
               <button type="button" className="fb-primary" onClick={onClose} autoFocus>
                 Close
@@ -91,10 +96,13 @@ export default function FeedbackDialog({ defaultName = "", onClose }) {
           </div>
         ) : (
           <form onSubmit={submit} noValidate>
-            <h2 id="fb-title" className="fb-title">Write to me</h2>
-            <p className="fb-text fb-intro">
-              Ideas, problems, or just a hello. It goes straight to the person who makes Bulbul.
-            </p>
+            <div className="fb-head">
+              {!IS_ANDROID && <img className="fb-bird" src={writingBird} alt="" aria-hidden draggable={false} />}
+              <h2 id="fb-title" className="fb-title">Write to me</h2>
+              <p className="fb-text fb-intro">
+                Ideas, problems, or just a hello. It goes straight to the person who makes Bulbul.
+              </p>
+            </div>
 
             <label htmlFor="fb-name" className="fb-label">Your name</label>
             <input
