@@ -100,6 +100,7 @@ fn is_key_down(vk: i32) -> bool {
 pub fn stop_native_watchers() {
     crate::keyboard_hook::set_chord_mask(0);
     crate::keyboard_hook::set_command_mask(0);
+    crate::keyboard_hook::set_polish_mask(0);
 }
 
 /// Register a modifier-only chord (Ctrl+Win, Alt+Win, etc.) with the LL
@@ -126,6 +127,18 @@ pub fn spawn_command_chord_watcher(_tx: Sender<HotkeyEvent>, hotkey: ParsedHotke
     crate::keyboard_hook::set_command_mask(mask);
     tracing::info!(
         "registered command mode (LL keyboard hook): {:?} mask=0b{:04b}",
+        hotkey,
+        mask
+    );
+}
+
+/// Register polish dictation's modifier-only chord (Shift+Win by default) with
+/// the same LL keyboard hook, alongside the dictation and command chords.
+pub fn spawn_polish_chord_watcher(_tx: Sender<HotkeyEvent>, hotkey: ParsedHotkey) {
+    let mask = crate::keyboard_hook::chord_mask_for(&hotkey);
+    crate::keyboard_hook::set_polish_mask(mask);
+    tracing::info!(
+        "registered polish dictation (LL keyboard hook): {:?} mask=0b{:04b}",
         hotkey,
         mask
     );

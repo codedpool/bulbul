@@ -458,11 +458,19 @@ pub struct Config {
 }
 
 fn default_polish_hotkey() -> String {
-    // Shift+Alt+P. Chosen to NOT share modifiers with the typical
-    // hold-to-talk dictation chord (which uses Win) — so the
-    // modifier-chord watcher and this RegisterHotKey combo never race.
-    // Also avoids Ctrl+Shift+P, which is the VSCode command palette.
-    "Shift+Alt+P".to_string()
+    // Linux: Shift+Alt+Z. It needs a real key (same reasons as dictation's
+    // default below), and avoids Ctrl+Shift+Z (redo in most apps).
+    #[cfg(target_os = "linux")]
+    {
+        "Shift+Alt+Z".to_string()
+    }
+    // Windows + macOS: the same short modifier-only shape as dictation
+    // (Ctrl+Win) and command mode (Alt+Win): Shift+Win, hold to talk. Handled
+    // by the keyboard hook / modifier watcher, see hotkey::pick_chord.
+    #[cfg(not(target_os = "linux"))]
+    {
+        "Shift+Win".to_string()
+    }
 }
 
 fn default_hotkey() -> String {

@@ -77,18 +77,24 @@ static CHORD_MASK: AtomicU8 = AtomicU8::new(0);
 /// `CHORD_MASK`. Updated by `set_command_mask`.
 static COMMAND_MASK: AtomicU8 = AtomicU8::new(0);
 
+/// Polish dictation's chord mask (Shift+Win by default). Same rules as
+/// `CHORD_MASK`. Updated by `set_polish_mask`.
+static POLISH_MASK: AtomicU8 = AtomicU8::new(0);
+
 /// Which chord is engaged right now (fully held): `ENGAGED_NONE`,
-/// `ENGAGED_DICTATION` or `ENGAGED_COMMAND`. Only one can be at a time.
+/// `ENGAGED_DICTATION`, `ENGAGED_COMMAND` or `ENGAGED_POLISH`. Only one can be at a time.
 /// Drives the Pressed / Released events to the orchestrator.
 static ENGAGED: AtomicU8 = AtomicU8::new(ENGAGED_NONE);
 const ENGAGED_NONE: u8 = 0;
 const ENGAGED_DICTATION: u8 = 1;
 const ENGAGED_COMMAND: u8 = 2;
+const ENGAGED_POLISH: u8 = 3;
 
 fn engaged_value(kind: ChordKind) -> u8 {
     match kind {
         ChordKind::Dictation => ENGAGED_DICTATION,
         ChordKind::Command => ENGAGED_COMMAND,
+        ChordKind::Polish => ENGAGED_POLISH,
     }
 }
 
@@ -96,6 +102,7 @@ fn pressed_event(kind: ChordKind) -> HotkeyEvent {
     match kind {
         ChordKind::Dictation => HotkeyEvent::DictationPressed,
         ChordKind::Command => HotkeyEvent::CommandPressed,
+        ChordKind::Polish => HotkeyEvent::PolishDictationPressed,
     }
 }
 
@@ -103,6 +110,7 @@ fn released_event(kind: ChordKind) -> HotkeyEvent {
     match kind {
         ChordKind::Dictation => HotkeyEvent::DictationReleased,
         ChordKind::Command => HotkeyEvent::CommandReleased,
+        ChordKind::Polish => HotkeyEvent::PolishDictationReleased,
     }
 }
 
@@ -169,6 +177,11 @@ pub fn set_chord_mask(mask: u8) {
 /// Same as [`set_chord_mask`], for command mode's chord.
 pub fn set_command_mask(mask: u8) {
     set_mask(&COMMAND_MASK, ChordKind::Command, mask);
+}
+
+/// Same as [`set_chord_mask`], for polish dictation's chord.
+pub fn set_polish_mask(mask: u8) {
+    set_mask(&POLISH_MASK, ChordKind::Polish, mask);
 }
 
 fn set_mask(slot: &AtomicU8, kind: ChordKind, mask: u8) {
@@ -270,7 +283,8 @@ unsafe fn hook_thread_main() {
                 // this hook, so a dead hook is irrelevant to it.
                 fails = if hook.is_some() { 0 } else { fails.saturating_add(1) };
                 let chord_bound = CHORD_MASK.load(Ordering::Acquire) != 0
-                    || COMMAND_MASK.load(Ordering::Acquire) != 0;
+                    || COMMAND_MASK.load(Ordering::Acquire) != 0
+                    || POLISH_MASK.load(Ordering::Acquire) != 0;
                 let alarm = fails >= 2 && chord_bound;
                 if alarm != alarm_reported {
                     alarm_reported = alarm;
@@ -373,6 +387,7 @@ unsafe extern "system" fn keyboard_hook_proc(
 
     let dict_mask = CHORD_MASK.load(Ordering::Acquire);
     let cmd_mask = COMMAND_MASK.load(Ordering::Acquire);
+    let pol_mask = POLISH_MASK.load(Ordering::Acquire);
 
     // Snapshot state BEFORE updating, so we can detect transitions
     // (engaged ↔ released) by comparing old vs new modifier sets.
@@ -390,7 +405,7 @@ unsafe extern "system" fn keyboard_hook_proc(
 
     // With no chord configured the hook is purely an observer. Fall
     // through to the OS so other apps keep working normally.
-    if dict_mask == 0 && cmd_mask == 0 {
+    if dict_mask == 0 && cmd_mask == 0 && pol_mask == 0 {
         return CallNextHookEx(None, code, wparam, lparam);
     }
 
@@ -402,7 +417,8 @@ unsafe extern "system" fn keyboard_hook_proc(
     let kind = match engaged {
         ENGAGED_DICTATION => Some(ChordKind::Dictation),
         ENGAGED_COMMAND => Some(ChordKind::Command),
-        _ => pick_chord(new_held, dict_mask, cmd_mask),
+        ENGAGED_POLISH => Some(ChordKind::Polish),
+        _ => pick_chord(new_held, dict_mask, cmd_mask, pol_mask),
     };
     let Some(kind) = kind else {
         return CallNextHookEx(None, code, wparam, lparam);
@@ -410,6 +426,7 @@ unsafe extern "system" fn keyboard_hook_proc(
     let mask = match kind {
         ChordKind::Dictation => dict_mask,
         ChordKind::Command => cmd_mask,
+        ChordKind::Polish => pol_mask,
     };
     let now_engaged = (new_held & mask) == mask && mask != 0;
     let is_chord_mod = (mod_bit & mask) != 0;
@@ -526,6 +543,11 @@ fn sync_chord_modifier_state_async(mask: u8) {
         }
         if (mask & MOD_ALT) != 0 {
             events.push(key_up_input(VK_MENU));
+        }
+        // Shift only matters for the polish chord (Shift+Win). Left stuck down
+        // in the OS's view it would capitalise everything typed next.
+        if (mask & MOD_SHIFT) != 0 {
+            events.push(key_up_input(VK_SHIFT));
         }
         if events.is_empty() {
             return;

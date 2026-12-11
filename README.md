@@ -73,7 +73,7 @@ The transcript types itself into whatever app has focus — your browser, VS Cod
 - **Run it your way**: Groq by default, or transcribe on your own computer with a downloadable model (desktop), or use your own OpenAI-compatible server (Ollama, whisper.cpp, LM Studio) or another cloud provider. Cleanup can use a server you run too. Set it up in the wizard or under **Settings → Providers / Local models**.
 - **Two-step pipeline**: Whisper Large v3 Turbo (STT) → a fast cleanup LLM on Groq (Qwen 3), with an automatic fallback chain so dictation keeps working if a model is busy or retired.
 - **Cleanup modes**: Raw (just fix obvious errors), Clean (remove fillers, fix punctuation — default), Polished (rewrite for clarity).
-- **Polish hotkey**: a second hold-to-talk shortcut that forces Polished mode regardless of your global setting. Default `Shift+Alt+P`.
+- **Polish hotkey**: a second hold-to-talk shortcut that forces Polished mode regardless of your global setting. Default `Shift+Win` (`Shift+Alt+Z` on Linux).
 - **Modifier-only hotkeys**: hold `Ctrl+Win` or `Alt+Win`. No letter needed.
 - **Per-app style**: pick a tone (Formal / Casual / Very Casual) per app category. The cleanup model adapts.
 - **Venue-aware**: Bulbul tells the cleanup model which app you're dictating into ("Windows Terminal" vs. "Outlook") so output formatting fits.

@@ -12,7 +12,7 @@ import { PaneHeader, Group, Method, Tabs } from "../components/SettingsKit.jsx";
 import bulbulMark from "../assets/bulbul-mark.png";
 import { providerSummary } from "../provider.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
-import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
+import { commandHotkeyOf, commandModeOn, sameCombo, DEFAULT_POLISH_HOTKEY } from "../hotkeyDefaults.js";
 import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
 import { LocalModelsPane } from "../components/LocalModels.jsx";
 import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THEME_FOLLOW_HINT } from "../platform.js";
@@ -241,6 +241,11 @@ export default function SettingsView({
         setRecordingHotkeyFor(null);
         setRecordingError("");
       };
+      if (recordingHotkeyFor === "polish" && IS_LINUX && ["Ctrl", "Shift", "Alt", "Win"].includes(combo.split("+").pop())) {
+        setRecordingError(`Polish needs a key as well, for example ${DEFAULT_POLISH_HOTKEY}.`);
+        reset();
+        return;
+      }
       if (recordingHotkeyFor === "command") {
         // A modifier-only chord (Alt+Win) works on Windows and macOS. On Linux
         // the hotkey needs a real key.
@@ -250,7 +255,7 @@ export default function SettingsView({
           reset();
           return;
         }
-        if (sameCombo(combo, config.polish_hotkey || "Shift+Alt+P")) {
+        if (sameCombo(combo, config.polish_hotkey || DEFAULT_POLISH_HOTKEY)) {
           setRecordingError("That combination is already used for polish dictation. Pick another.");
           reset();
           return;
@@ -1020,7 +1025,7 @@ function PaneHotkeys({
           stack
         >
           <HotkeyControl
-            combo={config.polish_hotkey || "Shift+Alt+P"}
+            combo={config.polish_hotkey || DEFAULT_POLISH_HOTKEY}
             isRecording={recordingHotkeyFor === "polish"}
             error={recordingHotkeyFor === "polish" ? recordingError : ""}
             onStart={() => startRecording("polish")}

@@ -436,34 +436,30 @@ pub const MOD_META: u8 = 1 << 3;
 pub enum ChordKind {
     Dictation,
     Command,
+    Polish,
 }
 
 /// Decides which chord (if any) the currently held modifiers engage.
-/// `dict` and `cmd` are the chords' modifier masks, 0 meaning "no
-/// modifier-only chord is set".
+/// `dict`, `cmd` and `pol` are the dictation, command-mode and polish chords'
+/// modifier masks, 0 meaning "no modifier-only chord is set".
 ///
 /// A chord is satisfied when all its modifiers are held. Extra modifiers
-/// are tolerated, as they always were for a single chord. When BOTH are
-/// satisfied (Ctrl+Alt+Win held), only an exact match counts: neither
-/// engages rather than guessing, so rolling through the other chord on
+/// are tolerated, as they always were for a single chord. When MORE THAN ONE
+/// is satisfied (Ctrl+Alt+Win held), only an exact match counts: none
+/// engages rather than guessing, so rolling through another chord on
 /// the way to the one you want never starts the wrong recording.
-pub fn pick_chord(held: u8, dict: u8, cmd: u8) -> Option<ChordKind> {
-    let dict_ok = dict != 0 && (held & dict) == dict;
-    let cmd_ok = cmd != 0 && (held & cmd) == cmd;
-    match (dict_ok, cmd_ok) {
-        (true, false) => Some(ChordKind::Dictation),
-        (false, true) => Some(ChordKind::Command),
-        (true, true) => {
-            if held == dict {
-                Some(ChordKind::Dictation)
-            } else if held == cmd {
-                Some(ChordKind::Command)
-            } else {
-                None
-            }
-        }
-        (false, false) => None,
+pub fn pick_chord(held: u8, dict: u8, cmd: u8, pol: u8) -> Option<ChordKind> {
+    let chords = [
+        (ChordKind::Dictation, dict),
+        (ChordKind::Command, cmd),
+        (ChordKind::Polish, pol),
+    ];
+    let mut satisfied = chords.iter().filter(|(_, m)| *m != 0 && (held & *m) == *m);
+    let first = satisfied.next()?;
+    if satisfied.next().is_none() {
+        return Some(first.0);
     }
+    chords.iter().find(|(_, m)| *m != 0 && held == *m).map(|(k, _)| *k)
 }
 
 #[cfg(test)]
@@ -475,31 +471,49 @@ mod chord_tests {
 
     #[test]
     fn each_chord_engages_on_its_own() {
-        assert_eq!(pick_chord(CW, CW, AW), Some(ChordKind::Dictation));
-        assert_eq!(pick_chord(AW, CW, AW), Some(ChordKind::Command));
+        assert_eq!(pick_chord(CW, CW, AW, 0), Some(ChordKind::Dictation));
+        assert_eq!(pick_chord(AW, CW, AW, 0), Some(ChordKind::Command));
+    }
+
+    const SW: u8 = MOD_SHIFT | MOD_META;
+
+    #[test]
+    fn all_three_chords_engage_on_their_own() {
+        assert_eq!(pick_chord(CW, CW, AW, SW), Some(ChordKind::Dictation));
+        assert_eq!(pick_chord(AW, CW, AW, SW), Some(ChordKind::Command));
+        assert_eq!(pick_chord(SW, CW, AW, SW), Some(ChordKind::Polish));
+    }
+
+    #[test]
+    fn rolling_through_another_chord_engages_nothing_until_exact() {
+        // Ctrl+Shift+Win satisfies both Ctrl+Win and Shift+Win: neither engages.
+        assert_eq!(pick_chord(CW | MOD_SHIFT, CW, AW, SW), None);
+        assert_eq!(pick_chord(AW | MOD_SHIFT, CW, AW, SW), None);
+        // Letting go of Ctrl leaves exactly Shift+Win.
+        assert_eq!(pick_chord(SW, CW, AW, SW), Some(ChordKind::Polish));
     }
 
     #[test]
     fn nothing_engages_on_a_partial_hold() {
-        assert_eq!(pick_chord(MOD_META, CW, AW), None);
-        assert_eq!(pick_chord(0, CW, AW), None);
+        assert_eq!(pick_chord(MOD_META, CW, AW, SW), None);
+        assert_eq!(pick_chord(0, CW, AW, SW), None);
     }
 
     #[test]
     fn holding_both_chords_engages_neither() {
-        assert_eq!(pick_chord(CW | AW, CW, AW), None);
+        assert_eq!(pick_chord(CW | AW, CW, AW, 0), None);
     }
 
     #[test]
     fn a_single_chord_still_tolerates_an_extra_modifier() {
-        assert_eq!(pick_chord(CW | MOD_SHIFT, CW, 0), Some(ChordKind::Dictation));
-        assert_eq!(pick_chord(AW | MOD_SHIFT, 0, AW), Some(ChordKind::Command));
+        assert_eq!(pick_chord(CW | MOD_SHIFT, CW, 0, 0), Some(ChordKind::Dictation));
+        assert_eq!(pick_chord(AW | MOD_SHIFT, 0, AW, 0), Some(ChordKind::Command));
     }
 
     #[test]
     fn an_unset_chord_never_engages() {
-        assert_eq!(pick_chord(CW, 0, 0), None);
-        assert_eq!(pick_chord(0, 0, 0), None);
+        assert_eq!(pick_chord(CW, 0, 0, 0), None);
+        assert_eq!(pick_chord(0, 0, 0, 0), None);
     }
 
     #[test]
@@ -829,6 +843,11 @@ fn re_register(
     // portal registration above already covers polish.
     if evdev_driving || wayland_portal {
         // Handled by evdev / portal above.
+    } else if snapshot.polish_dictation.is_modifier_chord() {
+        // A modifier-only polish hotkey (the Windows/macOS default, Shift+Win)
+        // can't go through the global-shortcut plugin; the same native
+        // watcher that owns the dictation and command chords handles it.
+        native::spawn_polish_chord_watcher(tx.clone(), snapshot.polish_dictation.clone());
     } else if let Some(pol_sc) = parsed_to_shortcut(&snapshot.polish_dictation) {
         let tx_pol = tx.clone();
         let pol_parsed = snapshot.polish_dictation.clone();

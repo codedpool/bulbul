@@ -157,11 +157,18 @@ fn command_chord_alive_slot() -> &'static Mutex<Option<Arc<AtomicBool>>> {
     SLOT.get_or_init(|| Mutex::new(None))
 }
 
-/// The two chords' modifier masks, shared so each watcher can tell whether
-/// the modifiers held right now mean its chord or the other one (Ctrl+Cmd for
-/// dictation and Option+Cmd for command mode both include Cmd).
+fn polish_chord_alive_slot() -> &'static Mutex<Option<Arc<AtomicBool>>> {
+    static SLOT: OnceLock<Mutex<Option<Arc<AtomicBool>>>> = OnceLock::new();
+    SLOT.get_or_init(|| Mutex::new(None))
+}
+
+/// The chords' modifier masks, shared so each watcher can tell whether the
+/// modifiers held right now mean its chord or another one (Ctrl+Cmd for
+/// dictation, Option+Cmd for command mode and Shift+Cmd for polish all
+/// include Cmd).
 static DICTATION_MASK: AtomicU8 = AtomicU8::new(0);
 static COMMAND_MASK: AtomicU8 = AtomicU8::new(0);
+static POLISH_MASK: AtomicU8 = AtomicU8::new(0);
 
 /// The live modifier state as a `MOD_*` bitset.
 fn held_mask(state: (bool, bool, bool, bool)) -> u8 {
@@ -185,13 +192,14 @@ fn held_mask(state: (bool, bool, bool, bool)) -> u8 {
 /// Tear down anything platform-specific from a previous registration.
 /// Called by [`super::re_register`] before installing fresh handlers.
 pub fn stop_native_watchers() {
-    for slot in [modifier_chord_alive_slot(), command_chord_alive_slot()] {
+    for slot in [modifier_chord_alive_slot(), command_chord_alive_slot(), polish_chord_alive_slot()] {
         if let Some(prev) = slot.lock().take() {
             prev.store(false, Ordering::Relaxed);
         }
     }
     DICTATION_MASK.store(0, Ordering::Relaxed);
     COMMAND_MASK.store(0, Ordering::Relaxed);
+    POLISH_MASK.store(0, Ordering::Relaxed);
 }
 
 /// Long-running watcher for the dictation modifier-only chord (e.g. ⌃⌘
@@ -206,6 +214,13 @@ pub fn spawn_modifier_chord_watcher(tx: Sender<HotkeyEvent>, hotkey: ParsedHotke
 pub fn spawn_command_chord_watcher(tx: Sender<HotkeyEvent>, hotkey: ParsedHotkey) {
     COMMAND_MASK.store(hotkey.modifier_mask(), Ordering::Relaxed);
     watch_chord(tx, hotkey, ChordKind::Command, command_chord_alive_slot());
+}
+
+/// Long-running watcher for polish dictation's modifier-only chord (⇧⌘ by
+/// default). See [`watch_chord`].
+pub fn spawn_polish_chord_watcher(tx: Sender<HotkeyEvent>, hotkey: ParsedHotkey) {
+    POLISH_MASK.store(hotkey.modifier_mask(), Ordering::Relaxed);
+    watch_chord(tx, hotkey, ChordKind::Polish, polish_chord_alive_slot());
 }
 
 /// Polls modifier state every 25ms. Fires the chord's Pressed event once all
@@ -224,6 +239,7 @@ fn watch_chord(
     let (pressed, released) = match kind {
         ChordKind::Dictation => (HotkeyEvent::DictationPressed, HotkeyEvent::DictationReleased),
         ChordKind::Command => (HotkeyEvent::CommandPressed, HotkeyEvent::CommandReleased),
+        ChordKind::Polish => (HotkeyEvent::PolishDictationPressed, HotkeyEvent::PolishDictationReleased),
     };
 
     thread::spawn(move || {
@@ -250,6 +266,7 @@ fn watch_chord(
                             held_mask(mods),
                             DICTATION_MASK.load(Ordering::Relaxed),
                             COMMAND_MASK.load(Ordering::Relaxed),
+                            POLISH_MASK.load(Ordering::Relaxed),
                         ) == Some(kind)
                 }
             };

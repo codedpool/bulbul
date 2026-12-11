@@ -217,6 +217,12 @@ pub fn spawn_command_chord_watcher(_tx: Sender<HotkeyEvent>, hotkey: ParsedHotke
     tracing::warn!("a modifier-only command hotkey isn't supported on Linux: {:?}", hotkey);
 }
 
+/// Polish dictation's hotkey on Linux always has a real key too (its default is
+/// Shift+Alt+Z), so a modifier-only polish chord isn't watched here.
+pub fn spawn_polish_chord_watcher(_tx: Sender<HotkeyEvent>, hotkey: ParsedHotkey) {
+    tracing::warn!("a modifier-only polish hotkey isn't supported on Linux: {:?}", hotkey);
+}
+
 pub fn spawn_release_poller(
     tx: Sender<HotkeyEvent>,
     hotkey: ParsedHotkey,
