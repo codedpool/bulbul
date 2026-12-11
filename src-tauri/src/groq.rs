@@ -422,10 +422,15 @@ fn script_instruction(cfg: &Config) -> &'static str {
              romanize them into Hinglish (Latin letters) with standard spelling — \
              never output Devanagari or Urdu script. This overrides \"preserve \
              every word\" above; fixing a mis-scripted or mis-transcribed word is \
-             a transcription correction, not paraphrasing or translation, and it \
-             keeps switching between English and Hindi mid-sentence seamless. \
-             Example — raw transcript: \"مجھے کل وقت ملے گا تم کیسے ہو\" -> cleaned: \
-             \"mujhe kal samay milega, tum kaise ho?\""
+             a transcription correction, not paraphrasing or translation. The \
+             speaker often switches between English and Hindi mid-sentence: keep \
+             every English word or clause in English and every Hindi word or clause \
+             in Hindi (romanized) — never translate either into the other, even \
+             when the sentence talks about languages. Examples — raw transcript: \
+             \"مجھے کل وقت ملے گا تم کیسے ہو\" -> cleaned: \"mujhe kal samay milega, \
+             tum kaise ho?\"; raw transcript: \"I will send it kal subah और अगर कोई \
+             problem हुई तो बता देना\" -> cleaned: \"I will send it kal subah, aur \
+             agar koi problem hui toh bata dena.\""
         }
         "en" => {
             "\n\nHindi/Urdu script and spelling: if the speaker says something in \
