@@ -4884,6 +4884,9 @@ html.platform-android .fb-input { font-size: 16px; }
 @container (max-height: 64px) {
   .rail-bird { display: none; }
 }
+/* Both birds are mirrored so they face the dashboard: the left rail's card
+   sits against the window edge, and the right strip's bird looks inward. */
+.rail-bird, .mode-bird { transform: scaleX(-1); }
 
 /* The empty stretch of the strip below the switches. The bird is a little
    wider than the strip so it reads as a character, not a speck, and it steps
