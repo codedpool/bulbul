@@ -129,6 +129,8 @@ export default function SettingsView({
   onSectionChange: setMSection = () => {},
   // Desktop: ask the popup to open on a given category (e.g. "providers").
   openCategory = null,
+  // Opens the same "Write to the developer" dialog as the title bar button.
+  onOpenFeedback,
 }) {
   const [active, setActive] = useState("general");
   useEffect(() => {
@@ -454,6 +456,7 @@ export default function SettingsView({
               checkUpdates={checkUpdates}
               updateState={updateState}
               onResetSetup={() => updateConfig({ ...config, onboarding_completed: false })}
+              onOpenFeedback={onOpenFeedback}
             />
           );
         default:
@@ -603,6 +606,7 @@ export default function SettingsView({
                 checkUpdates={checkUpdates}
                 updateState={updateState}
                 onResetSetup={() => updateConfig({ ...config, onboarding_completed: false })}
+                onOpenFeedback={onOpenFeedback}
                 stagedUpdate={stagedUpdate}
                 installUpdate={installUpdate}
                 installing={installing}
@@ -1455,7 +1459,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
   );
 }
 
-function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, installUpdate, installing }) {
+function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, stagedUpdate, installUpdate, installing }) {
   const [copied, setCopied] = useState(false);
   const copyEmail = async () => {
     try {
@@ -1561,6 +1565,11 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, stagedUpdate, inst
         stack
       >
         <div className="row sk-actions">
+          {onOpenFeedback && (
+            <button className="primary" onClick={onOpenFeedback}>
+              Write to the developer
+            </button>
+          )}
           <code style={{ userSelect: "text" }}>support@bulbultypes.xyz</code>
           <button onClick={copyEmail}>
             {copied ? "Copied" : "Copy email"}

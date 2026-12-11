@@ -596,6 +596,7 @@ function App() {
         onHideTrayChange={toggleHideTray}
         section={settingsSection}
         onSectionChange={setSettingsSection}
+        onOpenFeedback={() => setFeedbackOpen(true)}
       />
       <DownloadPill />
       {feedbackOpen && (
@@ -749,6 +750,7 @@ function App() {
       onAutostartChange={toggleAutostart}
       autostartError={autostartError}
       onHideTrayChange={toggleHideTray}
+      onOpenFeedback={() => setFeedbackOpen(true)}
       stagedUpdate={stagedUpdate}
       installUpdate={installUpdate}
       installing={installing}

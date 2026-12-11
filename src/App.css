@@ -4910,7 +4910,7 @@ html:not(.platform-android) .modal .primary {
 }
 
 /* Feedback dialog */
-html:not(.platform-android) .fb-backdrop { background: rgba(0, 0, 0, 0.55); }
+html:not(.platform-android) .fb-backdrop { background: rgba(0, 0, 0, 0.55); z-index: 9100; } /* above the Settings popup (9000) so it can open from there */
 
 html:not(.platform-android) .fb-dialog {
   padding: 26px 28px 22px;
