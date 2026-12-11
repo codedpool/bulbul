@@ -270,6 +270,55 @@
 .ps-field input::placeholder { color: var(--text-placeholder); }
 .ps-field input:focus { border-color: #5ec8c0; }
 
+/* Provider tiles: small squares so many providers fit without scrolling.
+   The badge is a letter on the brand colour (no image files). */
+.ps-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 6px;
+}
+.ps-tile {
+  aspect-ratio: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 4px;
+  font: inherit;
+  color: var(--text-2);
+  background: var(--field);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ps-tile:hover { background: var(--fill-active); }
+.ps-tile.selected { border-color: #5ec8c0; background: var(--accent-surface); color: var(--text); }
+.ps-tile:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 1px; }
+.ps-tile-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: #fff;
+  flex: none;
+}
+.ps-tile-name {
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .ps-chip {
   font: inherit;
   font-size: 11.5px;
@@ -309,24 +358,29 @@
 
 /* ───────────── Settings page ───────────── */
 
-/* Sticky at the bottom of .settings-modal-pane's own scrollport (the nearest
-   scrolling ancestor) so Save never scrolls out of view on a long page — the
-   same problem the modal variant (.ps-foot above) never had, since there
-   it's a pinned flex sibling of the scrollable body instead of trailing
-   content at the end of one long scroll. A background is required: sticky
-   content still paints over whatever scrolls underneath it. */
+/* The page fills the Settings pane, so on a short page the footer still sits
+   at the bottom, and on a long one it sticks there while the form scrolls.
+   Negative margins run it edge to edge across the pane's padding, and it
+   takes the modal's own background so it reads as a bar, not a floating box. */
+.ps-pane { flex: 1 0 auto; display: flex; flex-direction: column; }
+.ps-pane .ps-cols { margin-bottom: 20px; }
 .ps-pane-foot {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 20px;
-  padding-top: 16px;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: auto -22px -22px;
+  padding: 12px 22px;
   border-top: 1px solid var(--border);
   position: sticky;
   bottom: 0;
-  background: var(--surface-2, #ffffff);
+  background: var(--surface-1);
   z-index: 1;
 }
+.ps-pane-foot.dirty { box-shadow: 0 -8px 16px -10px rgba(0, 0, 0, 0.35); }
+.ps-foot-status { margin-right: auto; min-width: 0; }
+.ps-unsaved { font-size: 12.5px; color: var(--text-2); display: inline-flex; align-items: center; gap: 7px; }
+.ps-unsaved::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #e0a43a; flex: none; }
 .ps-pane-lede {
   margin: 0 0 16px;
   font-size: 12.5px;

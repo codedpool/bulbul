@@ -7,13 +7,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { endpointKind, isPrivateHost } from "../provider.js";
 import { IS_ANDROID } from "../platform.js";
 import { ensureLocalModel, suggestedModelId } from "../localModels.js";
+import { STT_PROVIDERS, LLM_PROVIDERS, OTHER_PROVIDER, providerForUrl } from "../providerCatalog.js";
 import { LocalModelPicker } from "./LocalModels.jsx";
 import "./ProviderSetup.css";
 
 // Where the data goes is the real difference between the options, so every
 // one says it in plain words.
-const OPENAI_PRESET = { url: "https://api.openai.com/v1", model: "whisper-1" };
-const OPENAI_CHAT_PRESET = { url: "https://api.openai.com/v1", model: "gpt-4o-mini" };
 
 const icon = {
   cloud: (
@@ -86,26 +85,57 @@ function useProviderDraft(config, updateConfig) {
   const [stt, setStt] = useState({ url: "", model: "", key: "" });
   const [llmChoice, setLlmChoice] = useState("groq"); // groq | self | cloud
   const [llm, setLlm] = useState({ url: "", model: "", key: "" });
+  // Which well-known provider the "Another cloud provider" form is on:
+  // "" (not chosen yet), a catalog id, or OTHER_PROVIDER (type an address).
+  const [sttProvider, setSttProvider] = useState("");
+  const [llmProvider, setLlmProvider] = useState("");
   const [fallback, setFallback] = useState(true);
   const [sttTest, setSttTest] = useState(IDLE);
   const [llmTest, setLlmTest] = useState(IDLE);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // JSON of the draft as last loaded or saved; "" until the first load.
+  const [baseline, setBaseline] = useState("");
+  const current = JSON.stringify({ choice, localModel, stt, llmChoice, llm, fallback, sttProvider, llmProvider });
+  const dirty = baseline !== "" && baseline !== current;
 
   const hasGroqKey = !!(config?.groq_api_key || "").trim();
 
+  // What the form should show for a saved config. Also the baseline the
+  // "unsaved changes" check compares against.
+  function draftFromConfig(c) {
+    return {
+      choice:
+        c.stt_provider === "openai_compatible" ? endpointKind(c.stt_endpoint_url) : c.stt_provider === "local" && !IS_ANDROID ? "local" : "groq",
+      localModel: c.local_stt_model || suggestedModelId(c.language),
+      stt: { url: c.stt_endpoint_url || "", model: c.stt_endpoint_model || "", key: c.stt_endpoint_key || "" },
+      llmChoice: c.llm_provider === "openai_compatible" ? endpointKind(c.llm_endpoint_url) : "groq",
+      llm: { url: c.llm_endpoint_url || "", model: c.llm_endpoint_model || "", key: c.llm_endpoint_key || "" },
+      fallback: c.stt_cloud_fallback !== false,
+      sttProvider:
+        c.stt_provider === "openai_compatible" && endpointKind(c.stt_endpoint_url) === "cloud"
+          ? providerForUrl(STT_PROVIDERS, c.stt_endpoint_url)
+          : "",
+      llmProvider:
+        c.llm_provider === "openai_compatible" && endpointKind(c.llm_endpoint_url) === "cloud"
+          ? providerForUrl(LLM_PROVIDERS, c.llm_endpoint_url)
+          : "",
+    };
+  }
+
   // Load the saved settings. Called when the modal opens / the page mounts.
   function load() {
-    const c = config || {};
-    setChoice(
-      c.stt_provider === "openai_compatible" ? endpointKind(c.stt_endpoint_url) : c.stt_provider === "local" && !IS_ANDROID ? "local" : "groq"
-    );
-    setLocalModel(c.local_stt_model || suggestedModelId(c.language));
-    setStt({ url: c.stt_endpoint_url || "", model: c.stt_endpoint_model || "", key: c.stt_endpoint_key || "" });
-    setLlmChoice(c.llm_provider === "openai_compatible" ? endpointKind(c.llm_endpoint_url) : "groq");
-    setLlm({ url: c.llm_endpoint_url || "", model: c.llm_endpoint_model || "", key: c.llm_endpoint_key || "" });
-    setFallback(c.stt_cloud_fallback !== false);
+    const v = draftFromConfig(config || {});
+    setChoice(v.choice);
+    setLocalModel(v.localModel);
+    setStt(v.stt);
+    setLlmChoice(v.llmChoice);
+    setLlm(v.llm);
+    setSttProvider(v.sttProvider);
+    setLlmProvider(v.llmProvider);
+    setFallback(v.fallback);
+    setBaseline(JSON.stringify(v));
     setSttTest(IDLE);
     setLlmTest(IDLE);
     setError("");
@@ -117,15 +147,44 @@ function useProviderDraft(config, updateConfig) {
     setSaved(false);
   }
 
+  // Opening the cloud form: a local address left over from "A server I run"
+  // doesn't belong there, so start clean; otherwise show the saved provider.
+  function cloudStart(v, list, setV, setProvider) {
+    const url = v.url.trim();
+    if (url && endpointKind(url) === "self") {
+      setV({ url: "", model: "", key: "" });
+      setProvider("");
+    } else {
+      setProvider(url ? providerForUrl(list, url) : "");
+    }
+  }
   function pickChoice(next) {
     setChoice(next);
+    if (next === "cloud") cloudStart(stt, STT_PROVIDERS, setStt, setSttProvider);
     setSttTest(IDLE);
     touch();
   }
   function pickLlm(next) {
     setLlmChoice(next);
+    if (next === "cloud") cloudStart(llm, LLM_PROVIDERS, setLlm, setLlmProvider);
     setLlmTest(IDLE);
     touch();
+  }
+  // Choosing a provider fills in its address and a starting model. The key is
+  // cleared so one provider's key is never sent to another.
+  function pickProvider(list, current, id, setV, setProvider, setTest) {
+    if (id === current) return;
+    setProvider(id);
+    const p = list.find((x) => x.id === id);
+    setV({ url: p ? p.url : "", model: p ? p.model : "", key: "" });
+    setTest(IDLE);
+    touch();
+  }
+  function pickSttProvider(id) {
+    pickProvider(STT_PROVIDERS, sttProvider, id, setStt, setSttProvider, setSttTest);
+  }
+  function pickLlmProvider(id) {
+    pickProvider(LLM_PROVIDERS, llmProvider, id, setLlm, setLlmProvider, setLlmTest);
   }
   function editStt(patch) {
     setStt((s) => ({ ...s, ...patch }));
@@ -178,7 +237,9 @@ function useProviderDraft(config, updateConfig) {
   async function save() {
     let problem = "";
     if (choice === "local") problem = localModel ? "" : "Pick a model to download.";
+    else if (choice === "cloud" && !sttProvider) problem = "Choose a transcription provider.";
     else if (choice !== "groq") problem = addressProblem(stt, choice === "cloud");
+    if (!problem && llmChoice === "cloud" && !llmProvider) problem = "Choose a cleanup provider.";
     if (!problem && llmChoice !== "groq") problem = addressProblem(llm, llmChoice === "cloud");
     if (problem) {
       setError(problem);
@@ -205,6 +266,7 @@ function useProviderDraft(config, updateConfig) {
       await updateConfig({ ...config, ...patch });
       // Start fetching in the background; the progress pill shows where it is.
       if (choice === "local") ensureLocalModel(localModel);
+      setBaseline(current);
       setSaved(true);
       return true;
     } catch (e) {
@@ -217,6 +279,7 @@ function useProviderDraft(config, updateConfig) {
 
   return {
     choice, localModel, stt, llmChoice, llm, fallback, sttTest, llmTest, error, saving, saved, hasGroqKey,
+    sttProvider, llmProvider, pickSttProvider, pickLlmProvider, dirty,
     load, pickChoice, pickLocalModel, pickLlm, editStt, editLlm, editFallback, save,
     testStt: () => runTest("test_stt_endpoint", stt, setSttTest),
     testLlm: () => runTest("test_llm_endpoint", llm, setLlmTest),
@@ -249,6 +312,91 @@ function Option({ name, value, checked, onChange, title, hint, tag, desc, where,
   );
 }
 
+// "Another cloud provider": pick a well-known provider and paste a key. Only
+// "Other" shows the server address.
+function CloudFields({ idp, providers, provider, onProvider, v, onEdit, test, onTest }) {
+  const tiles = [
+    ...providers,
+    { id: OTHER_PROVIDER, mark: "…", color: "#6b7280", name: "Other", title: "Use any server address" },
+  ];
+  const other = provider === OTHER_PROVIDER;
+  const chosen = !!provider;
+  return (
+    <div className="ps-form">
+      <Field
+        id={`${idp}-provider`}
+        label="Provider"
+        extra={
+          chosen ? (
+            <span className="ps-field-actions">
+              <TestButton state={test} disabled={!v.url.trim() || !v.model.trim()} onTest={onTest} />
+            </span>
+          ) : null
+        }
+      >
+        <div className="ps-tiles" role="radiogroup" aria-label="Provider">
+          {tiles.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={provider === p.id}
+              className={`ps-tile ${provider === p.id ? "selected" : ""}`}
+              title={p.title || p.name}
+              onClick={() => onProvider(p.id)}
+            >
+              <span className="ps-tile-badge" style={{ background: p.color }} aria-hidden>
+                {p.mark}
+              </span>
+              <span className="ps-tile-name">{p.name}</span>
+            </button>
+          ))}
+        </div>
+      </Field>
+      {other && (
+        <Field id={`${idp}-url`} label="Server address">
+          <input
+            id={`${idp}-url`}
+            type="text"
+            value={v.url}
+            placeholder="https://api.example.com/v1"
+            onChange={(e) => onEdit({ url: e.target.value })}
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </Field>
+      )}
+      {chosen && (
+        <div className="ps-row">
+          <Field id={`${idp}-model`} label="Model">
+            <input
+              id={`${idp}-model`}
+              type="text"
+              value={v.model}
+              placeholder="Model name"
+              onChange={(e) => onEdit({ model: e.target.value })}
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </Field>
+          <Field id={`${idp}-key`} label="API key">
+            <input
+              id={`${idp}-key`}
+              type="password"
+              value={v.key}
+              placeholder="Paste your key"
+              onChange={(e) => onEdit({ key: e.target.value })}
+              spellCheck={false}
+              autoComplete="off"
+            />
+          </Field>
+        </div>
+      )}
+      {chosen && <TestStatus state={test} />}
+    </div>
+  );
+}
+
 function ProviderForm({ d, variant }) {
   const pane = variant === "pane";
   const { choice, stt, llmChoice, llm, fallback } = d;
@@ -261,15 +409,6 @@ function ProviderForm({ d, variant }) {
         label="Server address"
         extra={
           <span className="ps-field-actions">
-            {choice === "cloud" && (
-              <button
-                type="button"
-                className="ps-chip"
-                onClick={() => d.editStt({ url: OPENAI_PRESET.url, model: OPENAI_PRESET.model })}
-              >
-                Use OpenAI
-              </button>
-            )}
             <TestButton state={d.sttTest} disabled={!stt.url.trim() || !stt.model.trim()} onTest={d.testStt} />
           </span>
         }
@@ -278,7 +417,7 @@ function ProviderForm({ d, variant }) {
           id="ps-stt-url"
           type="text"
           value={stt.url}
-          placeholder={choice === "cloud" ? "https://api.openai.com/v1" : "http://localhost:11434/v1"}
+          placeholder="http://localhost:11434/v1"
           onChange={(e) => d.editStt({ url: e.target.value })}
           spellCheck={false}
           autoComplete="off"
@@ -296,12 +435,12 @@ function ProviderForm({ d, variant }) {
             autoComplete="off"
           />
         </Field>
-        <Field id="ps-stt-key" label="API key" hint={choice === "cloud" ? "" : "optional"}>
+        <Field id="ps-stt-key" label="API key" hint="optional">
           <input
             id="ps-stt-key"
             type="password"
             value={stt.key}
-            placeholder={choice === "cloud" ? "sk-…" : "If your server asks"}
+            placeholder="If your server asks"
             onChange={(e) => d.editStt({ key: e.target.value })}
             spellCheck={false}
             autoComplete="off"
@@ -319,15 +458,6 @@ function ProviderForm({ d, variant }) {
         label="Server address"
         extra={
           <span className="ps-field-actions">
-            {llmChoice === "cloud" && (
-              <button
-                type="button"
-                className="ps-chip"
-                onClick={() => d.editLlm({ url: OPENAI_CHAT_PRESET.url, model: OPENAI_CHAT_PRESET.model })}
-              >
-                Use OpenAI
-              </button>
-            )}
             <TestButton state={d.llmTest} disabled={!llm.url.trim() || !llm.model.trim()} onTest={d.testLlm} />
           </span>
         }
@@ -336,7 +466,7 @@ function ProviderForm({ d, variant }) {
           id="ps-llm-url"
           type="text"
           value={llm.url}
-          placeholder={llmChoice === "cloud" ? "https://api.openai.com/v1" : "http://localhost:1234/v1"}
+          placeholder="http://localhost:1234/v1"
           onChange={(e) => d.editLlm({ url: e.target.value })}
           spellCheck={false}
           autoComplete="off"
@@ -348,18 +478,18 @@ function ProviderForm({ d, variant }) {
             id="ps-llm-model"
             type="text"
             value={llm.model}
-            placeholder={llmChoice === "cloud" ? "gpt-4o-mini" : "qwen2.5-7b-instruct"}
+            placeholder="qwen2.5-7b-instruct"
             onChange={(e) => d.editLlm({ model: e.target.value })}
             spellCheck={false}
             autoComplete="off"
           />
         </Field>
-        <Field id="ps-llm-key" label="API key" hint={llmChoice === "cloud" ? "" : "optional"}>
+        <Field id="ps-llm-key" label="API key" hint="optional">
           <input
             id="ps-llm-key"
             type="password"
             value={llm.key}
-            placeholder={llmChoice === "cloud" ? "sk-…" : "If your server asks"}
+            placeholder="If your server asks"
             onChange={(e) => d.editLlm({ key: e.target.value })}
             spellCheck={false}
             autoComplete="off"
@@ -411,11 +541,15 @@ function ProviderForm({ d, variant }) {
           </Option>
           <Option
             name="ps-choice" value="cloud" checked={choice === "cloud"} onChange={() => d.pickChoice("cloud")}
-            title="Another cloud provider" hint="OpenAI…" showDesc={pane}
-            desc="Any service with an OpenAI-style transcription API."
+            title="Another cloud provider" hint="OpenAI, Together, Fireworks…" showDesc={pane}
+            desc="Pick a provider and paste your API key. Anything else works too, with its server address."
             where={{ icon: "cloud", text: "Audio is sent to that provider." }}
           >
-            {sttForm}
+            <CloudFields
+              idp="ps-stt-cloud" providers={STT_PROVIDERS} provider={d.sttProvider}
+              onProvider={d.pickSttProvider} v={stt} onEdit={d.editStt}
+              test={d.sttTest} onTest={d.testStt}
+            />
           </Option>
           {!IS_ANDROID && (
             <Option
@@ -452,11 +586,15 @@ function ProviderForm({ d, variant }) {
           </Option>
           <Option
             name="ps-llm" value="cloud" checked={llmChoice === "cloud"} onChange={() => d.pickLlm("cloud")}
-            title="Another cloud provider" hint="OpenAI, OpenRouter…" showDesc={pane}
-            desc="Any service with an OpenAI-style chat API."
+            title="Another cloud provider" hint="OpenAI, Cerebras, Gemini…" showDesc={pane}
+            desc="Pick a provider and paste your API key. Anything else works too, with its server address."
             where={{ icon: "cloud", text: "Your transcript text is sent to that provider." }}
           >
-            {llmForm}
+            <CloudFields
+              idp="ps-llm-cloud" providers={LLM_PROVIDERS} provider={d.llmProvider}
+              onProvider={d.pickLlmProvider} v={llm} onEdit={d.editLlm}
+              test={d.llmTest} onTest={d.testLlm}
+            />
           </Option>
         </div>
         {!pane && fallbackToggle}
@@ -557,7 +695,9 @@ export default function ProviderSetupModal({ open, config, updateConfig, onClose
 
 // ---------- Settings > Providers page ----------
 
-export function ProviderSetupPane({ config, updateConfig }) {
+// `guardRef` (optional) lets Settings ask whether there are unsaved edits
+// before it switches page or closes: it reads `.dirty` and calls `.save()`.
+export function ProviderSetupPane({ config, updateConfig, guardRef }) {
   const d = useProviderDraft(config, updateConfig);
 
   useLayoutEffect(() => {
@@ -565,16 +705,39 @@ export function ProviderSetupPane({ config, updateConfig }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Kept current on every render so `save` never closes over stale edits.
+  useEffect(() => {
+    if (guardRef) guardRef.current = { dirty: d.dirty, save: d.save };
+  });
+  useEffect(
+    () => () => {
+      if (guardRef) guardRef.current = null;
+    },
+    [guardRef]
+  );
+
   return (
     <div className="ps-pane">
       <p className="ps-pane-lede">{INTRO}</p>
       <ProviderForm d={d} variant="pane" />
-      <div className="ps-pane-foot">
-        <button type="button" className="primary" disabled={d.saving} onClick={() => d.save()}>
+      <div className={`ps-pane-foot ${d.dirty ? "dirty" : ""}`}>
+        <span className="ps-foot-status" role="status">
+          {d.error ? (
+            <span className="ps-err" role="alert">{d.error}</span>
+          ) : d.dirty ? (
+            <span className="ps-unsaved">Unsaved changes</span>
+          ) : d.saved ? (
+            <span className="ps-ok">Saved</span>
+          ) : null}
+        </span>
+        {d.dirty && (
+          <button type="button" disabled={d.saving} onClick={() => d.load()}>
+            Discard
+          </button>
+        )}
+        <button type="button" className="primary" disabled={d.saving || !d.dirty} onClick={() => d.save()}>
           {d.saving ? "Saving…" : "Save changes"}
         </button>
-        {d.saved && <span className="ps-ok" role="status">Saved</span>}
-        {d.error && <span className="ps-err" role="alert">{d.error}</span>}
       </div>
     </div>
   );

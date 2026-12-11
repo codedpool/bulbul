@@ -140,6 +140,31 @@ export default function SettingsView({
   const [updateState, setUpdateState] = useState({ state: "idle", message: "" });
   const paneRef = useRef(null);
 
+  // Unsaved edits in a pane (today: Providers) register here. Leaving Settings
+  // or switching page then asks once: save, discard, or keep editing.
+  const guardRef = useRef(null);
+  const [leaving, setLeaving] = useState(null); // the action waiting on the answer
+  const requestLeave = (action) => {
+    if (guardRef.current?.dirty) setLeaving(() => action);
+    else action?.();
+  };
+  const requestLeaveRef = useRef(requestLeave);
+  requestLeaveRef.current = requestLeave;
+  const leavingRef = useRef(null);
+  leavingRef.current = leaving;
+  async function leaveSave() {
+    const action = leaving;
+    const ok = await guardRef.current?.save();
+    setLeaving(null);
+    if (ok) action?.();
+  }
+  function leaveDiscard() {
+    const action = leaving;
+    setLeaving(null);
+    guardRef.current = null;
+    action?.();
+  }
+
   // Keep the draft key in sync if the config changes externally (e.g.,
   // the user just finished onboarding and the api key is now set).
   useEffect(() => {
@@ -163,7 +188,9 @@ export default function SettingsView({
       if (recordingHotkeyFor) return;
       e.stopImmediatePropagation();
       e.preventDefault();
-      onClose?.();
+      // With the unsaved-changes prompt open, Escape means "keep editing".
+      if (leavingRef.current) setLeaving(null);
+      else requestLeaveRef.current(onClose);
     }
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -463,7 +490,7 @@ export default function SettingsView({
         // Click on the dim area outside the modal closes — but only
         // when the click originated AND released on the backdrop, so a
         // drag-select that ends outside doesn't accidentally close.
-        if (e.target === e.currentTarget) onClose?.();
+        if (e.target === e.currentTarget) requestLeave(onClose);
       }}
       role="dialog"
       aria-modal="true"
@@ -475,7 +502,7 @@ export default function SettingsView({
           <button
             type="button"
             className="settings-modal-close"
-            onClick={onClose}
+            onClick={() => requestLeave(onClose)}
             aria-label="Close settings"
           >
             <CloseIcon />
@@ -488,7 +515,9 @@ export default function SettingsView({
                 key={c.id}
                 type="button"
                 className={`settings-nav-item ${active === c.id ? "active" : ""}`}
-                onClick={() => setActive(c.id)}
+                onClick={() => {
+                  if (c.id !== active) requestLeave(() => setActive(c.id));
+                }}
               >
                 <span className="settings-nav-icon"><CategoryIcon id={c.id} /></span>
                 <span className="settings-nav-label">{c.label}</span>
@@ -513,7 +542,7 @@ export default function SettingsView({
               />
             )}
             {active === "providers" && (
-              <ProviderSetupPane config={config} updateConfig={updateConfig} />
+              <ProviderSetupPane config={config} updateConfig={updateConfig} guardRef={guardRef} />
             )}
             {active === "local" && (
               <LocalModelsPane config={config} updateConfig={updateConfig} />
@@ -558,6 +587,19 @@ export default function SettingsView({
             )}
           </main>
         </div>
+        {leaving && (
+          <div className="settings-leave-scrim" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="settings-leave-card" role="alertdialog" aria-modal="true" aria-labelledby="settings-leave-title">
+              <h2 id="settings-leave-title">Save your changes?</h2>
+              <p>You changed your providers and haven't saved yet.</p>
+              <div className="settings-leave-actions">
+                <button type="button" onClick={() => setLeaving(null)}>Keep editing</button>
+                <button type="button" onClick={leaveDiscard}>Discard</button>
+                <button type="button" className="primary" onClick={leaveSave}>Save</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>,
     document.body
