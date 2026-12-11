@@ -9,6 +9,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { IS_ANDROID } from "../platform.js";
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import featureScratchpadImg from "../assets/feature-scratchpad.png";
+import blankBird from "../assets/scratch-blank.webp";
 import "./FlatPages.css";
 import { useMascot } from "../mascot.js";
 
@@ -547,6 +548,11 @@ export default function ScratchpadView() {
                 onBlur={rememberSelection}
               />
             </>
+          )}
+          {/* Keeps the empty page company; gone as soon as there is a note with
+              anything in it. */}
+          {(activeId == null || (!title.trim() && !body.trim())) && (
+            <img className="scratch-blank-bird" src={blankBird} alt="" aria-hidden draggable={false} />
           )}
         </main>
       </div>

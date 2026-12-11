@@ -663,6 +663,28 @@
   padding-left: 28px;
 }
 
+.flat-page .scratch-editor { position: relative; }
+
+/* Shown only while the page is blank (see ScratchpadView); it sits in the
+   corner, clear of the text, and never takes a click. */
+.flat-page .scratch-blank-bird {
+  position: absolute;
+  right: 28px;
+  bottom: 24px;
+  width: 150px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 8px 8px rgba(28, 40, 70, 0.14));
+  animation: scratchBirdIn 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes scratchBirdIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (max-height: 640px) { .flat-page .scratch-blank-bird { display: none; } }
+@media (prefers-reduced-motion: reduce) { .flat-page .scratch-blank-bird { animation: none; } }
+
 .flat-page .scratch-editor-toolbar {
   padding: 2px 0 12px;
   border-bottom: 1px solid var(--border);
