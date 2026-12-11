@@ -361,6 +361,14 @@ pub struct Config {
     /// value never strands the pill off-screen.
     #[serde(default = "default_overlay_position")]
     pub overlay_position: String,
+    /// Which buttons appear beside the dictation pill when you hover it
+    /// (desktop). All on by default; Settings > General > Look and feel.
+    #[serde(default = "default_true")]
+    pub overlay_show_language: bool,
+    #[serde(default = "default_true")]
+    pub overlay_show_scratchpad: bool,
+    #[serde(default = "default_true")]
+    pub overlay_show_hide: bool,
 
     #[serde(default = "default_language")]
     pub language: String,
@@ -554,6 +562,7 @@ fn default_language() -> String {
 fn default_style_enabled() -> bool { true }
 fn default_personalize_cleanup() -> bool { false }
 fn default_learn_corrections() -> bool { true }
+fn default_true() -> bool { true }
 fn default_copy_result_to_clipboard() -> bool { false }
 fn default_theme() -> String { "light".to_string() }
 fn default_telemetry_enabled() -> bool { true }
@@ -784,6 +793,9 @@ impl Default for Config {
             mouse_mode: default_mouse_mode(),
             mouse_button: default_mouse_button(),
             overlay_position: default_overlay_position(),
+            overlay_show_language: true,
+            overlay_show_scratchpad: true,
+            overlay_show_hide: true,
             language: default_language(),
             style_enabled: default_style_enabled(),
             style_personal: default_style_personal(),

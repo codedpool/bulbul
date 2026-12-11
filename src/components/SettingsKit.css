@@ -299,3 +299,23 @@
   box-shadow: none;
 }
 .settings-modal .segmented-btn:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 1px; }
+
+/* switches you can turn on and off independently, shown as chips */
+.settings-modal .sk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-modal .sk-chip {
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.settings-modal .sk-chip:hover:not(.on) { color: var(--text); border-color: var(--text-faint); }
+.settings-modal .sk-chip.on { color: #062321; font-weight: 600; background: #5ec8c0; border-color: #5ec8c0; }
+.settings-modal .sk-chip.on::before { content: "\2713"; margin-right: 6px; }
+.settings-modal .sk-chip:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .settings-modal .sk-chip { transition: none; } }

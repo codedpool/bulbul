@@ -37,6 +37,12 @@ const THEMES = [
 // A top anchor isn't offered: it would need the language-dropdown's
 // grow-upward direction (and the pill's own bottom-justified layout) to
 // flip too, not just a coordinate.
+const PILL_BUTTONS = [
+  { key: "overlay_show_language", label: "Language", tip: "A quick language picker next to the pill." },
+  { key: "overlay_show_scratchpad", label: "Scratchpad", tip: "A shortcut that opens the Scratchpad." },
+  { key: "overlay_show_hide", label: "Hide pill", tip: "A button that hides the pill. Bring it back under General, Startup and tray, Hide tray icon." },
+];
+
 const OVERLAY_POSITIONS = [
   { value: "left", label: "Left" },
   { value: "bottom-center", label: "Bottom" },
@@ -763,6 +769,32 @@ function GeneralLook({ config, updateConfig }) {
               />
             ))}
             <span className="sk-pill" data-pos={activePosition} aria-hidden />
+          </div>
+        </Row>
+      )}
+      {!IS_ANDROID && (
+        <Row
+          title="Buttons on the pill"
+          hint="Shown beside the pill when you hover it. Turn off the ones you don't use."
+          stack
+        >
+          <div className="sk-chips">
+            {PILL_BUTTONS.map((b) => {
+              const on = config[b.key] !== false;
+              return (
+                <button
+                  key={b.key}
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  title={b.tip}
+                  className={`sk-chip ${on ? "on" : ""}`}
+                  onClick={() => updateConfig({ ...config, [b.key]: !on })}
+                >
+                  {b.label}
+                </button>
+              );
+            })}
           </div>
         </Row>
       )}

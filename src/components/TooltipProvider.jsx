@@ -75,9 +75,12 @@ export default function TooltipProvider() {
 
       const rect = target.getBoundingClientRect();
       const spaceAbove = rect.top;
-      const placement = spaceAbove > 50 ? "top" : "bottom";
-      const x = rect.left + rect.width / 2;
-      const y = placement === "top" ? rect.top : rect.bottom;
+      // Controls on the right-hand strip ask for their tip to open to their
+      // left, where there is room, instead of above or below.
+      const side = target.getAttribute("data-tip-side");
+      const placement = side === "left" ? "left" : spaceAbove > 50 ? "top" : "bottom";
+      const x = placement === "left" ? rect.left : rect.left + rect.width / 2;
+      const y = placement === "top" ? rect.top : placement === "left" ? rect.top + rect.height / 2 : rect.bottom;
 
       setTip({ text, x, y, placement });
       activeTarget = target;
@@ -191,9 +194,11 @@ export default function TooltipProvider() {
 function TooltipNode({ tip }) {
   const ref = useRef(null);
   const [shift, setShift] = useState(0); // px to nudge horizontally
+  const [shiftY, setShiftY] = useState(0); // px to nudge vertically (side placement)
 
   useLayoutEffect(() => {
     setShift(0); // reset between tooltips
+    setShiftY(0);
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -203,6 +208,12 @@ function TooltipNode({ tip }) {
     else if (rect.right > window.innerWidth - PAD)
       dx = window.innerWidth - PAD - rect.right;
     if (dx !== 0) setShift(dx);
+    if (tip.placement === "left") {
+      let dy = 0;
+      if (rect.top < PAD) dy = PAD - rect.top;
+      else if (rect.bottom > window.innerHeight - PAD) dy = window.innerHeight - PAD - rect.bottom;
+      if (dy !== 0) setShiftY(dy);
+    }
   }, [tip.text, tip.x, tip.y, tip.placement]);
 
   return (
@@ -216,6 +227,7 @@ function TooltipNode({ tip }) {
         // the JS shift composes cleanly without overriding the
         // placement-specific Y offset.
         "--tooltip-shift-x": `${shift}px`,
+        "--tooltip-shift-y": `${shiftY}px`,
       }}
       role="tooltip"
     >

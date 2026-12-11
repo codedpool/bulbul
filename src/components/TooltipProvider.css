@@ -37,6 +37,11 @@
   transform: translate(calc(-50% + var(--tooltip-shift-x)), calc(-100% - 8px));
 }
 
+.app-tooltip.placement-left {
+  /* x = anchor's left edge, y = its vertical middle. */
+  transform: translate(calc(-100% - 10px + var(--tooltip-shift-x)), calc(-50% + var(--tooltip-shift-y, 0px)));
+}
+
 .app-tooltip.placement-bottom {
   /* y = anchor's bottom edge; nudge down a little for breathing room. */
   transform: translate(calc(-50% + var(--tooltip-shift-x)), 8px);

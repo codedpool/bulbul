@@ -71,6 +71,15 @@ export default function Overlay() {
   // currently nearest, live, for the "release here" hint.
   const [dragging, setDragging] = useState(false);
   const [dragZone, setDragZone] = useState(null);
+  // Which of the hover buttons to show (Settings > General > Look and feel).
+  // On unless the user turned one off, so older configs keep all three.
+  const [show, setShow] = useState({ language: true, scratchpad: true, hide: true });
+  const readShow = (cfg) =>
+    setShow({
+      language: cfg.overlay_show_language !== false,
+      scratchpad: cfg.overlay_show_scratchpad !== false,
+      hide: cfg.overlay_show_hide !== false,
+    });
 
   useEffect(() => {
     document.body.style.background = "transparent";
@@ -80,6 +89,7 @@ export default function Overlay() {
       .then((cfg) => {
         setLang(cfg.language || "auto");
         setDockAnchor(cfg.overlay_position || "bottom-center");
+        readShow(cfg);
       })
       .catch(() => {});
 
@@ -101,6 +111,7 @@ export default function Overlay() {
         try {
           const cfg = await invoke("get_config");
           setLang(cfg.language || "auto");
+          readShow(cfg);
         } catch {}
       }
     });
@@ -207,7 +218,7 @@ export default function Overlay() {
     <div
       className={`overlay ${expanded ? "expanded" : "collapsed"} ${hovered ? "hovered" : ""} ${vertical ? "vertical" : ""} dock-${dockAnchor} ${dragging ? "dragging" : ""}`}
     >
-      {langOpen && (
+      {langOpen && show.language && (
         <div className="lang-dropdown" role="listbox">
           {LANGUAGES.map((l) => (
             <div
@@ -225,7 +236,7 @@ export default function Overlay() {
       )}
 
       <div className="pill-row">
-        {showSatellites && (
+        {showSatellites && show.language && (
           <button
             className={`sat lang-btn ${langOpen ? "open" : ""}`}
             title="Change language"
@@ -269,7 +280,7 @@ export default function Overlay() {
           )}
         </div>
 
-        {showSatellites && (
+        {showSatellites && show.scratchpad && (
           <button
             className="sat scratch-btn"
             title="Open Scratchpad"
@@ -279,7 +290,7 @@ export default function Overlay() {
           </button>
         )}
 
-        {showSatellites && (
+        {showSatellites && show.hide && (
           <button
             className="sat hide-btn"
             title="Hide pill (Settings > General > Hide tray icon to bring it back)"

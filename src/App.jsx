@@ -47,6 +47,30 @@ function NoteIcon({ size = 14 }) {
 }
 
 const ICONS = {
+  tap: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11" />
+      <path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.2a6 6 0 0 1-4.8-2.4L4 15.5a1.6 1.6 0 0 1 2.6-1.8L9 16" />
+    </svg>
+  ),
+  mouse: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="6" y="2.5" width="12" height="19" rx="6" />
+      <path d="M12 2.5v6.5M6 9h12" />
+    </svg>
+  ),
+  window: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 2v10" />
+      <path d="M18.4 6.6a9 9 0 1 1-12.8 0" />
+    </svg>
+  ),
+  tray: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+      <path d="M1 1l22 22" />
+    </svg>
+  ),
   home: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -668,71 +692,11 @@ function App() {
           })}
         </nav>
         <div className="sidebar-footer">
-          {!IS_ANDROID && (
-            <>
-              <label
-                className="sidebar-toggle-row"
-                title="Tap your hotkey once to start dictating, tap again to stop — instead of holding it down."
-              >
-                <span className="sidebar-toggle-label">Tap to talk</span>
-                <span className={`toggle ${config.tap_to_talk ? "on" : ""}`}>
-                  <input
-                    type="checkbox"
-                    checked={!!config.tap_to_talk}
-                    onChange={(e) => updateConfig({ ...config, tap_to_talk: e.target.checked })}
-                  />
-                  <span className="toggle-thumb" />
-                </span>
-              </label>
-              <label
-                className="sidebar-toggle-row"
-                title="Click your configured mouse button to start dictating, click again to stop. Change which button in Settings ▸ Hotkeys."
-              >
-                <span className="sidebar-toggle-label">Mouse mode</span>
-                <span className={`toggle ${config.mouse_mode ? "on" : ""}`}>
-                  <input
-                    type="checkbox"
-                    checked={!!config.mouse_mode}
-                    onChange={(e) => updateConfig({ ...config, mouse_mode: e.target.checked })}
-                  />
-                  <span className="toggle-thumb" />
-                </span>
-              </label>
-              <label
-                className="sidebar-toggle-row"
-                title="When on, the dashboard pops up at startup. When off, Bulbul boots silently to the tray — the pill still appears when you dictate."
-              >
-                <span className="sidebar-toggle-label">Open at startup</span>
-                <span className={`toggle ${config.open_dashboard_on_launch ? "on" : ""}`}>
-                  <input
-                    type="checkbox"
-                    checked={!!config.open_dashboard_on_launch}
-                    onChange={(e) => updateConfig({ ...config, open_dashboard_on_launch: e.target.checked })}
-                  />
-                  <span className="toggle-thumb" />
-                </span>
-              </label>
-              <label
-                className="sidebar-toggle-row"
-                title={`When on, the system-tray icon disappears. Bulbul keeps running in the background — the pill only appears while you're dictating. ${RELAUNCH_HINT}`}
-              >
-                <span className="sidebar-toggle-label">Hide tray icon</span>
-                <span className={`toggle ${config.hide_tray ? "on" : ""}`}>
-                  <input
-                    type="checkbox"
-                    checked={!!config.hide_tray}
-                    onChange={(e) => toggleHideTray(e.target.checked)}
-                  />
-                  <span className="toggle-thumb" />
-                </span>
-              </label>
-            </>
-          )}
           <div className={`status status-${status.state}`}>
             <span className="dot" />
             <span>{statusLabel(status.state)}</span>
           </div>
-          <div className="version muted small">v1.3.0 · GPL-3.0</div>
+          <div className="version muted small">v1.3.0</div>
         </div>
       </aside>
 
@@ -759,6 +723,9 @@ function App() {
         )}
         {mainView}
       </main>
+      {!IS_ANDROID && (
+        <ModeStrip config={config} updateConfig={updateConfig} toggleHideTray={toggleHideTray} />
+      )}
     </div>
     <SettingsView
       open={settingsOpen}
@@ -793,6 +760,78 @@ function App() {
     )}
     <TooltipProvider />
     </>
+  );
+}
+
+// A slim strip down the right edge with the four switches that used to sit at
+// the bottom of the sidebar. It shows icons only; hover or focus opens it to
+// show names and switches. The first time the app opens it peeks open for a
+// few seconds, so nobody has to guess what the icons are.
+function ModeStrip({ config, updateConfig, toggleHideTray }) {
+  const [peek, setPeek] = useState(() => {
+    try { return !localStorage.getItem("bulbul.modeStripSeen"); } catch { return false; }
+  });
+  useEffect(() => {
+    if (!peek) return;
+    const t = setTimeout(() => {
+      setPeek(false);
+      try { localStorage.setItem("bulbul.modeStripSeen", "1"); } catch {}
+    }, 5000);
+    return () => clearTimeout(t);
+  }, [peek]);
+
+  const items = [
+    {
+      id: "tap",
+      label: "Tap to talk",
+      on: !!config.tap_to_talk,
+      tip: "Tap your hotkey once to start dictating, tap again to stop, instead of holding it down.",
+      set: (v) => updateConfig({ ...config, tap_to_talk: v }),
+    },
+    {
+      id: "mouse",
+      label: "Mouse mode",
+      on: !!config.mouse_mode,
+      tip: "Click your chosen mouse button to start dictating, click again to stop. Change the button in Settings, Hotkeys.",
+      set: (v) => updateConfig({ ...config, mouse_mode: v }),
+    },
+    {
+      id: "window",
+      label: "Open at startup",
+      on: !!config.open_dashboard_on_launch,
+      tip: "On: this window opens when Bulbul starts. Off: Bulbul starts quietly in the tray.",
+      set: (v) => updateConfig({ ...config, open_dashboard_on_launch: v }),
+    },
+    {
+      id: "tray",
+      label: "Hide tray icon",
+      on: !!config.hide_tray,
+      tip: `On: the tray icon disappears. Bulbul keeps running and the pill still shows while you dictate. ${RELAUNCH_HINT}`,
+      set: (v) => toggleHideTray(v),
+    },
+  ];
+
+  return (
+    <aside className={`mode-strip ${peek ? "peek" : ""}`} aria-label="Quick switches">
+      <div className="mode-panel">
+        {items.map((it) => (
+          <button
+            key={it.id}
+            type="button"
+            role="switch"
+            aria-checked={it.on}
+            className={`mode-btn ${it.on ? "on" : ""}`}
+            data-tip-side="left"
+            title={`${it.on ? "On" : "Off"}. ${it.tip}`}
+            onClick={() => it.set(!it.on)}
+          >
+            <span className="mode-icon">{ICONS[it.id]}</span>
+            <span className="mode-label">{it.label}</span>
+            <span className={`toggle ${it.on ? "on" : ""}`} aria-hidden><span className="toggle-thumb" /></span>
+          </button>
+        ))}
+      </div>
+    </aside>
   );
 }
 
