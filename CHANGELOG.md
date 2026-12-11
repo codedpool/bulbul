@@ -12,12 +12,35 @@ All notable changes to Bulbul are tracked here. Format follows [Keep a Changelog
 - **Another cloud provider for cleanup**, with an OpenAI preset.
 - **Retry on Groq** — if a non-Groq transcription fails and you have a Groq key, that dictation is retried on Groq and you're told. Switch it off in the provider dialog.
 - **Add your own on-device model** from a folder of sherpa-onnx files (advanced), and choose how long an idle model stays in memory.
+- **All lowercase.** Everything Bulbul types comes out in small letters, with no capitals, whatever the cleanup mode. Switch it in Settings → General → Dictation, or from the strip on the right edge of the window. Works on Android too.
+- **Choose the buttons on the pill.** Turn off the language, scratchpad and hide buttons that appear beside the pill when you hover it (Settings → General → Look and feel).
+- **Polish can be a modifier-only hotkey.** The polish hotkey no longer needs a letter key, so it can be a short chord like Shift+Win, the way dictation and Command mode already could.
+- **Write to the developer from Settings.** The same message dialog as the note button beside Sponsor, now also in Settings → About → Help and support.
 - **A Hinglish language option** — everything romanized in Latin script instead of Devanagari. Alongside Hindi, English and Auto-detect, these are the only language choices; speech that sounds like Hindi or Urdu never comes out in Urdu script, no matter which of the two you pick.
 
 ### Changed
 
+- **Polish hotkey default is now Shift+Win** on Windows and macOS (Shift+Alt+Z on Linux), instead of Shift+Alt+P. Setups that already have a polish hotkey keep it. Holding Shift together with Ctrl+Win no longer starts dictation, because that is ambiguous with Shift+Win.
+- **Quick switches moved to a strip on the right edge.** Tap to talk, Mouse mode, Open at startup and Hide tray icon used to sit at the bottom of the sidebar. They are now icons on a thin strip at the right of the window that opens on hover, and it never opens by itself.
+- **Settings is reorganised into tabs.** General is split into Dictation, Look and feel, About you and Startup and tray; About into Updates and setup and Help and support; Tap to talk and Mouse mode sit under Hotkeys; the Account pane is merged into Providers. Cleanup mode now shows what each mode does to a sentence, and Privacy shows a live summary of where your audio and text go. Every button in About lines up in one aligned column.
+- **A new look for Home, Insights, Style, Transforms, Dictionary, Snippets and Scratchpad.** Flat pages that fit the default window without scrolling. Style shows the same sentence in each tone, Transforms shows its shortcuts as keys, and on the dark theme the wordmark and your name are gold. Dialogs match.
+- **Insights, Corrections** now opens each correction to its full text with a word-by-word view of what changed, and the Your voice tab is laid out in two columns so it fits.
+- **Home's greeting line** describes where your audio and text go with your current setup, instead of fixed text, and the streak card says what to do next.
+- **Dictating while Bulbul is in front** now types into whichever text field has focus (a snippet, a dictionary word, a search box). Before, only the in-app Scratchpad accepted it, and everywhere else the text was dropped.
+- **Cleanup and Command mode never write em dashes or en dashes.** They use a comma, full stop or plain hyphen instead.
 - Groq stays the default. Existing setups are untouched.
 - Hindi dictation is now always written in Devanagari, correcting the cases where Whisper used to render it in Urdu. Auto-detect resolves the same Hindi/Urdu speech to Hinglish (Latin script) instead, so switching between English and Hindi mid-sentence stays seamless.
+
+### Removed
+
+- **The "Top X%" speed ranking in Insights.** It came from fixed guesses rather than real data about other people, so it is gone. Your own words per minute stays.
+- **The "default transform" choice in Transforms.** It did nothing.
+
+### Fixed
+
+- **macOS: the microphone is reopened when the input device changes**, and a denied microphone permission is reported instead of recording silence.
+- **macOS: the dashboard can be dragged by its header**, and the listening pill follows the screen you are dictating on.
+- **The empty Scratchpad and the Dictation settings pane no longer scroll** when everything fits.
 
 ## [1.2.4] — 2026-11-25
 
