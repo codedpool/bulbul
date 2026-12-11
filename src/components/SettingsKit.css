@@ -5,7 +5,7 @@
    the phone's own Settings screens (which reuse some of the same rows) are
    untouched. Colours come from the app's theme tokens. */
 
-.settings-modal .sk-head { margin: 0 0 18px; }
+.settings-modal .sk-head { margin: 0 0 14px; }
 .settings-modal .sk-head h2 {
   margin: 0 0 2px;
   font-family: ui-serif, Georgia, serif;
@@ -37,7 +37,7 @@
   min-width: 0;
 }
 /* Rows inside a group: the group's own border does the framing. */
-.settings-modal .sk-group-body > .setting-row { padding: 13px 0; }
+.settings-modal .sk-group-body > .setting-row { padding: 12px 0; }
 .settings-modal .sk-group-body > .setting-row + .setting-row,
 .settings-modal .sk-group-body > .sk-method + .sk-method,
 .settings-modal .sk-group-body > .setting-row + .sk-method,

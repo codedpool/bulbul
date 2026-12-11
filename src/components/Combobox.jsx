@@ -62,12 +62,14 @@ export default function Combobox({
     const onKey = (e) => {
       if (e.key === "Escape") setOpen(false);
     };
-    document.addEventListener("mousedown", onDocDown);
+    // Capture phase: some parents (the Settings modal) stop mousedown from
+    // bubbling, which would leave this popup stranded over whatever opens next.
+    document.addEventListener("mousedown", onDocDown, true);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", onMove);
     window.addEventListener("scroll", onMove, true);
     return () => {
-      document.removeEventListener("mousedown", onDocDown);
+      document.removeEventListener("mousedown", onDocDown, true);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onMove);
       window.removeEventListener("scroll", onMove, true);

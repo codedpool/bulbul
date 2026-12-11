@@ -17,7 +17,7 @@ import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
 import { LocalModelsPane } from "../components/LocalModels.jsx";
 import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THEME_FOLLOW_HINT } from "../platform.js";
 import Mascot from "../components/Mascot.jsx";
-import { useMascot } from "../mascot.js";
+import SponsorView from "./SponsorView.jsx";
 
 const MODES = [
   { value: "raw", label: "Raw", hint: "Types exactly what was heard. No cleanup step, nothing sent for it." },
@@ -89,6 +89,7 @@ const CATEGORIES = [
   { id: "providers", label: "Providers" },
   { id: "hotkeys", label: "Hotkeys" },
   { id: "privacy", label: "Privacy" },
+  { id: "sponsor", label: "Sponsor" },
   { id: "about", label: "About" },
 ];
 
@@ -135,7 +136,6 @@ export default function SettingsView({
   onOpenFeedback,
 }) {
   const [active, setActive] = useState("general");
-  useMascot("settings", open && active === "about" ? "about" : null);
   useEffect(() => {
     if (open && openCategory) setActive(openCategory);
   }, [open, openCategory]);
@@ -606,12 +606,14 @@ export default function SettingsView({
             {active === "privacy" && (
               <PanePrivacy config={config} updateConfig={updateConfig} onOpenProviders={() => requestLeave(() => setActive("providers"))} />
             )}
+            {active === "sponsor" && <SponsorView compact />}
             {active === "about" && (
               <PaneAbout
                 checkUpdates={checkUpdates}
                 updateState={updateState}
                 onResetSetup={() => updateConfig({ ...config, onboarding_completed: false })}
                 onOpenFeedback={onOpenFeedback}
+                onOpenSponsor={() => requestLeave(() => setActive("sponsor"))}
                 stagedUpdate={stagedUpdate}
                 installUpdate={installUpdate}
                 installing={installing}
@@ -720,7 +722,7 @@ function GeneralDictation({ config, updateConfig }) {
       )}
       <Row
         title="Language"
-        hint="Auto-detect handles English and Hinglish, so you can switch mid-sentence. Pick Hindi for Devanagari script, or any other language you dictate in."
+        hint="Auto-detect handles English and Hinglish mid-sentence. Pick Hindi for Devanagari, or any other language you dictate in."
         field
       >
         <Combobox
@@ -1466,7 +1468,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
   );
 }
 
-function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, stagedUpdate, installUpdate, installing }) {
+function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, onOpenSponsor, stagedUpdate, installUpdate, installing }) {
   const [copied, setCopied] = useState(false);
   const copyEmail = async () => {
     try {
@@ -1512,6 +1514,7 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, st
       </div>
       )}
       <Tabs
+        mascot="about"
         label="About Bulbul"
         items={[
           {
@@ -1551,7 +1554,7 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, st
         <button className="sk-help-btn" onClick={onResetSetup}>Re-run setup</button>
       </Row>
       <Row title="Sponsor" hint="Bulbul is free and open source. Sponsoring helps keep it going.">
-        <button className="sk-help-btn" onClick={() => openUrl("https://bulbultypes.xyz/sponsor")}>Sponsor Bulbul</button>
+        <button className="sk-help-btn" onClick={onOpenSponsor || (() => openUrl("https://bulbultypes.xyz/sponsor"))}>Sponsor Bulbul</button>
       </Row>
       </Group>
             ),
@@ -1720,6 +1723,12 @@ function CategoryIcon({ id }) {
         <svg {...props}>
           <rect x="6" y="6" width="12" height="12" rx="2" />
           <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3" />
+        </svg>
+      );
+    case "sponsor":
+      return (
+        <svg {...props}>
+          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
         </svg>
       );
     case "hotkeys":

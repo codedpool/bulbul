@@ -15,6 +15,7 @@ import SnippetsView from "./views/SnippetsView.jsx";
 import TransformsView from "./views/TransformsView.jsx";
 import StyleView from "./views/StyleView.jsx";
 import ScratchpadView from "./views/ScratchpadView.jsx";
+import SponsorView from "./views/SponsorView.jsx";
 import { useFocusedInsert } from "./focusedInsert.js";
 import Mascot from "./components/Mascot.jsx";
 import bulbulMark from "./assets/bulbul-mark.png";
@@ -29,6 +30,7 @@ import { IS_LINUX, IS_MAC, RELAUNCH_HINT, IS_ANDROID } from "./platform.js";
 import "./App.css";
 
 const SPONSOR_URL = "https://bulbultypes.xyz/sponsor";
+// Android still opens the website; desktop has its own Sponsor page in the app.
 const openSponsor = () => { openUrl(SPONSOR_URL).catch(() => {}); };
 
 function HeartIcon({ size = 14 }) {
@@ -155,6 +157,10 @@ function App() {
   // Dictation while Bulbul is in front lands in whichever text field is focused.
   useFocusedInsert();
   const [section, setSection] = useState("home");
+  const goSponsor = () => {
+    setSettingsOpen(false);
+    setSection("sponsor");
+  };
   const [moreOpen, setMoreOpen] = useState(false); // mobile "More" sheet
   // Settings now lives as a modal popup over the rest of the app, not
   // a routed page. The sidebar's Settings button toggles this; the
@@ -464,7 +470,8 @@ function App() {
       {section === "transforms" && <TransformsView />}
       {section === "style" && <StyleView config={config} updateConfig={updateConfig} />}
       {section === "scratchpad" && <ScratchpadView />}
-      {!["home", "dictionary", "insights", "snippets", "transforms", "style", "scratchpad"].includes(section) && <ComingSoon id={section} />}
+      {section === "sponsor" && <SponsorView />}
+      {!["home", "dictionary", "insights", "snippets", "transforms", "style", "scratchpad", "sponsor"].includes(section) && <ComingSoon id={section} />}
     </>
   );
 
@@ -619,6 +626,7 @@ function App() {
           resolvedTheme={resolvedTheme}
           onToggleTheme={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
           onOpenFeedback={() => setFeedbackOpen(true)}
+          onOpenSponsor={goSponsor}
         />
         {IS_MAC && (
           <>
@@ -650,7 +658,7 @@ function App() {
           </button>
           <button
             className="sponsor-pill mac-floating-sponsor"
-            onClick={openSponsor}
+            onClick={goSponsor}
             title="Sponsor Bulbul"
           >
             <HeartIcon size={13} />
@@ -858,7 +866,7 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
   );
 }
 
-function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, onOpenFeedback }) {
+function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, onOpenFeedback, onOpenSponsor }) {
   const [isMaximized, setIsMaximized] = useState(false);
   const win = getCurrentWindow();
 
@@ -900,7 +908,7 @@ function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, 
         {!IS_MAC && (
           <button
             className="sponsor-pill tb-sponsor"
-            onClick={openSponsor}
+            onClick={onOpenSponsor}
             title="Sponsor Bulbul"
           >
             <HeartIcon size={13} />

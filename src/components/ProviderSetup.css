@@ -86,7 +86,7 @@
   gap: 22px;
   align-items: start;
 }
-.ps-flow-pane { grid-template-columns: 1fr; gap: 16px; }
+.ps-flow-pane { grid-template-columns: 1fr; gap: 10px; }
 @media (max-width: 860px) {
   .ps-flow { grid-template-columns: 1fr; }
 }
@@ -326,19 +326,27 @@
    Negative margins run it edge to edge across the pane's padding, and it
    takes the modal's own background so it reads as a bar, not a floating box. */
 .ps-pane { flex: 1 0 auto; display: flex; flex-direction: column; }
-.ps-pane .ps-flow { margin-bottom: 14px; }
+/* Settings pane that holds this form: the bar below owns the bottom edge. */
+.settings-modal-pane:has(> .ps-pane) { padding-top: 12px; padding-bottom: 0; }
+.ps-pane.ps-sheet { padding-bottom: 22px; }
+.ps-pane .ps-flow { margin-bottom: 8px; }
+/* App.css gives every text input 10px 12px and loads after this file, so the
+   address, model and key fields came out taller than this pane is built for.
+   The extra class wins, and keeps the form on one screen. */
+.ps-pane .ps-field input { padding: 8px 10px; font-size: 13px; }
 .ps-pane-foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin: auto -22px -22px;
+  margin: auto -22px 0;
   padding: 7px 22px;
   border-top: 1px solid var(--border);
   position: sticky;
-  /* Sticky measures from inside the pane's 22px bottom padding, so -22px
-     puts the bar flush with the real bottom edge (nothing shows beneath it). */
-  bottom: -22px;
+  /* The pane has no bottom padding of its own (see above), so the bar sits
+     flush with the real bottom edge without any negative-margin arithmetic
+     that fractional pixels on a scaled display could push out by a pixel. */
+  bottom: 0;
   background: var(--surface-1);
   z-index: 1;
 }
