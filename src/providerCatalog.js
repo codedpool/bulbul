@@ -13,14 +13,17 @@
 
 export const OTHER_PROVIDER = "other";
 
-// Speech-to-text: services that accept the OpenAI /audio/transcriptions request.
-// Gemini, Claude and Grok are not here: they take audio through their own chat
-// APIs, not that request.
+// Speech-to-text: services that accept the OpenAI /audio/transcriptions request,
+// plus Deepgram and Gemini, which the app talks to in their own formats (it
+// recognizes them by address; see stt.rs). Claude and Grok are not here: they
+// take audio through chat APIs we don't call for transcription.
 export const STT_PROVIDERS = [
   { id: "openai", icon: "openai", name: "OpenAI", url: "https://api.openai.com/v1", model: "whisper-1", keyUrl: "https://platform.openai.com/api-keys" },
   { id: "together", icon: "together", name: "Together AI", url: "https://api.together.xyz/v1", model: "openai/whisper-large-v3", keyUrl: "https://api.together.ai/settings/api-keys" },
   { id: "fireworks", icon: "fireworks", name: "Fireworks AI", url: "https://audio-turbo.api.fireworks.ai/v1", model: "whisper-v3-turbo", keyUrl: "https://fireworks.ai/account/api-keys" },
   { id: "mistral", icon: "mistral", name: "Mistral (Voxtral)", url: "https://api.mistral.ai/v1", model: "voxtral-mini-latest", keyUrl: "https://console.mistral.ai/api-keys" },
+  { id: "deepgram", icon: "deepgram", name: "Deepgram", url: "https://api.deepgram.com/v1", model: "nova-3", keyUrl: "https://console.deepgram.com" },
+  { id: "gemini", icon: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-2.5-flash", keyUrl: "https://aistudio.google.com/apikey" },
 ];
 
 // Cleanup: services that accept the OpenAI /chat/completions request. Same

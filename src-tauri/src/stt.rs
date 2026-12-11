@@ -204,7 +204,185 @@ fn cohere_language(lang: Option<String>) -> Result<String> {
     }
 }
 
+/// Hosted services that don't speak the OpenAI `/audio/transcriptions`
+/// request. They are picked from the same "cloud provider" form as the rest
+/// (address + model + key); the address tells us which request to build.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+enum Flavor {
+    OpenAi,
+    Deepgram,
+    Gemini,
+}
+
+fn flavor_of(input: &str) -> Flavor {
+    let host = reqwest::Url::parse(input.trim())
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h.to_ascii_lowercase()));
+    match host.as_deref() {
+        Some(h) if h == "deepgram.com" || h.ends_with(".deepgram.com") => Flavor::Deepgram,
+        Some("generativelanguage.googleapis.com") => Flavor::Gemini,
+        _ => Flavor::OpenAi,
+    }
+}
+
+/// Maps an HTTP failure from one of the native-API providers to a message the
+/// user can act on.
+fn native_error(host: &str, status: reqwest::StatusCode, body: &str, key_rejected: bool) -> anyhow::Error {
+    match status.as_u16() {
+        401 | 403 => anyhow!("{host} rejected the key ({status}). Check it in Settings."),
+        _ if key_rejected => anyhow!("{host} rejected the key ({status}). Check it in Settings."),
+        402 => anyhow!("{host} says the account is out of credit ({status}): {}", snippet(body)),
+        404 => anyhow!("{host} doesn't know that model ({status}): {}", snippet(body)),
+        429 => anyhow!("{host} is rate-limiting this key ({status}). Wait a moment and try again."),
+        _ => anyhow!("{host} returned {status}: {}", snippet(body)),
+    }
+}
+
+/// Deepgram's pre-recorded API: the audio is the request body, options are
+/// query parameters, the key goes in a `Token` header.
+async fn deepgram_transcribe(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) -> Result<String> {
+    let model = cfg.stt_endpoint_model.trim();
+    if model.is_empty() {
+        return Err(anyhow!("No model name set for Deepgram (nova-3 is a good default)."));
+    }
+    let key = cfg.stt_endpoint_key.trim();
+    if key.is_empty() {
+        return Err(anyhow!("Deepgram needs an API key. Add it in Settings."));
+    }
+    let mut url = endpoint_url_for(&cfg.stt_endpoint_url, "/listen")?;
+    check_key_transport(&url, true)?;
+    {
+        let mut q = url.query_pairs_mut();
+        q.append_pair("model", model);
+        q.append_pair("smart_format", "true");
+        match groq::language_param(cfg) {
+            Some(l) => q.append_pair("language", &l),
+            None => q.append_pair("detect_language", "true"),
+        };
+        // `keyterm` biases spelling toward the user's dictionary; Nova-3 only.
+        if model.starts_with("nova-3") {
+            for term in vocabulary.iter().take(50) {
+                let t = term.trim();
+                if !t.is_empty() {
+                    q.append_pair("keyterm", t);
+                }
+            }
+        }
+    }
+    let host = url.host_str().unwrap_or("Deepgram").to_string();
+    let resp = client()
+        .post(url)
+        .header("Authorization", format!("Token {key}"))
+        .header("Content-Type", "audio/wav")
+        .body(wav)
+        .send()
+        .await
+        .map_err(|e| anyhow!("Couldn't reach {host}: {}", e.without_url()))?;
+    let status = resp.status();
+    let body = resp.text().await.context("reading Deepgram's reply")?;
+    if !status.is_success() {
+        return Err(native_error(&host, status, &body, false));
+    }
+    parse_deepgram_body(&body)
+}
+
+fn parse_deepgram_body(body: &str) -> Result<String> {
+    let v: serde_json::Value = serde_json::from_str(body.trim())
+        .map_err(|_| anyhow!("Deepgram's reply wasn't a transcript: {}", snippet(body)))?;
+    let alt = v.pointer("/results/channels/0/alternatives/0/transcript");
+    match alt.and_then(|t| t.as_str()) {
+        Some(t) => Ok(t.trim().to_string()),
+        None => Err(anyhow!("Deepgram's reply had no transcript: {}", snippet(body))),
+    }
+}
+
+/// Gemini takes audio as part of a normal `generateContent` call, so the
+/// request asks it to transcribe and nothing else.
+async fn gemini_transcribe(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) -> Result<String> {
+    use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+    let model = cfg.stt_endpoint_model.trim();
+    if model.is_empty() {
+        return Err(anyhow!("No model name set for Gemini (gemini-2.5-flash is a good default)."));
+    }
+    let key = cfg.stt_endpoint_key.trim();
+    if key.is_empty() {
+        return Err(anyhow!("Gemini needs an API key. Add it in Settings."));
+    }
+    let raw = cfg.stt_endpoint_url.trim().trim_end_matches('/');
+    // Someone who copied the chat address (…/v1beta/openai) still lands on the
+    // native one.
+    let base = raw.strip_suffix("/openai").unwrap_or(raw);
+    let url = if base.contains(":generateContent") {
+        endpoint_url_for(base, ":generateContent")?
+    } else {
+        endpoint_url_for(&format!("{base}/models/{model}"), ":generateContent")?
+    };
+    check_key_transport(&url, true)?;
+
+    let mut prompt = String::from(
+        "Transcribe this audio exactly as spoken. Reply with only the transcript: no commentary, \
+         no labels, no quotation marks. If there is no speech, reply with nothing.",
+    );
+    if let Some(l) = groq::language_param(cfg) {
+        prompt.push_str(&format!(" The speech is in the language with ISO 639-1 code \"{l}\"."));
+    }
+    if let Some(v) = groq::vocab_prompt(vocabulary) {
+        prompt.push_str(&format!(" These names and terms may appear, spelled like this: {v}."));
+    }
+    let body = serde_json::json!({
+        "contents": [{
+            "parts": [
+                { "text": prompt },
+                { "inline_data": { "mime_type": "audio/wav", "data": BASE64.encode(&wav) } }
+            ]
+        }],
+        "generationConfig": { "temperature": 0 }
+    });
+    let host = url.host_str().unwrap_or("Gemini").to_string();
+    let resp = client()
+        .post(url)
+        .header("x-goog-api-key", key)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| anyhow!("Couldn't reach {host}: {}", e.without_url()))?;
+    let status = resp.status();
+    let text = resp.text().await.context("reading Gemini's reply")?;
+    if !status.is_success() {
+        // Google answers a bad key with 400 "API key not valid".
+        let bad_key = status.as_u16() == 400 && text.contains("API key not valid");
+        return Err(native_error(&host, status, &text, bad_key));
+    }
+    parse_gemini_body(&text)
+}
+
+fn parse_gemini_body(body: &str) -> Result<String> {
+    let v: serde_json::Value = serde_json::from_str(body.trim())
+        .map_err(|_| anyhow!("Gemini's reply wasn't a transcript: {}", snippet(body)))?;
+    if let Some(reason) = v.pointer("/promptFeedback/blockReason").and_then(|r| r.as_str()) {
+        return Err(anyhow!("Gemini declined to transcribe this audio ({reason})."));
+    }
+    // Silence comes back as a candidate with no text parts, or none at all.
+    let text = v
+        .pointer("/candidates/0/content/parts")
+        .and_then(|p| p.as_array())
+        .map(|parts| {
+            parts
+                .iter()
+                .filter_map(|p| p.get("text").and_then(|t| t.as_str()))
+                .collect::<Vec<_>>()
+                .join("")
+        })
+        .unwrap_or_default();
+    Ok(text.trim().to_string())
+}
+
 async fn endpoint_transcribe(cfg: &Config, wav: Vec<u8>, vocabulary: &[String]) -> Result<String> {
+    match flavor_of(&cfg.stt_endpoint_url) {
+        Flavor::Deepgram => return deepgram_transcribe(cfg, wav, vocabulary).await,
+        Flavor::Gemini => return gemini_transcribe(cfg, wav, vocabulary).await,
+        Flavor::OpenAi => {}
+    }
     let url = endpoint_url(&cfg.stt_endpoint_url)?;
     let model = cfg.stt_endpoint_model.trim();
     if model.is_empty() {
@@ -497,6 +675,109 @@ mod tests {
         assert!(req.contains(r#"name="language""#) && req.contains("\r\nhi\r\n"));
         assert!(req.contains(r#"name="prompt""#) && req.contains("Bulbul, Groq"));
         assert!(req.contains(r#"name="file""#) && req.contains("recording.wav"));
+    }
+
+    #[test]
+    fn the_address_picks_the_request_flavor() {
+        assert_eq!(flavor_of("https://api.deepgram.com/v1"), Flavor::Deepgram);
+        assert_eq!(flavor_of("https://api.eu.deepgram.com/v1/listen"), Flavor::Deepgram);
+        assert_eq!(flavor_of("https://generativelanguage.googleapis.com/v1beta"), Flavor::Gemini);
+        assert_eq!(flavor_of("https://api.openai.com/v1"), Flavor::OpenAi);
+        assert_eq!(flavor_of("https://notdeepgram.com/v1"), Flavor::OpenAi);
+        assert_eq!(flavor_of("http://localhost:11434/v1"), Flavor::OpenAi);
+        assert_eq!(flavor_of(""), Flavor::OpenAi);
+    }
+
+    #[test]
+    fn deepgram_and_gemini_replies_are_parsed() {
+        let dg = r#"{"results":{"channels":[{"alternatives":[{"transcript":" hello there "}]}]}}"#;
+        assert_eq!(parse_deepgram_body(dg).unwrap(), "hello there");
+        assert!(parse_deepgram_body(r#"{"results":{}}"#).is_err());
+        assert!(parse_deepgram_body("<html>").is_err());
+
+        let gm = r#"{"candidates":[{"content":{"parts":[{"text":" hi "},{"text":"there "}]}}]}"#;
+        assert_eq!(parse_gemini_body(gm).unwrap(), "hi there");
+        // Silence: no candidates at all, or a candidate without text.
+        assert_eq!(parse_gemini_body(r#"{"usageMetadata":{}}"#).unwrap(), "");
+        assert_eq!(parse_gemini_body(r#"{"candidates":[{"content":{"parts":[{}]}}]}"#).unwrap(), "");
+        let blocked = parse_gemini_body(r#"{"promptFeedback":{"blockReason":"OTHER"}}"#).unwrap_err();
+        assert!(blocked.to_string().contains("declined"), "{blocked}");
+    }
+
+    #[tokio::test]
+    async fn deepgram_request_has_the_audio_body_token_header_and_options() {
+        let (port, server) = serve_once(
+            "200 OK",
+            r#"{"results":{"channels":[{"alternatives":[{"transcript":"namaste"}]}]}}"#,
+        )
+        .await;
+        let mut cfg = cfg_for(port);
+        cfg.stt_endpoint_model = "nova-3".into();
+        cfg.stt_endpoint_key = "dgkey".into();
+        let out = deepgram_transcribe(&cfg, vec![7, 7, 7], &["Bulbul".into()]).await.unwrap();
+        assert_eq!(out, "namaste");
+        let req = server.await.unwrap();
+        let first = req.lines().next().unwrap();
+        assert!(first.starts_with("POST /v1/listen?"), "{first}");
+        assert!(first.contains("model=nova-3") && first.contains("language=hi"), "{first}");
+        assert!(first.contains("keyterm=Bulbul") && first.contains("smart_format=true"), "{first}");
+        assert!(!first.contains("detect_language"), "{first}");
+        let lower = req.to_ascii_lowercase();
+        assert!(lower.contains("authorization: token dgkey"));
+        assert!(lower.contains("content-type: audio/wav"));
+    }
+
+    #[tokio::test]
+    async fn deepgram_detects_language_on_auto_and_needs_a_key() {
+        let (port, server) = serve_once("200 OK", r#"{"results":{"channels":[{"alternatives":[{"transcript":""}]}]}}"#).await;
+        let mut cfg = cfg_for(port);
+        cfg.language = "auto".into();
+        cfg.stt_endpoint_model = "nova-2".into();
+        cfg.stt_endpoint_key = "k".into();
+        deepgram_transcribe(&cfg, vec![0; 8], &["Bulbul".into()]).await.unwrap();
+        let req = server.await.unwrap();
+        let first = req.lines().next().unwrap();
+        assert!(first.contains("detect_language=true") && !first.contains("&language="), "{first}");
+        assert!(!first.contains("keyterm"), "keyterm is Nova-3 only: {first}");
+
+        cfg.stt_endpoint_key.clear();
+        let err = deepgram_transcribe(&cfg, vec![0; 8], &[]).await.unwrap_err();
+        assert!(err.to_string().contains("needs an API key"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn gemini_request_carries_inline_audio_and_the_key_header() {
+        let (port, server) = serve_once(
+            "200 OK",
+            r#"{"candidates":[{"content":{"parts":[{"text":"hello world"}]}}]}"#,
+        )
+        .await;
+        let mut cfg = cfg_for(port);
+        cfg.stt_endpoint_model = "gemini-2.5-flash".into();
+        cfg.stt_endpoint_key = "gkey".into();
+        // The chat-style address still resolves to the native one.
+        cfg.stt_endpoint_url = format!("http://127.0.0.1:{port}/v1beta/openai");
+        let out = gemini_transcribe(&cfg, vec![1, 2, 3], &["Bulbul".into()]).await.unwrap();
+        assert_eq!(out, "hello world");
+        let req = server.await.unwrap();
+        assert!(
+            req.starts_with("POST /v1beta/models/gemini-2.5-flash:generateContent"),
+            "{}",
+            req.lines().next().unwrap()
+        );
+        assert!(req.to_ascii_lowercase().contains("x-goog-api-key: gkey"));
+        assert!(req.contains("inline_data") && req.contains("audio/wav") && req.contains("AQID"), "audio base64 missing");
+        assert!(req.contains("Bulbul") && req.contains("\\\"hi\\\""), "vocabulary and language hint missing");
+    }
+
+    #[tokio::test]
+    async fn gemini_bad_key_is_reported_as_a_key_problem() {
+        let (port, _s) = serve_once("400 Bad Request", r#"{"error":{"message":"API key not valid. Please pass a valid API key."}}"#).await;
+        let mut cfg = cfg_for(port);
+        cfg.stt_endpoint_model = "gemini-2.5-flash".into();
+        cfg.stt_endpoint_key = "bad".into();
+        let err = gemini_transcribe(&cfg, vec![0; 8], &[]).await.unwrap_err();
+        assert!(err.to_string().contains("rejected the key"), "{err}");
     }
 
     #[test]
