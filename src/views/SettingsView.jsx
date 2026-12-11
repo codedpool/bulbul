@@ -77,7 +77,6 @@ const CATEGORIES = [
   { id: "general", label: "General" },
   { id: "account", label: "Account" },
   { id: "providers", label: "Providers" },
-  { id: "local", label: "Local models" },
   { id: "hotkeys", label: "Hotkeys" },
   { id: "personalization", label: "Personalization" },
   { id: "startup", label: "Startup" },
@@ -122,7 +121,7 @@ export default function SettingsView({
   // step through it. null = the section list; a section id = its detail.
   section: mSection = null,
   onSectionChange: setMSection = () => {},
-  // Desktop: ask the popup to open on a given category (e.g. "local").
+  // Desktop: ask the popup to open on a given category (e.g. "providers").
   openCategory = null,
 }) {
   const [active, setActive] = useState("general");

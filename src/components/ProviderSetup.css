@@ -76,117 +76,126 @@
   max-width: 62%;
 }
 
-/* ───────────── Layout: two columns (modal) or stacked (Settings page) ───────────── */
+/* ───────────── Steps: transcription, then cleanup ───────────── */
 
-.ps-cols {
+/* The setup modal puts the two steps side by side. The Settings page stacks
+   them on a rail, since the second step follows the first. */
+.ps-flow {
   display: grid;
   grid-template-columns: 1.08fr 1fr;
   gap: 22px;
   align-items: start;
 }
-.ps-cols-pane { grid-template-columns: 1fr; }
+.ps-flow-pane { grid-template-columns: 1fr; gap: 24px; }
 @media (max-width: 860px) {
-  .ps-cols { grid-template-columns: 1fr; }
+  .ps-flow { grid-template-columns: 1fr; }
 }
 
 /* A <section>, so the app-wide flex + gap for sections would otherwise add
    10px between every child. */
-.ps-col { min-width: 0; gap: 0; }
-.ps-col h3 {
-  margin: 0 0 2px;
-  font-size: 13.5px;
+.ps-step { min-width: 0; gap: 0; position: relative; }
+.ps-step-head { margin-bottom: 10px; }
+/* On the Settings page the title and its one-line summary share a row, which
+   gives the second step back the height it needs to stay in view. */
+.ps-flow-pane .ps-step-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-bottom: 8px;
+}
+.ps-step-head h3 {
+  margin: 0 0 1px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: normal;
+  letter-spacing: -0.01em;
   text-transform: none;
   color: var(--text);
 }
-.ps-col-lede {
-  margin: 0 0 6px;
-  font-size: 12px;
+.ps-step-head p {
+  margin: 0;
+  font-size: 12.5px;
   line-height: 1.45;
   color: var(--text-muted);
 }
 
-/* ───────────── Option list ───────────── */
-
-/* One bordered container; options are divided by hairlines rather than being
-   separate cards. */
-.ps-group {
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--surface-1, transparent);
-}
-
-.ps-opt {
-  padding: 9px 12px;
-  border-top: 1px solid var(--border);
-  transition: background 120ms ease;
-}
-.ps-opt:first-child { border-top: 0; }
-.ps-opt.selected { background: var(--accent-surface); }
-.ps-opt.disabled { opacity: 0.6; }
-
-.ps-opt-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  cursor: pointer;
-}
-.ps-opt.disabled .ps-opt-main { cursor: not-allowed; }
-
-/* The native radio stays in the DOM (keyboard and screen readers); the
-   visible dot is drawn beside it. */
-.ps-opt-main input[type="radio"] {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-.ps-radio {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
-  border-radius: 50%;
-  border: 1.5px solid var(--border-hover);
-  background: var(--field);
-  position: relative;
-  transition: border-color 120ms ease;
-}
-.ps-radio::after {
+/* The rail: a node per step and a line down to the next one. */
+.ps-flow-pane .ps-step { padding-left: 30px; }
+.ps-flow-pane .ps-step::before {
   content: "";
   position: absolute;
-  inset: 3px;
+  left: 3px;
+  top: 7px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
-  background: #5ec8c0;
-  transform: scale(0);
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  border: 2px solid #5ec8c0;
+  background: var(--surface-1);
 }
-.ps-opt.selected .ps-radio { border-color: #5ec8c0; }
-.ps-opt.selected .ps-radio::after { transform: scale(1); }
-.ps-opt-main input[type="radio"]:focus-visible + .ps-radio {
-  outline: 2px solid #5ec8c0;
-  outline-offset: 2px;
+.ps-flow-pane .ps-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 24px;
+  bottom: -20px;
+  width: 2px;
+  border-radius: 1px;
+  background: linear-gradient(var(--accent-border-strong, #5ec8c0), var(--border-strong));
 }
 
-.ps-opt-text {
+/* ───────────── Route: segmented control + panel ───────────── */
+
+.ps-seg {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--fill);
+  border: 1px solid var(--border);
 }
-.ps-opt-title {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+.ps-seg-btn {
+  flex: 1 1 0;
   min-width: 0;
-  font-size: 13.5px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
   white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
+.ps-seg-btn svg { flex: none; }
+.ps-seg-btn:hover:not(.selected) { color: var(--text); background: var(--fill-active); }
+.ps-seg-btn.selected {
+  color: var(--text);
+  background: var(--surface-1);
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.ps-seg-btn.selected svg { color: var(--accent-text); }
+.ps-seg-btn:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .ps-seg-btn { transition: none; } }
+
+.ps-route {
+  margin-top: 8px;
+  padding: 13px 14px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+.ps-route-head { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-width: 0; font-size: 13.5px; }
+.ps-route-hint { font-size: 12px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-route-desc { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
 .ps-tag {
-  align-self: center;
   font-size: 11px;
   font-weight: 500;
   padding: 1px 7px;
@@ -195,36 +204,27 @@
   color: var(--text-muted);
   border: 1px solid var(--border);
 }
-/* The short "for example" next to a title, in place of a full description
-   (the Settings page shows the description too). */
-.ps-opt-hint {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--text-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ps-opt-desc {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
 
-/* Where the data goes: the one line that tells the options apart. */
+/* Where the data goes: the one line that tells the routes apart. */
 .ps-where {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 2px;
+  margin: 8px 0 0;
   font-size: 12px;
-  color: var(--accent-text);
+  color: var(--text-muted);
 }
 .ps-where svg { flex-shrink: 0; }
+.ps-where-inline { margin: 0 0 0 auto; }
+.ps-where-local { color: var(--accent-text); }
+.ps-route > .ps-form,
+.ps-route > .combobox { margin-top: 12px; }
+.ps-route > .lm-pick-desc { margin: 6px 2px 0; }
 
 /* ───────────── Inline form ───────────── */
 
 .ps-form {
-  margin: 8px 0 0 27px;
+  margin: 12px 0 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -270,54 +270,17 @@
 .ps-field input::placeholder { color: var(--text-placeholder); }
 .ps-field input:focus { border-color: #5ec8c0; }
 
-/* Provider tiles: small squares so many providers fit without scrolling.
-   The badge is a letter on the brand colour (no image files). */
-.ps-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
-  gap: 6px;
-}
-.ps-tile {
-  aspect-ratio: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 4px;
+.ps-link {
   font: inherit;
-  color: var(--text-2);
-  background: var(--field);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  font-size: 11.5px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent-text);
   cursor: pointer;
 }
-.ps-tile:hover { background: var(--fill-active); }
-.ps-tile.selected { border-color: #5ec8c0; background: var(--accent-surface); color: var(--text); }
-.ps-tile:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 1px; }
-.ps-tile-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  display: grid;
-  place-items: center;
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  color: #fff;
-  flex: none;
-}
-.ps-tile-name {
-  font-size: 10.5px;
-  line-height: 1.2;
-  text-align: center;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
+.ps-link:hover { text-decoration: underline; }
+.ps-field input:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .ps-chip {
   font: inherit;
@@ -342,8 +305,8 @@
 
 .ps-fallback { padding: 0 2px; margin-top: 6px; }
 .ps-fallback .toggle-label,
-.ps-fallback .toggle-hint { display: block; }
-.ps-fallback .toggle-hint { font-size: 11.5px; }
+.ps-fallback .toggle-hint { display: inline; }
+.ps-fallback .toggle-hint { font-size: 11.5px; margin-left: 8px; }
 
 .ps-note-warn {
   margin: 8px 0 0;
@@ -363,17 +326,19 @@
    Negative margins run it edge to edge across the pane's padding, and it
    takes the modal's own background so it reads as a bar, not a floating box. */
 .ps-pane { flex: 1 0 auto; display: flex; flex-direction: column; }
-.ps-pane .ps-cols { margin-bottom: 20px; }
+.ps-pane .ps-flow { margin-bottom: 14px; }
 .ps-pane-foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
   margin: auto -22px -22px;
-  padding: 12px 22px;
+  padding: 7px 22px;
   border-top: 1px solid var(--border);
   position: sticky;
-  bottom: 0;
+  /* Sticky measures from inside the pane's 22px bottom padding, so -22px
+     puts the bar flush with the real bottom edge (nothing shows beneath it). */
+  bottom: -22px;
   background: var(--surface-1);
   z-index: 1;
 }
@@ -382,8 +347,64 @@
 .ps-unsaved { font-size: 12.5px; color: var(--text-2); display: inline-flex; align-items: center; gap: 7px; }
 .ps-unsaved::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #e0a43a; flex: none; }
 .ps-pane-lede {
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--text-muted);
 }
+
+/* The save bar's buttons are the app-wide size, which is taller than a bar
+   this thin needs. */
+.ps-pane-foot button { padding: 6px 14px; font-size: 13px; }
+
+/* ───────────── On-device model manager ─────────────
+   Opens over the Providers form, so the long list never pushes Cleanup out of
+   view. The header stays put while the list scrolls, with the way back on it. */
+
+.ps-sheet { gap: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ps-sheet { animation: ps-sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes ps-sheet-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.ps-sheet-head {
+  position: sticky;
+  top: -16px;
+  z-index: 2;
+  margin: -16px -22px 0;
+  padding: 12px 22px 11px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--border);
+}
+.ps-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+  padding: 5px 10px 5px 8px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  background: var(--fill);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.ps-back:hover { background: var(--fill-active); color: var(--text); }
+.ps-back:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; }
+.ps-sheet-title { min-width: 0; }
+.ps-sheet-title h3 {
+  margin: 0 0 1px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text);
+}
+.ps-sheet-title p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }

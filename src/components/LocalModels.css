@@ -84,20 +84,76 @@
 .lm-engine-title { font-size: 13px; font-weight: 600; }
 .lm-engine-text { font-size: 12px; line-height: 1.45; color: var(--text-muted); }
 
-.lm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-
-.lm-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
+/* One status strip: the engine, and when to free memory. */
+.lm-status {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   background: var(--surface-1);
+  overflow: hidden;
 }
-.lm-card.in-use { border-color: var(--accent-border-strong); background: var(--accent-surface); }
+.lm-status > .lm-cell + .lm-cell { border-left: 1px solid var(--border); }
+.lm-status > .lm-cell:only-child { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .lm-status { grid-template-columns: 1fr; }
+  .lm-status > .lm-cell + .lm-cell { border-left: 0; border-top: 1px solid var(--border); }
+}
+.lm-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; min-width: 0; }
+.lm-cell-title { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.lm-cell-text { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin-bottom: 4px; }
+.lm-cell-btn { margin-top: 2px; }
+.lm-cell > .combobox { margin-top: auto; }
+.lm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); flex: none; }
+.lm-dot.ok { background: #5ec8c0; box-shadow: 0 0 0 3px rgba(94, 200, 192, 0.2); }
 
-.lm-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+/* Models: grouped by whether they speak your language, then flat rows in one
+   bordered list per group rather than a box around every model. */
+.lm-group { display: flex; flex-direction: column; gap: 6px; }
+.lm-group-title {
+  margin: 4px 2px 0;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: var(--text);
+}
+.lm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.lm-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+}
+.lm-row:first-child { border-top: 0; }
+.lm-row.in-use { background: var(--accent-surface); }
+.lm-row.in-use::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #5ec8c0; }
+.lm-logo {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--fill);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.lm-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lm-row > .lm-actions { align-self: center; }
+.lm-fact-strong { color: var(--text-2); font-weight: 500; }
+
 .lm-card-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .lm-card-title h4 {
   margin: 0;
@@ -166,9 +222,45 @@
 }
 .lm-pick-row input:focus-visible + .lm-pick-dot { outline: 2px solid #5ec8c0; outline-offset: 2px; }
 .lm-pick-text { display: flex; flex-direction: column; gap: 0; min-width: 0; flex: 1; }
-.lm-pick-name { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; font-weight: 600; }
+.lm-pick-name { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; }
 .lm-pick-desc { margin: 5px 2px 0; font-size: 11.5px; line-height: 1.35; color: var(--text-muted); }
 .lm-pick-size { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* The chosen model's state, under the dropdown in Settings > Providers. */
+.lm-state { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 28px; }
+.lm-state-text {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.lm-state-text > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lm-state + .lm-bar { margin-top: 8px; flex: none; width: 100%; }
+.lm-state ~ .lm-err { margin-top: 6px; }
+.lm-manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 4px 5px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--accent-text);
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lm-manage:hover { color: var(--text); }
+.lm-manage:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; }
+.lm-manage svg { transition: transform 140ms ease; }
+.lm-manage:hover svg { transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) { .lm-manage svg { transition: none; } }
 
 /* ───────────── floating progress pill ───────────── */
 
@@ -273,7 +365,133 @@
 .platform-android .lm-pill { bottom: 84px; }
 .platform-android .lm-facts { gap: 2px 10px; }
 .lm-dialog-wide { width: min(460px, calc(100% - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; }
-.lm-dialog-wide .lm-pick { margin: 0 0 12px; }
+.lm-dialog-wide .combobox { margin: 0 0 6px; }
+.lm-dialog-wide .lm-pick-desc { margin: 0 2px 12px; }
 
-/* In the provider dialog the list scrolls inside itself so the dialog still fits a small window. */
-.ps-opt .lm-pick { max-height: 178px; overflow-y: auto; }
+
+/* ───────────── manager: a box per group, each opening its list ───────────── */
+
+.lm-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lm-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  padding: 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+.lm-tile:hover { border-color: var(--border-hover); background: var(--row-hover); transform: translateY(-1px); }
+.lm-tile:active { transform: none; }
+.lm-tile:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; }
+.lm-tile.has-selected { border-color: var(--accent-border-strong); background: var(--accent-surface); }
+.lm-tile-logos { display: flex; flex-wrap: wrap; gap: 6px; }
+.lm-tile-flag { position: absolute; top: 14px; right: 14px; }
+.lm-tile-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lm-tile-title {
+  font-family: ui-serif, Georgia, serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.lm-tile-blurb { font-size: 12px; line-height: 1.4; color: var(--text-muted); min-height: 2.8em; }
+.lm-tile-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.lm-tile-meta .lm-dot { margin-left: 4px; width: 6px; height: 6px; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .lm-tile { transition: none; transform: none !important; } }
+
+/* A dialog over the Settings window, not over the whole screen, so it reads as
+   part of Settings. It borrows the leave-prompt's scrim layer. */
+.lm-cat-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  /* A flat dim, no blur: blurring made Settings look see-through and smeared. */
+  background: rgba(0, 0, 0, 0.32);
+}
+.lm-cat-card {
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 100%);
+  max-height: 100%;
+  min-height: 0;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.4);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lm-cat-card { animation: lm-cat-pop 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+@keyframes lm-cat-pop { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: none; } }
+.lm-cat-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.lm-cat-head h3 {
+  margin: 0 0 1px;
+  font-family: ui-serif, Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text);
+}
+.lm-cat-head p { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.lm-cat-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-2);
+  background: var(--fill);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.lm-cat-close:hover { background: var(--fill-active); color: var(--text); }
+.lm-cat-close:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; }
+.lm-cat-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 18px; overscroll-behavior: contain; }
+.lm-cat-body .lm-list { border-color: var(--border); }
+
+.lm-add-card { width: min(460px, 100%); padding: 16px 18px 14px; }
+.lm-add-card .lm-custom { border: 0; padding: 0; background: none; }
+
+.lm-engine-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.lm-engine-note > span:not(.lm-dot) { flex: 1; min-width: 0; }
+.lm-engine-note.lm-err { align-items: flex-start; }

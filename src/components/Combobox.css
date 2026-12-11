@@ -59,12 +59,27 @@
   white-space: nowrap;
 }
 
+/* Options with a logo: logo, then the label. */
+.combobox-value.has-icon,
+.combobox-item.has-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.combobox-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.combobox-value.has-icon { min-width: 0; }
+
 .combobox-list {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  z-index: 100;
+  z-index: 10000; /* above every dialog: the list lives on <body> */
   display: flex;
   flex-direction: column;
   background: var(--field, #ffffff);

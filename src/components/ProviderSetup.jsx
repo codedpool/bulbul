@@ -8,7 +8,10 @@ import { endpointKind, isPrivateHost } from "../provider.js";
 import { IS_ANDROID } from "../platform.js";
 import { ensureLocalModel, suggestedModelId } from "../localModels.js";
 import { STT_PROVIDERS, LLM_PROVIDERS, OTHER_PROVIDER, providerForUrl } from "../providerCatalog.js";
-import { LocalModelPicker } from "./LocalModels.jsx";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { AddModelDialog, LocalModelPicker, LocalModelsPane } from "./LocalModels.jsx";
+import Combobox from "./Combobox.jsx";
+import BrandIcon from "./BrandIcon.jsx";
 import "./ProviderSetup.css";
 
 // Where the data goes is the real difference between the options, so every
@@ -28,6 +31,11 @@ const icon = {
       <path d="M7 7h.01M7 17h.01" />
     </svg>
   ),
+  bolt: (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+    </svg>
+  ),
   chip: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="6" y="6" width="12" height="12" rx="2" />
@@ -39,7 +47,7 @@ const icon = {
 const IDLE = { status: "idle", message: "" };
 
 // Said once, plainly: a speech model only does the first step.
-const INTRO = "Transcription turns your voice into text. Cleanup polishes it, and is a separate step. Groq is the default for both.";
+const INTRO = "Transcription turns your voice into text; cleanup polishes it. Groq does both by default.";
 
 function Field({ id, label, hint, extra, children }) {
   return (
@@ -204,6 +212,22 @@ function useProviderDraft(config, updateConfig) {
     setFallback(v);
     touch();
   }
+  // A model was deleted in the manager. If the form was pointing at it, it
+  // falls back to Groq, and the saved copy was already switched there, so the
+  // page shouldn't claim there's something unsaved.
+  function modelRemoved(id) {
+    if (localModel !== id) return;
+    if (choice === "local") setChoice("groq");
+    setBaseline((b) => {
+      try {
+        const v = JSON.parse(b);
+        if (v.choice === "local" && v.localModel === id) return JSON.stringify({ ...v, choice: "groq" });
+      } catch {
+        /* keep it */
+      }
+      return b;
+    });
+  }
 
   async function runTest(cmd, values, setState) {
     setState({ status: "checking", message: "" });
@@ -280,7 +304,7 @@ function useProviderDraft(config, updateConfig) {
   return {
     choice, localModel, stt, llmChoice, llm, fallback, sttTest, llmTest, error, saving, saved, hasGroqKey,
     sttProvider, llmProvider, pickSttProvider, pickLlmProvider, dirty,
-    load, pickChoice, pickLocalModel, pickLlm, editStt, editLlm, editFallback, save,
+    load, pickChoice, pickLocalModel, pickLlm, editStt, editLlm, editFallback, modelRemoved, save,
     testStt: () => runTest("test_stt_endpoint", stt, setSttTest),
     testLlm: () => runTest("test_llm_endpoint", llm, setLlmTest),
   };
@@ -288,71 +312,131 @@ function useProviderDraft(config, updateConfig) {
 
 // ---------- the form itself ----------
 
-function Option({ name, value, checked, onChange, title, hint, tag, desc, where, disabled, children, showDesc }) {
+// One step of a dictation (transcription, then cleanup). In the Settings page
+// the steps hang off a rail, because the second really does follow the first.
+function Step({ id, title, lede, children }) {
   return (
-    <div className={`ps-opt ${checked ? "selected" : ""} ${disabled ? "disabled" : ""}`}>
-      <label className="ps-opt-main">
-        <input type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={onChange} />
-        <span className="ps-radio" aria-hidden />
-        <span className="ps-opt-text">
-          <span className="ps-opt-title">
-            {title}
-            {tag && <span className="ps-tag">{tag}</span>}
-            {hint && <span className="ps-opt-hint">{hint}</span>}
-          </span>
-          {desc && showDesc && <span className="ps-opt-desc">{desc}</span>}
-          <span className="ps-where">
-            {icon[where.icon]}
-            {where.text}
-          </span>
-        </span>
-      </label>
-      {checked && children}
+    <section className="ps-step" aria-labelledby={id}>
+      <header className="ps-step-head">
+        <h3 id={id}>{title}</h3>
+        <p>{lede}</p>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+// "Where does this step run?" as one segmented control, not a stack of radio
+// rows. Arrow keys move the choice, like a native radio group.
+function RouteTabs({ label, value, routes, onChange }) {
+  function onKeyDown(e) {
+    const i = routes.findIndex((r) => r.value === value);
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = routes[(i + step + routes.length) % routes.length];
+    onChange(next.value);
+    e.currentTarget.querySelector(`[data-route="${next.value}"]`)?.focus();
+  }
+  return (
+    <div className="ps-seg" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+      {routes.map((r) => (
+        <button
+          key={r.value}
+          type="button"
+          role="radio"
+          data-route={r.value}
+          aria-checked={value === r.value}
+          tabIndex={value === r.value ? 0 : -1}
+          className={`ps-seg-btn ${value === r.value ? "selected" : ""}`}
+          onClick={() => onChange(r.value)}
+        >
+          {r.brand ? <BrandIcon id={r.brand} size={14} /> : icon[r.icon]}
+          <span>{r.label}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
-// "Another cloud provider": pick a well-known provider and paste a key. Only
-// "Other" shows the server address.
+// The panel under the tabs: what the chosen route is, where your data goes,
+// then its settings.
+function RoutePanel({ route, children }) {
+  const where = (
+    <p className={`ps-where ${route.where.icon === "chip" ? "ps-where-local" : ""} ${children ? "ps-where-inline" : ""}`}>
+      {icon[route.where.icon]}
+      {route.where.text}
+    </p>
+  );
+  return (
+    <div className="ps-route" role="group" aria-label={route.title}>
+      <div className="ps-route-head">
+        {route.brand && <BrandIcon id={route.brand} size={16} />}
+        <strong>{route.title}</strong>
+        {route.tag && <span className="ps-tag">{route.tag}</span>}
+        {!children && route.hint && <span className="ps-route-hint">{route.hint}</span>}
+        {/* A route with a form explains itself, so where the data goes shares
+            the heading's row instead of taking two more lines of height. */}
+        {children && where}
+      </div>
+      {!children && <p className="ps-route-desc">{route.desc}</p>}
+      {!children && where}
+      {children}
+    </div>
+  );
+}
+
+// "Another cloud provider": provider on the left, API key on the right. The
+// model (pre-filled) and Test button sit underneath; only "Other" shows the
+// server address.
 function CloudFields({ idp, providers, provider, onProvider, v, onEdit, test, onTest }) {
-  const tiles = [
-    ...providers,
-    { id: OTHER_PROVIDER, mark: "…", color: "#6b7280", name: "Other", title: "Use any server address" },
+  const options = [
+    ...providers.map((p) => ({ code: p.id, label: p.name, icon: <BrandIcon id={p.icon} size={16} /> })),
+    {
+      code: OTHER_PROVIDER,
+      label: "Other (enter a server address)",
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 4.5" />
+          <path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07l1.33-1.33" />
+        </svg>
+      ),
+    },
   ];
+  // The dropdown needs a value; until one is chosen it shows a prompt.
+  const withPrompt = provider ? options : [{ code: "", label: "Choose a provider…" }, ...options];
   const other = provider === OTHER_PROVIDER;
   const chosen = !!provider;
+  const entry = providers.find((p) => p.id === provider);
   return (
     <div className="ps-form">
-      <Field
-        id={`${idp}-provider`}
-        label="Provider"
-        extra={
-          chosen ? (
-            <span className="ps-field-actions">
-              <TestButton state={test} disabled={!v.url.trim() || !v.model.trim()} onTest={onTest} />
-            </span>
-          ) : null
-        }
-      >
-        <div className="ps-tiles" role="radiogroup" aria-label="Provider">
-          {tiles.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={provider === p.id}
-              className={`ps-tile ${provider === p.id ? "selected" : ""}`}
-              title={p.title || p.name}
-              onClick={() => onProvider(p.id)}
-            >
-              <span className="ps-tile-badge" style={{ background: p.color }} aria-hidden>
-                {p.mark}
-              </span>
-              <span className="ps-tile-name">{p.name}</span>
-            </button>
-          ))}
-        </div>
-      </Field>
+      <div className="ps-row">
+        <Field id={`${idp}-provider`} label="Provider">
+          <Combobox value={provider} options={withPrompt} onChange={onProvider} width="100%" ariaLabel="Provider" />
+        </Field>
+        <Field
+          id={`${idp}-key`}
+          label="API key"
+          extra={
+            entry?.keyUrl ? (
+              <button type="button" className="ps-link" onClick={() => openUrl(entry.keyUrl).catch(() => {})}>
+                Get a key
+              </button>
+            ) : null
+          }
+        >
+          <input
+            id={`${idp}-key`}
+            type="password"
+            value={v.key}
+            disabled={!chosen}
+            placeholder={chosen ? "Paste your key" : "Choose a provider first"}
+            onChange={(e) => onEdit({ key: e.target.value })}
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </Field>
+      </div>
       {other && (
         <Field id={`${idp}-url`} label="Server address">
           <input
@@ -367,37 +451,32 @@ function CloudFields({ idp, providers, provider, onProvider, v, onEdit, test, on
         </Field>
       )}
       {chosen && (
-        <div className="ps-row">
-          <Field id={`${idp}-model`} label="Model">
-            <input
-              id={`${idp}-model`}
-              type="text"
-              value={v.model}
-              placeholder="Model name"
-              onChange={(e) => onEdit({ model: e.target.value })}
-              spellCheck={false}
-              autoComplete="off"
-            />
-          </Field>
-          <Field id={`${idp}-key`} label="API key">
-            <input
-              id={`${idp}-key`}
-              type="password"
-              value={v.key}
-              placeholder="Paste your key"
-              onChange={(e) => onEdit({ key: e.target.value })}
-              spellCheck={false}
-              autoComplete="off"
-            />
-          </Field>
-        </div>
+        <Field
+          id={`${idp}-model`}
+          label="Model"
+          extra={
+            <span className="ps-field-actions">
+              <TestButton state={test} disabled={!v.url.trim() || !v.model.trim()} onTest={onTest} />
+            </span>
+          }
+        >
+          <input
+            id={`${idp}-model`}
+            type="text"
+            value={v.model}
+            placeholder="Model name"
+            onChange={(e) => onEdit({ model: e.target.value })}
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </Field>
       )}
       {chosen && <TestStatus state={test} />}
     </div>
   );
 }
 
-function ProviderForm({ d, variant }) {
+function ProviderForm({ d, variant, onManage, onAddOwn }) {
   const pane = variant === "pane";
   const { choice, stt, llmChoice, llm, fallback } = d;
   const noCleanup = llmChoice === "groq" && !d.hasGroqKey;
@@ -519,91 +598,87 @@ function ProviderForm({ d, variant }) {
       </label>
     ) : null;
 
+  const sttRoutes = [
+    {
+      value: "groq", label: "Groq", icon: "bolt", brand: "groq", title: "Groq", tag: "Default",
+      desc: d.hasGroqKey ? "Fast, and free with your own key. Using the key you've already added." : "Fast, and free with your own key. Add the key on the previous screen or in Settings.",
+      where: { icon: "cloud", text: "Audio is sent to Groq." },
+    },
+    {
+      value: "cloud", label: "Cloud", icon: "cloud", title: "Another cloud provider", hint: "OpenAI, Together, Fireworks…",
+      desc: "Pick a provider and paste your API key. Anything else works too, with its server address.",
+      where: { icon: "cloud", text: "Audio is sent to that provider." },
+    },
+    {
+      value: "self", label: "My server", icon: "network", title: "A server I run", hint: "Ollama, whisper.cpp…",
+      desc: "Any server on your network that speaks the OpenAI transcription API.",
+      where: { icon: "network", text: "Audio goes only to the address you enter." },
+    },
+    ...(IS_ANDROID
+      ? []
+      : [{
+          value: "local", label: "On device", icon: "chip", title: "A model on this computer", hint: "Works offline",
+          desc: "Download a speech model once and transcribe without the internet.",
+          where: { icon: "chip", text: "Audio never leaves this computer." },
+        }]),
+  ];
+  const llmRoutes = [
+    {
+      value: "groq", label: "Groq", icon: "bolt", brand: "groq", title: "Groq", tag: "Default",
+      desc: "Uses your Groq key.",
+      where: { icon: "cloud", text: "Your transcript text is sent to Groq." },
+    },
+    {
+      value: "cloud", label: "Cloud", icon: "cloud", title: "Another cloud provider", hint: "OpenAI, Claude, Gemini…",
+      desc: "Pick a provider and paste your API key. Anything else works too, with its server address.",
+      where: { icon: "cloud", text: "Your transcript text is sent to that provider." },
+    },
+    {
+      value: "self", label: "My server", icon: "network", title: "A server I run", hint: "Ollama, LM Studio…",
+      desc: "Any OpenAI-compatible chat server.",
+      where: { icon: "network", text: "Text goes only to the address you enter." },
+    },
+  ];
+  const sttRoute = sttRoutes.find((r) => r.value === choice) || sttRoutes[0];
+  const llmRoute = llmRoutes.find((r) => r.value === llmChoice) || llmRoutes[0];
+
   return (
-    <div className={`ps-cols ${pane ? "ps-cols-pane" : ""}`}>
-      <section className="ps-col" aria-labelledby="ps-stt-title">
-        <h3 id="ps-stt-title">Transcription</h3>
-        <p className="ps-col-lede">Turns your voice into text.</p>
-        <div className="ps-group" role="radiogroup" aria-label="Transcription provider">
-          <Option
-            name="ps-choice" value="groq" checked={choice === "groq"} onChange={() => d.pickChoice("groq")}
-            title="Groq" tag="Default" showDesc={pane || choice === "groq"}
-            desc={d.hasGroqKey ? "Fast, and free with your own key. Using the key you've already added." : "Fast, and free with your own key. Add the key on the previous screen or in Settings."}
-            where={{ icon: "cloud", text: "Audio is sent to Groq." }}
-          />
-          <Option
-            name="ps-choice" value="self" checked={choice === "self"} onChange={() => d.pickChoice("self")}
-            title="A server I run" hint="Ollama, whisper.cpp…" showDesc={pane}
-            desc="Any server on your network that speaks the OpenAI transcription API."
-            where={{ icon: "network", text: "Audio goes only to the address you enter." }}
-          >
-            {sttForm}
-          </Option>
-          <Option
-            name="ps-choice" value="cloud" checked={choice === "cloud"} onChange={() => d.pickChoice("cloud")}
-            title="Another cloud provider" hint="OpenAI, Together, Fireworks…" showDesc={pane}
-            desc="Pick a provider and paste your API key. Anything else works too, with its server address."
-            where={{ icon: "cloud", text: "Audio is sent to that provider." }}
-          >
+    <div className={`ps-flow ${pane ? "ps-flow-pane" : ""}`}>
+      <Step id="ps-stt-title" title="Transcription" lede="Turns your voice into text.">
+        <RouteTabs label="Transcription provider" value={choice} routes={sttRoutes} onChange={d.pickChoice} />
+        <RoutePanel route={sttRoute}>
+          {choice === "self" && sttForm}
+          {choice === "cloud" && (
             <CloudFields
               idp="ps-stt-cloud" providers={STT_PROVIDERS} provider={d.sttProvider}
               onProvider={d.pickSttProvider} v={stt} onEdit={d.editStt}
               test={d.sttTest} onTest={d.testStt}
             />
-          </Option>
-          {!IS_ANDROID && (
-            <Option
-              name="ps-choice" value="local" checked={choice === "local"} onChange={() => d.pickChoice("local")}
-              title="A model on this computer" hint="Works offline" showDesc={pane}
-              desc="Download a speech model once and transcribe without the internet."
-              where={{ icon: "chip", text: "Audio never leaves this computer. Downloads when you save." }}
-            >
-              <LocalModelPicker selected={d.localModel} onSelect={d.pickLocalModel} />
-            </Option>
           )}
-        </div>
-
+          {choice === "local" && <LocalModelPicker selected={d.localModel} onSelect={d.pickLocalModel} showState onManage={onManage} onAddOwn={onAddOwn} />}
+        </RoutePanel>
         {pane && fallbackToggle}
-      </section>
+      </Step>
 
-      <section className="ps-col" aria-labelledby="ps-clean-title">
-        <h3 id="ps-clean-title">Cleanup</h3>
-        <p className="ps-col-lede">Punctuation, filler words and polish. Needs a language model.</p>
-        <div className="ps-group" role="radiogroup" aria-label="Cleanup provider">
-          <Option
-            name="ps-llm" value="groq" checked={llmChoice === "groq"} onChange={() => d.pickLlm("groq")}
-            title="Groq" showDesc={pane}
-            desc="Uses your Groq key."
-            where={{ icon: "cloud", text: "Your transcript text is sent to Groq." }}
-          />
-          <Option
-            name="ps-llm" value="self" checked={llmChoice === "self"} onChange={() => d.pickLlm("self")}
-            title="A server I run" hint="Ollama, LM Studio…" showDesc={pane}
-            desc="Any OpenAI-compatible chat server."
-            where={{ icon: "network", text: "Text goes only to the address you enter." }}
-          >
-            {llmForm}
-          </Option>
-          <Option
-            name="ps-llm" value="cloud" checked={llmChoice === "cloud"} onChange={() => d.pickLlm("cloud")}
-            title="Another cloud provider" hint="OpenAI, Cerebras, Gemini…" showDesc={pane}
-            desc="Pick a provider and paste your API key. Anything else works too, with its server address."
-            where={{ icon: "cloud", text: "Your transcript text is sent to that provider." }}
-          >
+      <Step id="ps-clean-title" title="Cleanup" lede="Punctuation, filler words and polish. Needs a language model.">
+        <RouteTabs label="Cleanup provider" value={llmChoice} routes={llmRoutes} onChange={d.pickLlm} />
+        <RoutePanel route={llmRoute}>
+          {llmChoice === "self" && llmForm}
+          {llmChoice === "cloud" && (
             <CloudFields
               idp="ps-llm-cloud" providers={LLM_PROVIDERS} provider={d.llmProvider}
               onProvider={d.pickLlmProvider} v={llm} onEdit={d.editLlm}
               test={d.llmTest} onTest={d.testLlm}
             />
-          </Option>
-        </div>
+          )}
+        </RoutePanel>
         {!pane && fallbackToggle}
         {noCleanup && (
           <p className="ps-note ps-note-warn">
             No cleanup service is set, so Bulbul will type your words exactly as you said them.
           </p>
         )}
-      </section>
+      </Step>
     </div>
   );
 }
@@ -699,6 +774,14 @@ export default function ProviderSetupModal({ open, config, updateConfig, onClose
 // before it switches page or closes: it reads `.dirty` and calls `.save()`.
 export function ProviderSetupPane({ config, updateConfig, guardRef }) {
   const d = useProviderDraft(config, updateConfig);
+  // "main" is the form; "models" is the on-device model manager laid over it.
+  const [view, setView] = useState("main");
+  const [adding, setAdding] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    rootRef.current?.closest(".settings-modal-pane")?.scrollTo({ top: 0 });
+  }, [view]);
 
   useLayoutEffect(() => {
     d.load();
@@ -716,10 +799,53 @@ export function ProviderSetupPane({ config, updateConfig, guardRef }) {
     [guardRef]
   );
 
+  // The dialog sits over whichever view is showing; picking "Add your own
+  // model" in the dropdown and the button on the manager open the same one.
+  const addDialog = adding && (
+    <AddModelDialog
+      config={config}
+      updateConfig={updateConfig}
+      onClose={() => setAdding(false)}
+      onAdded={(id) => d.pickLocalModel(id)}
+    />
+  );
+
+  if (view === "models") {
+    return (
+      <div className="ps-pane ps-sheet" ref={rootRef}>
+        <header className="ps-sheet-head">
+          <button type="button" className="ps-back" onClick={() => setView("main")}>
+            <svg width="7" height="11" viewBox="0 0 7 11" aria-hidden>
+              <path d="M6 1L1.5 5.5 6 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Providers
+          </button>
+          <div className="ps-sheet-title">
+            <h3>Models on this computer</h3>
+            <p>Download once, then dictate offline. Audio never leaves this computer.</p>
+          </div>
+        </header>
+        <LocalModelsPane
+          config={config}
+          updateConfig={updateConfig}
+          embedded
+          selectedId={d.localModel}
+          onPick={(id) => {
+            d.pickLocalModel(id);
+            setView("main");
+          }}
+          onGone={d.modelRemoved}
+          onAddOwn={() => setAdding(true)}
+        />
+        {addDialog}
+      </div>
+    );
+  }
+
   return (
-    <div className="ps-pane">
-      <p className="ps-pane-lede">{INTRO}</p>
-      <ProviderForm d={d} variant="pane" />
+    <div className="ps-pane" ref={rootRef}>
+      <ProviderForm d={d} variant="pane" onManage={() => setView("models")} onAddOwn={() => setAdding(true)} />
+      {addDialog}
       <div className={`ps-pane-foot ${d.dirty ? "dirty" : ""}`}>
         <span className="ps-foot-status" role="status">
           {d.error ? (

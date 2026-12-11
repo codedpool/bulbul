@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Romanch Roshan Singh
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import "./Combobox.css";
 
 /**
@@ -15,7 +16,7 @@ import "./Combobox.css";
  *
  * Props:
  *   value      — the selected option's `code`
- *   options    — Array<{ code: string, label: string }>
+ *   options    — Array<{ code: string, label: string, icon?: ReactNode }>
  *   onChange   — (code: string) => void
  *   disabled   — optional, disables interaction and dims the control
  *   width      — optional, CSS width (string or number); default 240px
@@ -38,23 +39,60 @@ export default function Combobox({
   // "down" puts the popup below the trigger (default); "up" anchors it
   // above. Decided at open time based on viewport space.
   const [direction, setDirection] = useState("down");
+  // Where the popup sits. It is drawn in a portal on <body> with fixed
+  // coordinates, so no parent's overflow or rounded corners can ever clip it.
+  const [pos, setPos] = useState(null);
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
+  const listRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
     const onDocDown = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+      const t = e.target;
+      if (rootRef.current?.contains(t) || listRef.current?.contains(t)) return;
+      setOpen(false);
+    };
+    // The popup is pinned to the screen, so anything that moves the trigger
+    // closes it rather than leaving it floating.
+    const onMove = (e) => {
+      if (listRef.current?.contains(e.target)) return;
+      setOpen(false);
     };
     const onKey = (e) => {
       if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDocDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
     return () => {
       document.removeEventListener("mousedown", onDocDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, true);
     };
+  }, [open]);
+
+  // Measure after the popup mounts so its real height decides up or down.
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const below = window.innerHeight - rect.bottom - 10;
+    const above = rect.top - 10;
+    const want = Math.min(LIST_MAX_HEIGHT, listRef.current?.scrollHeight ?? LIST_MAX_HEIGHT);
+    const up = below < want && above > below;
+    setDirection(up ? "up" : "down");
+    setPos({
+      left: rect.left,
+      width: rect.width,
+      maxHeight: Math.max(120, Math.min(LIST_MAX_HEIGHT, up ? above : below)),
+      ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+    });
   }, [open]);
 
   // Close on disable transition (e.g. parent toggles off while open).
@@ -62,25 +100,11 @@ export default function Combobox({
     if (disabled && open) setOpen(false);
   }, [disabled, open]);
 
-  function decideDirection() {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (!rect) return "down";
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    // Flip up only if below truly can't fit AND above has more room.
-    // Keeps the default "open downward" feel for the common case.
-    if (spaceBelow < LIST_MAX_HEIGHT && spaceAbove > spaceBelow) return "up";
-    return "down";
-  }
-
   function toggle(e) {
     e.preventDefault();
     e.stopPropagation();
     if (disabled) return;
-    setOpen((wasOpen) => {
-      if (!wasOpen) setDirection(decideDirection());
-      return !wasOpen;
-    });
+    setOpen((wasOpen) => !wasOpen);
   }
 
   const selected = options.find((o) => o.code === value) || options[0];
@@ -102,30 +126,45 @@ export default function Combobox({
         aria-expanded={open}
         aria-label={ariaLabel}
       >
-        <span className="combobox-value">{selected?.label ?? ""}</span>
+        <span className={`combobox-value ${selected?.icon ? "has-icon" : ""}`}>
+          {selected?.icon}
+          <span className="combobox-text">{selected?.label ?? ""}</span>
+        </span>
         <ComboChevron />
       </button>
-      {open && (
-        <div className={`combobox-list ${direction === "up" ? "up" : ""}`} role="listbox">
-          {options.map((o) => (
-            <button
-              key={o.code}
-              type="button"
-              role="option"
-              aria-selected={o.code === value}
-              className={`combobox-item ${o.code === value ? "selected" : ""}`}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onChange(o.code);
-                setOpen(false);
-              }}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={listRef}
+            className={`combobox-list ${direction === "up" ? "up" : ""}`}
+            role="listbox"
+            style={
+              pos
+                ? { position: "fixed", right: "auto", top: "auto", bottom: "auto", ...pos }
+                : { position: "fixed", left: 0, top: 0, right: "auto", visibility: "hidden" }
+            }
+          >
+            {options.map((o) => (
+              <button
+                key={o.code}
+                type="button"
+                role="option"
+                aria-selected={o.code === value}
+                className={`combobox-item ${o.icon ? "has-icon" : ""} ${o.code === value ? "selected" : ""}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onChange(o.code);
+                  setOpen(false);
+                }}
+              >
+                {o.icon}
+                <span className="combobox-text">{o.label}</span>
+              </button>
+            ))}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

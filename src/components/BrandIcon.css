@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (c) 2026 Romanch Roshan Singh */
+
+/* Brand logos: the SVG is 1em square, sized by the wrapper's font-size. */
+.brand-icon { display: inline-flex; flex: none; line-height: 0; }
+.brand-icon svg { width: 1em; height: 1em; }

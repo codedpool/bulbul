@@ -783,7 +783,7 @@ function App() {
         config={config}
         updateConfig={updateConfig}
         onChooseAnother={() => {
-          setSettingsCategory("local");
+          setSettingsCategory("providers");
           setSettingsOpen(true);
         }}
       />
