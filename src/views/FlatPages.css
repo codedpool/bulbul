@@ -1187,3 +1187,14 @@
   .flat-page .vf-quotes { grid-template-columns: 1fr; gap: 14px; }
   .flat-page .cf-full { grid-template-columns: 1fr; }
 }
+
+/* Home: the "Recent activity" heading, in the same plain sentence-case style
+   as the other redesigned pages. Everything else on Home keeps its old look. */
+.home .hm-activity-title {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-2);
+}

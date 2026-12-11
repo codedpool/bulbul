@@ -10,6 +10,7 @@ import ConfirmDialog from "../components/ConfirmDialog.jsx";
 import { OS_NOUN, IS_ANDROID } from "../platform.js";
 import featureHomeImg from "../assets/feature-home.png";
 import { homeRouteLine } from "../provider.js";
+import "./FlatPages.css";
 
 const PAGE_SIZE = 50;
 
@@ -159,7 +160,7 @@ export default function HomeView({ displayName, config }) {
       </section>
 
       <section className="timeline-section">
-        <h3>Recent activity</h3>
+        {IS_ANDROID ? <h3>Recent activity</h3> : <h2 className="hm-activity-title">Recent activity</h2>}
         {recent.length === 0 ? (
           <div className="empty-state">
             <p>
