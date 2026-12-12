@@ -811,7 +811,11 @@ class SetupActivity : Activity() {
     // KEEP THE WORDING TRUE. Every sentence here maps to code:
     //  - reads the focused field / watches it ~12s: TextInjector, CorrectionWatcher
     //  - corrections kept on the phone only: corrections.json, never uploaded
-    //  - audio + transcript go to Groq with the person's own key: GroqClient
+    //  - audio + transcript go to the provider the person set up (Groq with their
+    //    own key by default; a server they run; or nothing, for an on-device
+    //    model): GroqClient, EndpointStt, EndpointLlm, LocalStt
+    //  - Command mode sends the text selected in the other app, with the spoken
+    //    instruction, to the same language-model provider: Command.run
     //  - app name + a few recent dictations as style hints: Cleanup.buildSystemPrompt
     // If any of that changes, change this text and bump ACCESSIBILITY_DISCLOSURE.
 
@@ -837,9 +841,10 @@ class SetupActivity : Activity() {
             append("\u2022 Types your cleaned-up dictation into the field.\n")
             append("\u2022 Pauses itself on password fields.\n\n")
             heading(this, "What stays on your phone")
-            append("Text Bulbul reads from other apps is never uploaded. When you correct a word, the before-and-after is saved only on this phone so Bulbul can suggest a dictionary entry. You can delete these in the app.\n\n")
-            heading(this, "What is sent, and only when you use the bubble")
-            append("The audio you just recorded and its transcript are sent to Groq, using your own Groq key, to be transcribed and cleaned up. The name of the app you are typing in is included so the tone can match, and, if you leave personalization on, a few of your recent dictations as style examples. Nothing is sold or used for ads.\n\n")
+            append("When you dictate, the text Bulbul reads from other apps is not uploaded. When you correct a word, the before-and-after is saved only on this phone so Bulbul can suggest a dictionary entry. You can delete these in the app.\n\n")
+            heading(this, "What is sent, and only when you use Bulbul")
+            append("When you dictate, the audio you just recorded and its transcript are sent to the provider you set up, Groq with your own key unless you chose another provider, a server you run, or a model on this phone (which sends nothing). The name of the app you are typing in is included so the tone can match, and, if you leave personalization on, a few of your recent dictations as style examples.\n\n")
+            append("If you use Command mode, the text you have selected in the other app is also sent, with your spoken instruction, to your language-model provider so it can carry out the edit. Nothing is sold or used for ads.\n\n")
             append("Some payment apps, including UPI apps, block payments while any accessibility service is on. Turn Bulbul\u2019s Accessibility off in Android Settings before you pay, and back on afterwards.\n\n")
             append("You can turn Accessibility off at any time in Android Settings.")
         }
@@ -899,7 +904,7 @@ class SetupActivity : Activity() {
 
         /// Version of the disclosure wording above. Bump it when the text
         /// changes in substance so everyone sees the new version once.
-        private const val ACCESSIBILITY_DISCLOSURE = 1
+        private const val ACCESSIBILITY_DISCLOSURE = 2
         private const val KEY_DISCLOSURE = "a11y_disclosure"
 
         private fun setupPrefs(context: Context) =
