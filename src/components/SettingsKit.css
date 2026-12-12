@@ -175,13 +175,13 @@
    edge (a tall pill), or centred along the bottom (a wide one) */
 .settings-modal .sk-screen {
   position: relative;
-  height: 96px;
-  margin-top: 4px;
+  height: 68px;
+  margin-top: 0;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background:
-    linear-gradient(var(--fill), var(--fill)) 50% 18px / 44% 7px no-repeat,
-    linear-gradient(var(--fill), var(--fill)) 50% 34px / 32% 6px no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 50% 11px / 44% 6px no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 50% 23px / 32% 5px no-repeat,
     var(--bg);
 }
 .settings-modal .sk-dock,

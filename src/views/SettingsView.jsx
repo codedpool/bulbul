@@ -779,7 +779,7 @@ function GeneralLook({ config, updateConfig }) {
       {!IS_ANDROID && (
         <ToggleRow
           title="Themed icons"
-          hint="Swap the plain line icons for the colourful clay icon set. Also on the right-hand strip."
+          hint="Colourful clay icons instead of the plain line ones."
           checked={!!config.themed_icons}
           onChange={(v) => updateConfig({ ...config, themed_icons: v })}
         />
