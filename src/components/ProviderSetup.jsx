@@ -14,11 +14,12 @@ import Combobox from "./Combobox.jsx";
 import BrandIcon from "./BrandIcon.jsx";
 import "./ProviderSetup.css";
 import { useMascot } from "../mascot.js";
+import Ico from "./Ico.jsx";
 
 // Where the data goes is the real difference between the options, so every
 // one says it in plain words.
 
-const icon = {
+const plainIcon = {
   cloud: (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.78A6 6 0 1 0 6 18.5" />
@@ -44,6 +45,12 @@ const icon = {
     </svg>
   ),
 };
+
+// Themed pack stand-ins; Groq and the other providers keep their own logos.
+const PACK = { cloud: "cloud", network: "providers", chip: "monitor" };
+const icon = Object.fromEntries(
+  Object.entries(plainIcon).map(([k, v]) => [k, <Ico key={k} name={PACK[k]} size={22} fallback={v} />]),
+);
 
 const IDLE = { status: "idle", message: "" };
 

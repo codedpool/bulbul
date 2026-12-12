@@ -410,6 +410,10 @@ pub struct Config {
     #[serde(default = "default_theme")]
     pub theme: String,
 
+    /// Draw the themed (clay) icon pack instead of the plain line icons. Off by default.
+    #[serde(default)]
+    pub themed_icons: bool,
+
     /// True once the user has finished (or explicitly skipped) the
     /// first-run wizard. Defaults to false so fresh installs see it.
     /// "Re-run setup wizard" (Settings ▸ About) flips this back to false
@@ -821,6 +825,7 @@ impl Default for Config {
             learn_corrections: default_learn_corrections(),
             copy_result_to_clipboard: default_copy_result_to_clipboard(),
             theme: default_theme(),
+            themed_icons: false,
             onboarding_completed: false,
             onboarding_ever_completed: false,
             telemetry_enabled: default_telemetry_enabled(),

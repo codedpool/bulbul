@@ -12,6 +12,7 @@ import featureScratchpadImg from "../assets/feature-scratchpad.png";
 import blankBird from "../assets/scratch-blank.webp";
 import "./FlatPages.css";
 import { useMascot } from "../mascot.js";
+import Ico from "../components/Ico.jsx";
 
 const AUTOSAVE_DELAY_MS = 600;
 
@@ -619,6 +620,10 @@ function relativeTime(unix) {
 }
 
 function PlusIcon() {
+  return <Ico name="plus" size={20} fallback={<PlusIconPlain />} />;
+}
+
+function PlusIconPlain() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <line x1="12" y1="5" x2="12" y2="19" />
@@ -628,6 +633,10 @@ function PlusIcon() {
 }
 
 function SearchIcon() {
+  return <Ico name="magnifier" size={20} fallback={<SearchIconPlain />} />;
+}
+
+function SearchIconPlain() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <circle cx="11" cy="11" r="8" />
@@ -637,6 +646,10 @@ function SearchIcon() {
 }
 
 function BackArrowIcon() {
+  return <Ico name="arrow-left" size={30} fallback={<BackArrowIconPlain />} />;
+}
+
+function BackArrowIconPlain() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <line x1="19" y1="12" x2="5" y2="12" />
@@ -647,6 +660,10 @@ function BackArrowIcon() {
 
 
 function TrashIcon() {
+  return <Ico name="trash" size={20} fallback={<TrashIconPlain />} />;
+}
+
+function TrashIconPlain() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M3 6h18" />

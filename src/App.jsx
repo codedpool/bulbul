@@ -26,6 +26,8 @@ import FeedbackDialog from "./FeedbackDialog.jsx";
 import LinuxSupportBanner from "./LinuxSupportBanner.jsx";
 import HotkeyHealthBanner from "./HotkeyHealthBanner.jsx";
 import { applyTheme } from "./theme.js";
+import Ico from "./components/Ico.jsx";
+import { setThemedIcons } from "./themedIcons.js";
 import { canTranscribe } from "./provider.js";
 import { IS_LINUX, IS_MAC, RELAUNCH_HINT, IS_ANDROID } from "./platform.js";
 import "./App.css";
@@ -34,7 +36,7 @@ const SPONSOR_URL = "https://bulbultypes.xyz/sponsor";
 // Android still opens the website; desktop has its own Sponsor page in the app.
 const openSponsor = () => { openUrl(SPONSOR_URL).catch(() => {}); };
 
-function HeartIcon({ size = 14 }) {
+function HeartIconPlain({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden style={{ display: "block", overflow: "visible" }}>
       <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
@@ -42,7 +44,7 @@ function HeartIcon({ size = 14 }) {
   );
 }
 
-function NoteIcon({ size = 14 }) {
+function NoteIconPlain({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ display: "block" }}>
       <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.2 3.6a.5.5 0 0 1-.8-.4V16h-.5A1.5 1.5 0 0 1 4 14.5z" />
@@ -51,7 +53,15 @@ function NoteIcon({ size = 14 }) {
   );
 }
 
-const ICONS = {
+function HeartIcon({ size = 14 }) {
+  return <Ico name="heart-filled" size={Math.round(size * 1.6)} fallback={<HeartIconPlain size={size} />} />;
+}
+
+function NoteIcon({ size = 14 }) {
+  return <Ico name="bubble" size={Math.round(size * 1.6)} fallback={<NoteIconPlain size={size} />} />;
+}
+
+const PLAIN_ICONS = {
   tap: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11" />
@@ -81,6 +91,13 @@ const ICONS = {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
       <path d="M1 1l22 22" />
+    </svg>
+  ),
+  icons: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4" width="18" height="16" rx="4" />
+      <path d="M12 4v16" />
+      <rect x="6" y="9" width="3" height="6" rx="1" />
     </svg>
   ),
   home: (
@@ -143,6 +160,18 @@ const ICONS = {
   ),
 };
 
+// Which themed-pack icon stands in for each plain one.
+const PACK_NAME = {
+  tap: "hand", mouse: "mouse", lower: "case", window: "power", tray: "eye-slash", icons: "toggle-themed",
+  home: "home", insights: "insights", dictionary: "dictionary", snippets: "snippets",
+  transforms: "transforms", style: "style", scratchpad: "scratchpad", settings: "settings",
+};
+// The "Themed icons" switch is the one exception: it shows the look you would
+// switch to (themed while the app is plain, plain while the app is themed).
+const ICONS = Object.fromEntries(
+  Object.entries(PLAIN_ICONS).map(([k, v]) => [k, <Ico key={k} name={PACK_NAME[k]} invert={k === "icons"} fallback={v} />]),
+);
+
 const SECTIONS = [
   { id: "home", label: "Home", working: true },
   { id: "insights", label: "Insights", working: true },
@@ -173,6 +202,8 @@ function App() {
   // navigation level.
   const [settingsSection, setSettingsSection] = useState(null);
   const [config, setConfig] = useState(null);
+  // The themed icon pack is desktop only; Android keeps the plain icons.
+  useEffect(() => { setThemedIcons(!IS_ANDROID && !!config?.themed_icons); }, [config?.themed_icons]);
   // A completed Mac setup can lose its usable Accessibility grant after an
   // ad-hoc-signed update. Keep the dashboard behind a one-purpose recovery
   // gate until the native trust check answers, rather than briefly showing a
@@ -835,6 +866,13 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
       tip: `On: the tray icon disappears. Bulbul keeps running and the pill still shows while you dictate. ${RELAUNCH_HINT}`,
       set: (v) => toggleHideTray(v),
     },
+    {
+      id: "icons",
+      label: "Themed icons",
+      on: !!config.themed_icons,
+      tip: "On: the app uses the colourful clay icon set instead of the plain line icons.",
+      set: (v) => updateConfig({ ...config, themed_icons: v }),
+    },
   ];
 
   return (
@@ -898,10 +936,12 @@ function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, 
             title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
             onClick={onToggleSidebar}
           >
-            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
-              <rect x="1.5" y="2.5" width="13" height="11" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" />
-              <line x1="6" y1="3" x2="6" y2="13" stroke="currentColor" strokeWidth="1.2" />
-            </svg>
+            <Ico name="toggle" size={22} fallback={
+              <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden>
+                <rect x="1.5" y="2.5" width="13" height="11" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                <line x1="6" y1="3" x2="6" y2="13" stroke="currentColor" strokeWidth="1.2" />
+              </svg>
+            } />
           </button>
         )}
       </div>
@@ -934,14 +974,18 @@ function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, 
           onClick={onToggleTheme}
         >
           {resolvedTheme === "dark" ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-            </svg>
+            <Ico name="sun" size={22} fallback={
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            } />
           ) : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
+            <Ico name="moon" size={22} fallback={
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            } />
           )}
         </button>
         {/* On macOS the OS owns minimize / maximize / close — the red,
@@ -956,9 +1000,11 @@ function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, 
               title="Minimize"
               onClick={() => win.minimize().catch(() => {})}
             >
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-                <line x1="1.5" y1="5" x2="8.5" y2="5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
-              </svg>
+              <Ico name="minimize" size={20} fallback={
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+                  <line x1="1.5" y1="5" x2="8.5" y2="5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
+                </svg>
+              } />
             </button>
             <button
               className="tb-btn"
@@ -967,14 +1013,18 @@ function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, 
               onClick={() => win.toggleMaximize().catch(() => {})}
             >
               {isMaximized ? (
-                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-                  <rect x="2" y="3.2" width="5.5" height="5.5" fill="none" stroke="currentColor" strokeWidth="1" />
-                  <path d="M3.2 3.2 V1.5 H8.5 V6.8 H6.8" fill="none" stroke="currentColor" strokeWidth="1" />
-                </svg>
+                <Ico name="restore" size={20} fallback={
+                  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+                    <rect x="2" y="3.2" width="5.5" height="5.5" fill="none" stroke="currentColor" strokeWidth="1" />
+                    <path d="M3.2 3.2 V1.5 H8.5 V6.8 H6.8" fill="none" stroke="currentColor" strokeWidth="1" />
+                  </svg>
+                } />
               ) : (
-                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-                  <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1" />
-                </svg>
+                <Ico name="maximize" size={20} fallback={
+                  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+                    <rect x="1.5" y="1.5" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1" />
+                  </svg>
+                } />
               )}
             </button>
             <button
@@ -983,10 +1033,12 @@ function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, 
               title="Close"
               onClick={() => win.close().catch(() => {})}
             >
-              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
-                <line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
-                <line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
-              </svg>
+              <Ico name="close" size={20} fallback={
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+                  <line x1="1.5" y1="1.5" x2="8.5" y2="8.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
+                  <line x1="8.5" y1="1.5" x2="1.5" y2="8.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
+                </svg>
+              } />
             </button>
           </>
         )}

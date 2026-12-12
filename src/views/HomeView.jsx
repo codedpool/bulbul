@@ -13,6 +13,7 @@ import greetingBird from "../assets/home-greeting.webp";
 import { homeRouteLine } from "../provider.js";
 import "./FlatPages.css";
 import { useMascot } from "../mascot.js";
+import Ico from "../components/Ico.jsx";
 
 const PAGE_SIZE = 50;
 
@@ -264,6 +265,10 @@ function DictationRow({ d, onRequestDelete }) {
 }
 
 function CopyIcon() {
+  return <Ico name="copy" size={20} fallback={<CopyIconPlain />} />;
+}
+
+function CopyIconPlain() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
@@ -281,6 +286,10 @@ function CheckIcon() {
 }
 
 function TrashIcon() {
+  return <Ico name="trash" size={20} fallback={<TrashIconPlain />} />;
+}
+
+function TrashIconPlain() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M3 6h18" />

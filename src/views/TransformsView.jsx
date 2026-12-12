@@ -10,6 +10,7 @@ import { IS_MAC, IS_ANDROID, META_KEY_NAME } from "../platform.js";
 import featureTransformsImg from "../assets/feature-transforms.png";
 import "./FlatPages.css";
 import { useMascot } from "../mascot.js";
+import Ico from "../components/Ico.jsx";
 
 const TRANSFORMS_HERO_SAMPLES = [
   { trigger: "Polish", expansion: "Fix grammar, tighten flow, keep meaning." },
@@ -655,6 +656,10 @@ function domKeyToName(code) {
 }
 
 function PlusIcon() {
+  return <Ico name="plus" size={20} fallback={<PlusIconPlain />} />;
+}
+
+function PlusIconPlain() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <line x1="12" y1="5" x2="12" y2="19" />
@@ -664,6 +669,10 @@ function PlusIcon() {
 }
 
 function ResetIcon() {
+  return <Ico name="refresh" size={20} fallback={<ResetIconPlain />} />;
+}
+
+function ResetIconPlain() {
   return (
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M3 12a9 9 0 1 0 3-6.7" />
@@ -673,6 +682,10 @@ function ResetIcon() {
 }
 
 function EditIcon() {
+  return <Ico name="edit" size={20} fallback={<EditIconPlain />} />;
+}
+
+function EditIconPlain() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 20h9" />
@@ -682,6 +695,10 @@ function EditIcon() {
 }
 
 function TrashIcon() {
+  return <Ico name="trash" size={20} fallback={<TrashIconPlain />} />;
+}
+
+function TrashIconPlain() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M3 6h18" />
@@ -692,6 +709,10 @@ function TrashIcon() {
 }
 
 function BackArrowIcon() {
+  return <Ico name="arrow-left" size={30} fallback={<BackArrowIconPlain />} />;
+}
+
+function BackArrowIconPlain() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <line x1="19" y1="12" x2="5" y2="12" />

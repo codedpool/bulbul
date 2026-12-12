@@ -2478,6 +2478,12 @@ kbd {
   pointer-events: none;
 }
 
+/* Themed magnifier sits where the plain one does (the plain rule above targets svg only). */
+.search-input .ico-img {
+  position: absolute;
+  left: 8px;
+}
+
 .search-input input {
   flex: 1;
   padding-left: 36px !important;
@@ -4977,3 +4983,10 @@ html:not(.platform-android) .fb-bird {
   filter: drop-shadow(0 5px 6px rgba(28, 40, 70, 0.16));
 }
 :root[data-theme="dark"] .fb-bird { filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.45)); }
+
+/* ── Themed icon pack (Settings ▸ Look and feel, or the right-hand strip) ── */
+.ico-img { display: block; flex: none; user-select: none; pointer-events: none; }
+.nav-icon .ico-img,
+.settings-nav-icon .ico-img { width: 22px; height: 22px; margin: -3px; }
+.mode-icon .ico-img { width: 24px; height: 24px; }
+.ps-where .ico-img { width: 20px; height: 20px; margin: -3px 0; }

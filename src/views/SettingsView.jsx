@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { applyTheme } from "../theme.js";
+import Ico from "../components/Ico.jsx";
 import Combobox from "../components/Combobox.jsx";
 import MouseButtonRecorder from "../components/MouseButtonRecorder.jsx";
 import { PaneHeader, Group, Method, Tabs } from "../components/SettingsKit.jsx";
@@ -775,6 +776,14 @@ function GeneralLook({ config, updateConfig }) {
           ))}
         </div>
       </Row>
+      {!IS_ANDROID && (
+        <ToggleRow
+          title="Themed icons"
+          hint="Swap the plain line icons for the colourful clay icon set. Also on the right-hand strip."
+          checked={!!config.themed_icons}
+          onChange={(v) => updateConfig({ ...config, themed_icons: v })}
+        />
+      )}
       {!IS_ANDROID && (
         <Row title="Pill position" hint="Halfway down the left or right edge, or centred along the bottom. You can also drag the pill there." stack>
           <div className="sk-screen" role="radiogroup" aria-label="Pill position">
@@ -1669,6 +1678,14 @@ function HotkeyControl({ combo, isRecording, error, onStart, onCancel }) {
 // ─────────────── Icons ───────────────
 
 function CloseIcon() {
+  return <Ico name="close" size={24} fallback={<CloseIconPlain />} />;
+}
+
+function BackIcon() {
+  return <Ico name="arrow-left" size={30} fallback={<BackIconPlain />} />;
+}
+
+function CloseIconPlain() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <line x1="6" y1="6" x2="18" y2="18" />
@@ -1677,7 +1694,7 @@ function CloseIcon() {
   );
 }
 
-function BackIcon() {
+function BackIconPlain() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <line x1="19" y1="12" x2="5" y2="12" />
@@ -1687,6 +1704,10 @@ function BackIcon() {
 }
 
 function ChevronIcon() {
+  return <Ico name="chevron" size={24} fallback={<ChevronIconPlain />} />;
+}
+
+function ChevronIconPlain() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <polyline points="9 18 15 12 9 6" />
@@ -1694,7 +1715,17 @@ function ChevronIcon() {
   );
 }
 
+const CATEGORY_PACK = {
+  general: "sliders", account: "account-key", providers: "providers", local: "monitor", sponsor: "heart-outline",
+  hotkeys: "keyboard", overlay: "record", personalization: "sparkle", startup: "power",
+  privacy: "shield", about: "info",
+};
+
 function CategoryIcon({ id }) {
+  return <Ico name={CATEGORY_PACK[id]} fallback={<CategoryIconPlain id={id} />} />;
+}
+
+function CategoryIconPlain({ id }) {
   const props = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
   switch (id) {
     case "general":
