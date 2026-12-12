@@ -423,6 +423,7 @@
 .ps-groq-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); }
 .ps-groq-state { font-weight: 500; }
 .ps-groq-actions { margin-left: auto; display: inline-flex; gap: 12px; }
+.ps-groq-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 .ps-link:disabled { opacity: 0.45; cursor: not-allowed; text-decoration: none; }
 .ps-link-quiet { color: var(--text-muted); }
 .ps-groq-edit { display: flex; gap: 8px; }

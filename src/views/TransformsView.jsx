@@ -197,18 +197,17 @@ export default function TransformsView() {
         </div>
       ) : (
         IS_ANDROID ? (
-          <div className="transform-grid">
+          <ul className="m-tf-list">
             {transforms.map((t) => (
-              <TransformCard
+              <TransformItem
                 key={t.id}
                 transform={t}
-                slotStatus={statusForTransform(t.id)}
                 onEdit={() => setEditing(t)}
                 onDelete={() => remove(t.id)}
                 onSetDefault={() => setDefault(t.id)}
               />
             ))}
-          </div>
+          </ul>
         ) : (
           <ul className="fp-list">
             {transforms.map((t) => (
@@ -362,6 +361,39 @@ function TransformRow({ transform, slotStatus, onEdit, onDelete }) {
       <span className="fp-actions">
         <button type="button" className="icon-btn" onClick={onEdit} aria-label={`Edit ${transform.name}`} title="Edit"><EditIcon /></button>
         <button type="button" className="icon-btn danger" onClick={onDelete} aria-label={`Delete ${transform.name}`} title="Delete"><TrashIcon /></button>
+      </span>
+    </li>
+  );
+}
+
+// Phone list row. No card per item: a radio on the left says which one is the
+// default (tap another to change it), the name and what it does sit in the
+// middle, and edit / delete are small icons on the right. There is no
+// keyboard shortcut here, since transforms run from the text-selection menu.
+function TransformItem({ transform, onEdit, onDelete, onSetDefault }) {
+  const uses = transform.hit_count || 0;
+  return (
+    <li className={`m-tf-row${transform.is_default ? " default" : ""}`}>
+      <button
+        type="button"
+        className="m-tf-radio"
+        onClick={transform.is_default ? undefined : onSetDefault}
+        aria-label={transform.is_default ? `${transform.name} is the default` : `Make ${transform.name} the default`}
+        aria-pressed={!!transform.is_default}
+      >
+        <span className="m-tf-dot" />
+      </button>
+      <button type="button" className="m-tf-main" onClick={onEdit}>
+        <span className="m-tf-name">{transform.name}</span>
+        {transform.description && <span className="m-tf-desc">{transform.description}</span>}
+        <span className="m-tf-meta">
+          {transform.is_default ? "Default · " : ""}
+          {uses > 0 ? `used ${uses} ${uses === 1 ? "time" : "times"}` : "not used yet"}
+        </span>
+      </button>
+      <span className="m-tf-actions">
+        <button type="button" className="icon-btn" onClick={onEdit} aria-label={`Edit ${transform.name}`}><EditIcon /></button>
+        <button type="button" className="icon-btn danger" onClick={onDelete} aria-label={`Delete ${transform.name}`}><TrashIcon /></button>
       </span>
     </li>
   );

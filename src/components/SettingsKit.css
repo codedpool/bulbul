@@ -322,3 +322,7 @@
 
 /* Help and support: one action per row, all the same width so they line up. */
 .settings-modal .sk-help-btn { box-sizing: border-box; width: 168px; padding-inline: 12px; justify-content: center; text-align: center; white-space: nowrap; }
+
+/* "Get it on Google Play": the mark sits beside the label. */
+.settings-modal .sk-help-btn.sk-play-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.sk-play-btn svg { flex: none; }

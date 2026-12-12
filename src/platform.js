@@ -50,6 +50,10 @@ export const OS_NOUN = IS_MAC
       ? "Android"
       : "Windows";
 
+/// Device wording: the same sentence says "computer" on desktop and "phone" here.
+export const THIS_DEVICE = IS_ANDROID ? "this phone" : "this computer";
+export const YOUR_DEVICE = IS_ANDROID ? "your phone" : "your machine";
+
 /// Theme/appearance hint — Mac and Linux both have system-level
 /// dark mode preferences; the label can be more universal.
 export const THEME_FOLLOW_HINT = IS_MAC
@@ -90,3 +94,6 @@ if (typeof document !== "undefined") {
         : "platform-windows";
   document.documentElement.classList.add(cls);
 }
+
+// Bulbul's listing on Google Play (the Android build lives here).
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=xyz.bulbultypes.app";

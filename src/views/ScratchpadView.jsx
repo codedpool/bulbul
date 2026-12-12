@@ -307,7 +307,7 @@ export default function ScratchpadView() {
   if (IS_ANDROID) {
     const inEditor = activeId != null;
     return (
-      <div className="page scratchpad-page m-scratch">
+      <div className={`page scratchpad-page m-scratch${inEditor ? " m-editing" : ""}`}>
         {!inEditor ? (
           <div className="m-scratch-list-view">
             <header className="m-scratch-list-head">

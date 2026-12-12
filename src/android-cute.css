@@ -1,0 +1,1409 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (c) 2026 Romanch Roshan Singh */
+
+/* ─────────────────────────────────────────────────────────────
+   Android "cute wash".
+
+   Everything here is scoped to html.platform-android and loaded AFTER the
+   view stylesheets so it wins ties. The idea is a little clay nest: a
+   mint-tinted canvas, pillowy cards with a soft inner highlight, the clay
+   icon pack always on, and the sidebar chick perched on the top edge of the
+   page, changing pose with the screen.
+
+   Palette is lifted from the chick itself: butter body, teal crest, blush
+   cheek. Teal (#5ec8c0) stays the one accent.
+   ───────────────────────────────────────────────────────────── */
+
+/* ── Tokens ── */
+html.platform-android {
+  --c-mint: #dff3ef;
+  --c-butter: #fff0cc;
+  --c-blush: #ffe1e6;
+  --c-sky: #def0fb;
+  --c-ink-mint: #1c7c73;     /* teal dark enough to read on mint */
+  --nest-radius: 22px;
+  --nest-radius-sm: 16px;
+
+  /* Dark is the base (theme.css :root is dark). A hint of green in the
+     blacks so it feels like the chick's world, not a neutral gray app. */
+  --bg: #0f1514;
+  --bg-sunken: #0b1110;
+  --surface: #131c1b;
+  --surface-1: #162120;
+  --surface-2: #182524;
+  --surface-hover: #1b2b2a;
+  --field: #111a19;
+  --fill: #1b2928;
+  --fill-2: #192625;
+  --fill-active: #223534;
+  --border: #213331;
+  --border-strong: #2d4643;
+  --border-hover: #36534f;
+
+  --nest-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 6px 18px rgba(0, 0, 0, 0.32);
+  --nest-shadow-lift:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 26px rgba(0, 0, 0, 0.4);
+  --tile-mint: #17302d;
+  --tile-butter: #302b1a;
+  --tile-blush: #33202a;
+  --tile-sky: #1a2b38;
+  --appbar-wash: linear-gradient(180deg, #17302d 0%, rgba(15, 21, 20, 0) 100%);
+}
+
+html.platform-android[data-theme="light"] {
+  --bg: #eaf4f2;
+  --bg-sunken: #e0eeeb;
+  --surface: #ffffff;
+  --surface-1: #ffffff;
+  --surface-2: #ffffff;
+  --surface-hover: #f2f9f8;
+  --field: #eef6f4;
+  --fill: #f0f7f6;
+  --fill-2: #e6f1ef;
+  --fill-active: #d9ebe8;
+  --border: #d3e6e3;
+  --border-strong: #aacbc6;
+  --border-hover: #8bb5af;
+
+  --nest-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 0 rgba(255, 255, 255, 0.6),
+    0 8px 20px rgba(38, 94, 88, 0.1);
+  --nest-shadow-lift:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 28px rgba(38, 94, 88, 0.16);
+  --tile-mint: var(--c-mint);
+  --tile-butter: var(--c-butter);
+  --tile-blush: var(--c-blush);
+  --tile-sky: var(--c-sky);
+  --appbar-wash: linear-gradient(180deg, #d3ede8 0%, rgba(234, 244, 242, 0) 100%);
+}
+
+html.platform-android body,
+html.platform-android #root { background: var(--bg); }
+
+/* ── App bar: hamburger · wordmark ·········· perched chick ── */
+html.platform-android .m-appbar {
+  grid-template-columns: 48px 1fr auto;
+  align-items: end;
+  column-gap: 6px;
+  padding: max(34px, calc(env(safe-area-inset-top) + 10px)) 10px 0 6px;
+  background: var(--appbar-wash);
+  border-bottom: 0;
+  position: relative;
+  z-index: 3;
+}
+html.platform-android .m-appbar > .m-icon-btn {
+  align-self: center;
+  margin-bottom: 8px;
+}
+html.platform-android .m-appbar-brand {
+  justify-content: flex-start;
+  align-self: center;
+  margin-bottom: 8px;
+  gap: 9px;
+}
+html.platform-android .m-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+}
+html.platform-android .m-brand-text { font-size: 27px; }
+
+/* The chick. Feet land on the bottom edge of the bar, which is the top of the
+   page, so it reads as standing on the content. */
+html.platform-android .m-bird {
+  width: 82px;
+  height: 78px;
+  margin: 0 4px -4px 0;
+  padding: 0;
+  min-height: 0;
+  background: none;
+  border: 0;
+  display: block;
+  align-self: end;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+}
+html.platform-android .m-bird img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 6px rgba(20, 60, 55, 0.22));
+  animation: m-bird-in 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+html.platform-android .m-bird.hop { animation: m-bird-hop 620ms cubic-bezier(0.3, 0.7, 0.4, 1); }
+@keyframes m-bird-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes m-bird-hop {
+  0% { transform: translateY(0) scaleY(1); }
+  18% { transform: translateY(2px) scaleY(0.92); }
+  45% { transform: translateY(-14px) scaleY(1.04); }
+  72% { transform: translateY(0) scaleY(0.95); }
+  100% { transform: translateY(0) scaleY(1); }
+}
+
+/* The page itself is one big clay sheet the chick stands on. */
+html.platform-android .m-content {
+  margin: 0 10px 12px;
+  padding: 22px 16px 26px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  box-shadow: var(--nest-shadow);
+}
+/* Cards nested inside the sheet sit flatter than top-level ones. */
+html.platform-android .m-content .day-card {
+  background: var(--fill);
+  border-color: transparent;
+  box-shadow: none;
+}
+html.platform-android .m-content .dictation-row { border-color: var(--border); }
+
+/* ── Tab bar: a floating pill dock ── */
+html.platform-android .m-tabbar {
+  margin: 0 14px calc(var(--android-nav-inset, 24px) + 8px);
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 30px;
+  background: var(--surface-1);
+  box-shadow: var(--nest-shadow-lift);
+}
+html.platform-android .m-tab {
+  border-radius: 22px;
+  gap: 4px;
+  padding: 5px 0 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: color 160ms ease;
+}
+html.platform-android .m-tab .m-tab-icon,
+html.platform-android .m-tab .m-tab-icon svg,
+html.platform-android .m-tab .m-tab-icon img {
+  width: 28px;
+  height: 28px;
+}
+html.platform-android .m-tab:active { background: transparent; transform: scale(0.94); }
+html.platform-android .m-tab.active { color: var(--c-ink-mint); font-weight: 600; }
+html.platform-android[data-theme="dark"] .m-tab.active,
+html.platform-android:not([data-theme="light"]) .m-tab.active { color: #7fdcd4; }
+html.platform-android .m-tab.active .m-tab-icon {
+  width: 56px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--tile-mint);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+html.platform-android .m-tab.active .m-tab-icon img,
+html.platform-android .m-tab.active .m-tab-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* ── Cards: soft clay slabs ── */
+html.platform-android .stat-card,
+html.platform-android .day-card,
+html.platform-android .insight-card,
+html.platform-android .insight-panel,
+html.platform-android .settings-card,
+html.platform-android .voice-narrative-card,
+html.platform-android .voice-peak-card,
+html.platform-android .voice-stat-tile,
+html.platform-android .style-card,
+html.platform-android .style-banner,
+html.platform-android .m-note-card {
+  border-radius: var(--nest-radius);
+  border: 1px solid var(--border);
+  box-shadow: var(--nest-shadow);
+}
+
+/* Home stat tiles each get a pastel from the chick's palette. */
+html.platform-android .stat-cards { gap: 12px; }
+html.platform-android .stat-card {
+  padding: 16px 16px 14px;
+  border-color: transparent;
+}
+html.platform-android .stat-cards .stat-card:nth-child(4n + 1) { background: var(--tile-mint); }
+html.platform-android .stat-cards .stat-card:nth-child(4n + 2) { background: var(--tile-butter); }
+html.platform-android .stat-cards .stat-card:nth-child(4n + 3) { background: var(--tile-blush); }
+html.platform-android .stat-cards .stat-card:nth-child(4n + 4) { background: var(--tile-sky); }
+html.platform-android .stat-card .stat-value {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 32px;
+}
+html.platform-android .stat-label {
+  letter-spacing: 0.01em;
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+html.platform-android .stat-subtitle { color: var(--text-muted); }
+
+/* Recent activity */
+html.platform-android .timeline-section h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 20px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-heading);
+}
+html.platform-android .day-label {
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+html.platform-android .day-card { background: var(--surface-1); border-color: var(--border); }
+
+/* Buttons: pillowy */
+html.platform-android button.primary {
+  border-radius: 999px;
+  padding-inline: 20px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 5px 12px rgba(40, 150, 140, 0.28);
+}
+html.platform-android button.primary:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+
+/* Toggles: fatter, white thumb */
+html.platform-android .toggle {
+  width: 46px;
+  height: 28px;
+  background: var(--fill-active);
+}
+html.platform-android .toggle-thumb {
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+html.platform-android .toggle.on .toggle-thumb { background: #fff; transform: translateX(18px); }
+
+/* ── More sheet ── */
+html.platform-android .m-sheet {
+  border-radius: 28px 28px 0 0;
+  background: var(--surface-1);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.25);
+}
+html.platform-android .m-sheet-overlay { background: rgba(8, 24, 22, 0.5); backdrop-filter: blur(3px); }
+html.platform-android .m-sheet-grab { width: 44px; height: 5px; background: var(--border-strong); }
+html.platform-android .m-sheet-item { border-radius: 18px; font-weight: 500; }
+html.platform-android .m-sheet-item.active { background: var(--tile-mint); color: var(--text); }
+html.platform-android .m-sheet-icon,
+html.platform-android .m-sheet-icon svg,
+html.platform-android .m-sheet-icon img { width: 30px; height: 30px; }
+
+/* ── Second pass: nested cards, buttons, tabs, scratchpad ── */
+
+/* Anything card-like that sits inside the page sheet is a soft tinted well
+   rather than a second bordered white slab. */
+html.platform-android .m-content .insight-card,
+html.platform-android .m-content .insight-panel,
+html.platform-android .m-content .voice-narrative-card,
+html.platform-android .m-content .voice-peak-card,
+html.platform-android .m-content .voice-stat-tile,
+html.platform-android .m-content .style-card,
+html.platform-android .m-content .transform-card,
+html.platform-android .m-content .m-note-card,
+html.platform-android .m-content .settings-card {
+  background: var(--fill);
+  border: 1px solid var(--border);
+  border-radius: var(--nest-radius);
+  box-shadow: none;
+}
+html.platform-android .m-content .transform-card.default {
+  background: var(--tile-mint);
+  border-color: var(--accent-border-strong, var(--border-strong));
+}
+html.platform-android .m-content .m-note-card:active { background: var(--fill-active); }
+html.platform-android .transform-name {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 21px;
+}
+
+/* Buttons that carry an icon: icon beside the label, never above it. */
+html.platform-android button.primary,
+html.platform-android .header-actions button,
+html.platform-android .m-scratch-list-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+}
+html.platform-android .header-actions button:not(.primary) {
+  border-radius: 999px;
+  background: var(--fill);
+  border: 1px solid var(--border);
+}
+
+/* Segmented tabs instead of underlines. */
+html.platform-android .tabs {
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-2);
+  box-shadow: inset 0 1px 3px rgba(20, 60, 55, 0.1);
+}
+html.platform-android .tab {
+  flex: 1;
+  margin: 0;
+  padding: 9px 6px;
+  border: 0;
+  border-radius: 999px;
+  text-align: center;
+  white-space: nowrap;
+  min-height: 0;
+}
+html.platform-android .tab.active {
+  background: var(--surface-1);
+  color: var(--text-heading);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(20, 60, 55, 0.14);
+}
+html.platform-android .tab:hover:not(:disabled) { background: transparent; }
+html.platform-android .tab.active:hover:not(:disabled) { background: var(--surface-1); }
+
+/* Search and text fields: soft wells. */
+html.platform-android input[type="text"],
+html.platform-android input[type="search"],
+html.platform-android input[type="password"],
+html.platform-android textarea {
+  border-radius: 16px;
+}
+
+/* Scratchpad heading matches every other page heading. */
+html.platform-android .m-scratch-list-head h1 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 28px;
+  letter-spacing: -0.01em;
+}
+html.platform-android .m-content .m-note-card { padding: 16px; }
+
+/* ── Style page tabs: same pill track, scrolls sideways ── */
+html.platform-android .style-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-2);
+  box-shadow: inset 0 1px 3px rgba(20, 60, 55, 0.1);
+  overflow-x: auto;
+}
+html.platform-android .style-tabs .tab { flex: 0 0 auto; padding: 9px 14px; }
+html.platform-android .style-master-toggle { gap: 12px; font-weight: 600; }
+
+/* ── Dictionary suggestions: buttons drop under the words ── */
+html.platform-android .dict-suggestion-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 0;
+}
+html.platform-android .dict-suggestion-actions { display: flex; gap: 10px; }
+html.platform-android .dict-suggestion-actions button { flex: 1; border-radius: 999px; }
+html.platform-android .dict-suggestions {
+  background: var(--tile-mint);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--nest-radius);
+  box-shadow: none;
+}
+
+/* ── More sheet: a chick peeks over the top-right edge ── */
+html.platform-android .m-sheet { position: relative; overflow: visible; }
+html.platform-android .m-sheet-bird {
+  position: absolute;
+  right: 22px;
+  top: -54px;
+  width: 72px;
+  height: 68px;
+  margin: 0;
+  z-index: 1;
+}
+html.platform-android .m-sheet-bird img { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.2)); }
+html.platform-android .m-sheet-foot .sponsor-pill,
+html.platform-android .m-sheet-foot .note-pill {
+  border-radius: 999px;
+  background: var(--fill);
+  border: 1px solid var(--border);
+}
+
+/* ── Settings: full screen, same nest ── */
+html.platform-android .m-settings-page {
+  background: var(--bg);
+  background-image: var(--appbar-wash);
+  background-repeat: no-repeat;
+  background-size: 100% 220px;
+}
+html.platform-android .m-settings-head {
+  grid-template-columns: 52px 1fr auto;
+  align-items: end;
+  padding: max(34px, calc(env(safe-area-inset-top) + 10px)) 10px 0 6px;
+  border-bottom: 0;
+  column-gap: 6px;
+}
+html.platform-android .m-settings-head > .m-icon-btn { align-self: center; margin-bottom: 8px; }
+html.platform-android .m-settings-title {
+  text-align: left;
+  align-self: center;
+  margin-bottom: 8px;
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 27px;
+  line-height: 1.25;
+  color: var(--text-heading);
+}
+html.platform-android .m-settings-bird { margin-right: 4px; }
+
+/* Section list: chunky cards, each icon on its own pastel tile. */
+html.platform-android .m-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px calc(var(--android-nav-inset, 24px) + 16px);
+}
+html.platform-android .m-settings-row {
+  padding: 12px 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--nest-radius);
+  box-shadow: var(--nest-shadow);
+}
+html.platform-android .m-settings-row:active { background: var(--fill); transform: scale(0.985); }
+html.platform-android .m-settings-row-icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--tile-mint);
+}
+html.platform-android .m-settings-row:nth-child(4n + 2) .m-settings-row-icon { background: var(--tile-butter); }
+html.platform-android .m-settings-row:nth-child(4n + 3) .m-settings-row-icon { background: var(--tile-blush); }
+html.platform-android .m-settings-row:nth-child(4n + 4) .m-settings-row-icon { background: var(--tile-sky); }
+html.platform-android .m-settings-row-icon svg,
+html.platform-android .m-settings-row-icon img { width: 30px; height: 30px; }
+html.platform-android .m-settings-row-label { font-weight: 600; font-size: 16px; }
+html.platform-android .m-settings-row-hint { font-size: 13px; }
+html.platform-android .m-settings-row-chev,
+html.platform-android .m-settings-row-chev svg { width: 18px; height: 18px; }
+
+/* A pane's body is one clay sheet, and borrows the desktop pane styling
+   (.settings-modal) so groups, route diagrams and notes look right. The class
+   brings the desktop modal frame along, so it's undone here. */
+html.platform-android .m-settings-scroll { padding: 14px 14px calc(var(--android-nav-inset, 24px) + 16px); }
+html.platform-android .m-settings-section-body.settings-modal {
+  position: static;
+  width: auto;
+  height: auto;
+  max-height: none;
+  display: block;
+  overflow: visible;
+  animation: none;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  box-shadow: var(--nest-shadow);
+  padding: 20px 16px 22px;
+}
+html.platform-android .m-settings-section-body.settings-modal .sk-group-body > .setting-row-field > .setting-row-control {
+  width: 100%;
+  flex: none;
+}
+html.platform-android .m-settings-section-body.settings-modal .sk-group-body {
+  background: var(--fill);
+  border-color: var(--border);
+  border-radius: var(--nest-radius-sm);
+  padding: 0 14px;
+}
+html.platform-android .m-settings-section-body.settings-modal .sk-group-head h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 19px;
+}
+html.platform-android .m-settings-section-body.settings-modal .sk-head h2 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+}
+html.platform-android .m-settings-section-body.settings-modal .sk-route { grid-template-columns: 1fr 1fr; row-gap: 6px; }
+
+/* Providers: the desktop pane, re-fitted to a phone. The rail beside each step
+   goes (it costs 30px of a 330px sheet), route tabs become a grid, and the
+   save bar floats above the nav as one pill. */
+html.platform-android .m-settings-section-body .ps-flow-pane { gap: 22px; }
+html.platform-android .m-settings-section-body .ps-flow-pane .ps-step { padding-left: 0; }
+html.platform-android .m-settings-section-body .ps-flow-pane .ps-step::before,
+html.platform-android .m-settings-section-body .ps-flow-pane .ps-step::after { display: none; }
+html.platform-android .m-settings-section-body .ps-flow-pane .ps-step + .ps-step {
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+html.platform-android .m-settings-section-body .ps-step-head { display: block; margin-bottom: 10px; }
+html.platform-android .m-settings-section-body .ps-step-head h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 21px;
+}
+html.platform-android .m-settings-section-body .ps-step-head p { margin-top: 2px; font-size: 13px; }
+html.platform-android .m-settings-section-body .ps-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 18px;
+}
+html.platform-android .m-settings-section-body .ps-seg:has(> :nth-child(4)) { grid-template-columns: repeat(2, 1fr); }
+html.platform-android .m-settings-section-body .ps-seg-btn {
+  min-height: 42px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+html.platform-android .m-settings-section-body .ps-route { border-radius: 18px; padding: 14px; }
+html.platform-android .m-settings-section-body .ps-groq-line { flex-wrap: wrap; row-gap: 6px; }
+html.platform-android .m-settings-section-body .ps-pane-foot {
+  position: sticky;
+  bottom: calc(var(--android-nav-inset, 24px) + 10px);
+  margin: 18px 0 0;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-1);
+  box-shadow: 0 10px 24px -8px rgba(30, 70, 70, 0.35);
+}
+html.platform-android .m-settings-section-body .ps-pane-foot button { border-radius: 999px; padding: 9px 16px; }
+
+/* Privacy: one screen, no scroll. The answer, the route, a promise, one
+   switch, and the per-option fine print folded away. */
+html.platform-android .m-privacy { display: flex; flex-direction: column; gap: 14px; }
+html.platform-android .m-privacy .sk-now { margin: 0; padding: 0; }
+html.platform-android .m-privacy-change {
+  align-self: flex-start;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink, var(--text));
+  background: var(--fill);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+html.platform-android .m-privacy-keep {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+html.platform-android .m-privacy-keep strong { color: var(--text); font-weight: 600; }
+html.platform-android .m-privacy-stats {
+  background: var(--fill);
+  border: 1px solid var(--border);
+  border-radius: var(--nest-radius-sm);
+  padding: 0 14px;
+}
+html.platform-android .m-privacy-more summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 6px 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html.platform-android .m-privacy-more summary::-webkit-details-marker { display: none; }
+html.platform-android .m-privacy-more summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.18s ease;
+}
+html.platform-android .m-privacy-more[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
+html.platform-android .m-privacy-more-body { display: flex; flex-direction: column; gap: 10px; padding: 6px 2px 2px; }
+html.platform-android .m-privacy-more-body p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
+html.platform-android .m-privacy-more-body strong { color: var(--text); font-weight: 600; }
+
+/* ── Setup wizard ── */
+/* The key step laid its headline over the top of the artwork, which landed on
+   the screenshot's own title. Headline first, picture underneath. */
+html.platform-android .onb-hero-frame {
+  display: flex;
+  flex-direction: column-reverse;
+}
+html.platform-android .onb-hero-frame .onb-hero-overlay {
+  position: static;
+  background: none;
+  padding: 6px 28px 10px;
+}
+html.platform-android .onb-shell .onb-btn.primary,
+html.platform-android .onb-shell button.primary {
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 14px rgba(40, 150, 140, 0.28);
+}
+html.platform-android .onb-shell .onb-dot.active { background: #5ec8c0; }
+
+/* Beats the plain-track rule above (same specificity, earlier in the file). */
+html.platform-android .toggle.on { background: #5ec8c0; }
+
+/* ═════════════ Round two ═════════════ */
+
+/* Photo banners were the tallest thing on every page. Keep the picture and the
+   title, drop the extra copy (Home keeps two lines of it). */
+html.platform-android .m-content .feature-hero,
+html.platform-android .m-content .feature-hero-photo {
+  min-height: 0;
+  padding: 18px 20px;
+  border-radius: var(--nest-radius);
+}
+html.platform-android .m-content .feature-hero-title { font-size: 21px; margin: 0; padding-right: 30px; }
+html.platform-android .m-content .feature-hero-samples,
+html.platform-android .m-content .feature-hero-blurb { display: none; }
+html.platform-android .m-content .home .feature-hero-blurb {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 13.5px;
+}
+
+/* ── Home ── */
+html.platform-android .page.home { gap: 18px; }
+html.platform-android .page.home > .page-header { order: 0; gap: 6px; }
+html.platform-android .page.home > .page-header p { font-size: 13px; color: var(--text-muted); }
+html.platform-android .page.home > .m-pulse { order: 1; }
+html.platform-android .page.home > .m-lower { order: 2; }
+html.platform-android .page.home > .feature-hero { order: 3; }
+html.platform-android .page.home > .timeline-section { order: 4; }
+
+/* Flat figures instead of four coloured tiles: one big number, then three
+   small ones separated by hairlines. */
+html.platform-android .m-pulse { display: flex; flex-direction: column; gap: 16px; }
+html.platform-android .m-pulse-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+html.platform-android .m-pulse-num {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 58px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--text-heading);
+}
+html.platform-android .m-pulse-cap { font-size: 14px; color: var(--text-muted); }
+html.platform-android .m-pulse-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+html.platform-android .m-pulse-cell { padding: 0 12px; min-width: 0; }
+html.platform-android .m-pulse-cell:first-child { padding-left: 0; }
+html.platform-android .m-pulse-cell + .m-pulse-cell { border-left: 1px solid var(--border); }
+html.platform-android .m-pulse-val {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 1.1;
+  color: var(--text-heading);
+}
+html.platform-android .m-pulse-lab { margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+html.platform-android .m-pulse-sub { font-size: 12px; color: var(--text-faint); }
+
+/* The "All lowercase" switch, out in the open. */
+html.platform-android .m-lower {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 20px;
+  background: var(--fill);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+html.platform-android .m-lower.on { background: var(--tile-mint); border-color: var(--accent-border-strong, var(--border-strong)); }
+html.platform-android .m-lower-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--surface-1);
+  font-weight: 700;
+  color: var(--text-2);
+}
+html.platform-android .m-lower-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+html.platform-android .m-lower-title { font-weight: 600; font-size: 15px; color: var(--text); }
+html.platform-android .m-lower-hint { font-size: 12.5px; color: var(--text-muted); }
+
+/* Activity rows: time on its own narrow rail, and the three tags always on a
+   single line (the app name shortens instead of wrapping the count down). */
+html.platform-android .m-content .dictation-row { gap: 12px; padding: 14px 12px; }
+html.platform-android .dictation-time { width: 54px; font-size: 11.5px; letter-spacing: 0; }
+html.platform-android .dictation-copy,
+html.platform-android .dictation-delete { width: 30px; height: 30px; min-height: 30px; }
+html.platform-android .dictation-actions { gap: 0; }
+html.platform-android .dictation-meta { flex-wrap: nowrap; overflow: hidden; gap: 5px; }
+html.platform-android .dictation-meta .badge {
+  flex: none;
+  white-space: nowrap;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+}
+html.platform-android .dictation-meta .badge:first-child:not(:last-child) {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Insights ── */
+html.platform-android .insights-page > .page-header p { display: none; }
+html.platform-android .insights-page { gap: 14px; }
+
+/* "Your usage" as one ledger: name and note on the left, the number on the
+   right, a hairline between. Nothing is boxed. */
+html.platform-android .m-ledger { display: flex; flex-direction: column; gap: 22px; }
+html.platform-android .m-ledger-list { list-style: none; margin: 0; padding: 0; }
+html.platform-android .m-ledger-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+html.platform-android .m-ledger-row:first-child { border-top: 0; padding-top: 4px; }
+html.platform-android .m-ledger-ico {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--tile-mint);
+}
+html.platform-android .m-ledger-row:nth-child(2) .m-ledger-ico { background: var(--tile-butter); }
+html.platform-android .m-ledger-row:nth-child(3) .m-ledger-ico { background: var(--tile-blush); }
+html.platform-android .m-ledger-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+html.platform-android .m-ledger-name { font-weight: 600; font-size: 15px; color: var(--text); }
+html.platform-android .m-ledger-note {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+html.platform-android .m-ledger-note .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+html.platform-android .m-ledger-note .dot + * { margin-left: 0; }
+html.platform-android .m-ledger-val {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--text-heading);
+  white-space: nowrap;
+}
+html.platform-android .m-streak { display: flex; flex-direction: column; gap: 10px; }
+html.platform-android .m-streak-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+html.platform-android .m-streak-head h2 {
+  margin: 0;
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 22px;
+  color: var(--text-heading);
+}
+
+/* ── Scratchpad: the desktop rule pinned the page to 100vh − 76px, which on
+   a phone is taller than the room it has, so it scrolled into nothing. ── */
+html.platform-android .scratchpad-page.m-scratch { height: auto; min-height: 100%; max-width: none; margin: 0; }
+/* The editor is a fixed-height sheet: the note text scrolls inside the
+   textarea, never the page around it. (A 52vh minimum on the textarea plus
+   the header made even a one-line note taller than the screen.) */
+html.platform-android .m-content:has(.m-scratch.m-editing) { overflow: hidden; padding-bottom: 16px; }
+html.platform-android.kbd-open .m-content:has(.m-scratch.m-editing) { padding-bottom: 12px; }
+html.platform-android .scratchpad-page.m-scratch.m-editing { height: 100%; min-height: 0; }
+html.platform-android .m-scratch.m-editing .m-scratch-editor-view { flex: 1; min-height: 0; }
+html.platform-android .m-scratch.m-editing .m-scratch-body {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  overflow-y: auto;
+  padding: 4px 2px 8px;
+  box-sizing: border-box;
+}
+
+/* ── Transforms: a plain list, a radio marks the default ── */
+html.platform-android .transforms-page > .page-header { gap: 10px; }
+html.platform-android .transforms-page .header-actions { flex-wrap: nowrap; }
+html.platform-android .transforms-page .header-actions button { min-width: 0; white-space: nowrap; }
+html.platform-android .transforms-page .header-actions button:not(.primary) {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  padding-inline: 10px;
+  font-size: 13.5px;
+}
+html.platform-android .transforms-page .header-actions button.primary { flex: 1; }
+
+html.platform-android .m-tf-list { list-style: none; margin: 4px 0 0; padding: 0; }
+html.platform-android .m-tf-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+html.platform-android .m-tf-row:first-child { border-top: 0; }
+html.platform-android .m-tf-radio {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  margin-left: -6px;
+  background: transparent;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html.platform-android .m-tf-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: transparent;
+  display: block;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+html.platform-android .m-tf-row.default .m-tf-dot {
+  border-color: #5ec8c0;
+  background: #5ec8c0;
+  box-shadow: inset 0 0 0 4px var(--surface-1);
+}
+html.platform-android .m-tf-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+html.platform-android .m-tf-name {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--text-heading);
+}
+html.platform-android .m-tf-desc { font-size: 14px; color: var(--text-2); line-height: 1.4; }
+html.platform-android .m-tf-meta { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+html.platform-android .m-tf-actions { flex: none; display: flex; }
+html.platform-android .m-tf-actions .icon-btn {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Settings > About ── */
+html.platform-android .m-about { display: flex; flex-direction: column; gap: 6px; }
+html.platform-android .m-about-head { display: flex; align-items: center; gap: 14px; padding: 4px 2px 14px; }
+html.platform-android .m-about-logo {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+}
+html.platform-android .m-about-name {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--text-heading);
+}
+html.platform-android .m-about-ver { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+html.platform-android .m-about-list { list-style: none; margin: 0; padding: 0; }
+html.platform-android .m-about-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 2px;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+html.platform-android .m-about-list li:first-child .m-about-row { border-top: 0; }
+html.platform-android .m-about-row:active { background: var(--fill); }
+html.platform-android .m-about-ico {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--tile-mint);
+}
+html.platform-android .m-about-list li:nth-child(4n + 2) .m-about-ico { background: var(--tile-butter); }
+html.platform-android .m-about-list li:nth-child(4n + 3) .m-about-ico { background: var(--tile-blush); }
+html.platform-android .m-about-list li:nth-child(4n + 4) .m-about-ico { background: var(--tile-sky); }
+html.platform-android .m-about-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+html.platform-android .m-about-title { font-weight: 600; font-size: 15px; color: var(--text); }
+html.platform-android .m-about-hint { font-size: 12.5px; color: var(--text-muted); }
+html.platform-android .m-about-chev,
+html.platform-android .m-about-chev svg,
+html.platform-android .m-about-chev img { width: 16px; height: 16px; flex: none; opacity: 0.7; }
+
+/* ── Keyboard: MainActivity pushes --android-ime-inset and a kbd-open class ── */
+html.platform-android.kbd-open .m-tabbar { display: none; }
+html.platform-android .m-shell { padding-bottom: var(--android-ime-inset, 0px); box-sizing: border-box; }
+html.platform-android .m-settings-page { bottom: var(--android-ime-inset, 0px); }
+html.platform-android.kbd-open .m-content { margin-bottom: 8px; padding-bottom: 20vh; }
+
+/* The streak grid spans the whole width, cells squared off. */
+html.platform-android .m-streak .heatmap { display: flex; width: 100%; gap: 4px; justify-content: stretch; }
+html.platform-android .m-streak .heatmap-col { flex: 1 1 0; min-width: 0; gap: 4px; }
+html.platform-android .m-streak .heatmap-cell {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.7;
+  border-radius: 5px;
+}
+html.platform-android .m-streak .heatmap-legend { justify-content: flex-end; margin-top: 2px; }
+
+/* ── Sponsor (phone): one big action, the rest as plain rows ── */
+html.platform-android .sp-phone { gap: 18px; max-width: none; margin: 0; }
+html.platform-android .sp-phone-head { display: flex; align-items: center; gap: 12px; }
+html.platform-android .sp-phone-bird {
+  width: 84px; height: 80px; flex: none; object-fit: contain;
+  filter: drop-shadow(0 6px 6px rgba(28, 40, 70, 0.16));
+}
+html.platform-android .sp-phone-head h1 {
+  margin: 0 0 4px;
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--text-heading);
+}
+html.platform-android .sp-phone-head p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); }
+
+html.platform-android .sp-phone-upi { display: flex; flex-direction: column; gap: 10px; }
+html.platform-android .sp-phone-upi .sp-title { font-size: 17px; }
+html.platform-android .sp-phone-cta {
+  height: 56px;
+  border: none;
+  border-radius: 28px;
+  background: #5ec8c0;
+  color: #0d2b28;
+  font: inherit;
+  font-size: 16.5px;
+  font-weight: 700;
+  box-shadow: 0 10px 22px -12px rgba(31, 138, 130, 0.9), inset 0 -3px 0 rgba(13, 43, 40, 0.14);
+}
+html.platform-android .sp-phone-cta:active { transform: translateY(1px); box-shadow: 0 6px 14px -10px rgba(31, 138, 130, 0.9); }
+html.platform-android .sp-phone-warn {
+  margin: 0; padding: 10px 12px; border-radius: 14px;
+  background: var(--tile-blush); color: var(--text); font-size: 13px; line-height: 1.45;
+}
+html.platform-android .sp-phone .sp-id { margin-top: 4px; }
+html.platform-android .sp-phone .sp-id-row code { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+html.platform-android .sp-phone-qr-toggle {
+  align-self: flex-start; background: none; border: none; padding: 6px 2px;
+  font: inherit; font-size: 13.5px; font-weight: 600; color: var(--sp-ink);
+}
+html.platform-android .sp-phone-qr { align-self: center; width: 200px; height: 200px; }
+
+html.platform-android .sp-phone-list { list-style: none; margin: 0; padding: 0; }
+html.platform-android .sp-phone-list li {
+  display: flex; align-items: center; gap: 12px; padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+html.platform-android .sp-phone-ico { width: 52px; height: 50px; flex: none; object-fit: contain; }
+html.platform-android .sp-phone-text { flex: 1; min-width: 0; }
+html.platform-android .sp-phone-list .sp-btn { height: 38px; padding: 0 18px; border-radius: 19px; }
+
+/* ── Style (phone): pick where, pick a tone, watch a message change ── */
+html.platform-android .m-style { gap: 14px; }
+html.platform-android .m-style-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+html.platform-android .m-style-head h1 { margin: 0 0 4px; font-size: 28px; }
+html.platform-android .m-style-head p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); }
+html.platform-android .m-style-head .style-master-toggle { flex: none; align-self: center; display: flex; align-items: center; gap: 8px; }
+
+html.platform-android .m-style-cats {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 -16px; padding: 2px 16px;
+}
+html.platform-android .m-style-cats::-webkit-scrollbar { display: none; }
+html.platform-android .m-style-cat {
+  flex: none; height: 38px; padding: 0 16px; border-radius: 19px;
+  border: 1px solid var(--border); background: var(--fill);
+  font: inherit; font-size: 14px; font-weight: 500; color: var(--text-muted); white-space: nowrap;
+}
+html.platform-android .m-style-cat.on { background: var(--tile-mint); border-color: #5ec8c0; color: var(--text-heading); font-weight: 600; }
+html.platform-android .m-style-where { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+html.platform-android .m-style-off { color: var(--text-faint); }
+
+html.platform-android .m-style-stage {
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 16px 14px 14px; border-radius: 24px; background: var(--fill);
+}
+html.platform-android .m-style-stage.off { opacity: 0.6; }
+html.platform-android .m-style-seg {
+  display: flex; padding: 4px; border-radius: 22px; background: var(--surface-1); border: 1px solid var(--border);
+}
+html.platform-android .m-style-seg-btn {
+  flex: 1; min-width: 0; height: 38px; border: none; border-radius: 18px; background: transparent;
+  font: inherit; font-size: 13.5px; font-weight: 500; color: var(--text-muted); white-space: nowrap;
+}
+html.platform-android .m-style-seg-btn.on { background: #5ec8c0; color: #0d2b28; font-weight: 700; }
+html.platform-android .m-style-chat { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+html.platform-android .m-style-bubble {
+  position: relative; max-width: 88%; padding: 12px 15px 13px;
+  border-radius: 20px 20px 6px 20px; background: var(--tile-mint);
+  border: 1px solid rgba(94, 200, 192, 0.5);
+}
+html.platform-android .m-style-bubble p { margin: 0; font-size: 15.5px; line-height: 1.45; color: var(--text-heading); }
+html.platform-android .m-style-rule { font-size: 12px; color: var(--text-faint); padding-right: 4px; }
+
+html.platform-android .m-style .style-overrides { margin-top: 2px; }
+html.platform-android .m-style .fp-disclose {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px;
+  background: none; border: none; border-top: 1px solid var(--border); font: inherit; color: var(--text);
+}
+html.platform-android .m-style .fp-disclose-title { font-size: 15px; font-weight: 600; }
+html.platform-android .m-style .fp-disclose-count { flex: 1; text-align: left; font-size: 13px; color: var(--text-faint); }
+html.platform-android .m-style .fp-chevron { transition: transform 160ms ease; }
+html.platform-android .m-style .fp-disclose[aria-expanded="true"] .fp-chevron { transform: rotate(180deg); }
+html.platform-android .m-style .style-overrides-header h3 { display: none; }
+html.platform-android .m-style .style-override-row,
+html.platform-android .m-style .style-override-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html.platform-android .m-style .style-override-row input,
+html.platform-android .m-style .style-override-add input { flex: 1 1 100%; min-width: 0; }
+html.platform-android .m-style .style-override-add .primary { margin-left: auto; }
+html.platform-android .m-style .style-overrides { background: none; border: none; box-shadow: none; padding: 0; border-radius: 0; }
+html.platform-android .m-style .style-overrides-header { margin: 0 0 10px; padding: 0 4px; }
+html.platform-android .m-style .style-overrides-list { margin: 0 0 10px; }
+html.platform-android .sp-phone { gap: 14px; }
+
+/* Settings list: the chick fills the empty space under the last row. */
+html.platform-android .m-settings-foot {
+  margin-top: auto;
+  padding: 18px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+html.platform-android .m-settings-foot img {
+  width: 112px;
+  height: auto;
+  filter: drop-shadow(0 6px 6px rgba(28, 40, 70, 0.16));
+}
+html.platform-android .m-settings-foot span { font-size: 12px; color: var(--text-faint); }
+
+/* ── Insights > Your voice: one screen, no card grid ── */
+html.platform-android .voice-grid { display: flex; flex-direction: column; gap: 10px; }
+html.platform-android .voice-narrative-card,
+html.platform-android .voice-peak-card {
+  background: none; border: none; box-shadow: none; border-radius: 0; padding: 0;
+}
+html.platform-android .m-content .voice-narrative-card,
+html.platform-android .m-content .voice-peak-card { background: none; border: none; box-shadow: none; padding: 0; }
+html.platform-android .voice-narrative-card { order: 1; }
+html.platform-android .voice-stats-col { order: 2; }
+html.platform-android .voice-peak-card { order: 3; }
+html.platform-android .voice-narrative-card .narrative-header { align-items: center; margin-bottom: 6px; gap: 10px; }
+html.platform-android .voice-narrative-card .card-label { font-size: 11.5px; letter-spacing: 0.02em; text-transform: none; color: var(--text-faint); }
+html.platform-android .voice-narrative-card .narrative-title {
+  margin: 0; font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500;
+  font-size: 25px; color: var(--text-heading);
+}
+html.platform-android .voice-narrative-card .refresh-btn { height: 34px; padding: 0 12px; font-size: 13px; border-radius: 17px; }
+html.platform-android .voice-narrative-card .narrative-body {
+  margin: 0; font-size: 14.5px; line-height: 1.55;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+html.platform-android .voice-narrative-card .narrative-meta { display: none; }
+html.platform-android .m-voice-more {
+  align-self: flex-start; background: none; border: none; padding: 6px 0 0;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--c-ink-mint, #1c7c73);
+}
+html.platform-android .m-voice-open .narrative-body,
+html.platform-android .m-voice-open .peak-body { -webkit-line-clamp: unset; display: block; overflow: visible; }
+
+/* Three small facts in one row, hairlines between them. */
+html.platform-android .voice-stats-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+html.platform-android .m-content .voice-stat-tile {
+  background: none; border: none; box-shadow: none; border-radius: 0; padding: 10px 8px;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-width: 0;
+}
+html.platform-android .m-content .voice-stat-tile + .voice-stat-tile { border-left: 1px solid var(--border); }
+html.platform-android .voice-stat-big,
+html.platform-android .voice-stat-big.italic {
+  font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500;
+  font-size: 15px; line-height: 1.25; color: var(--text-heading); overflow-wrap: anywhere;
+}
+html.platform-android .voice-stat-label { font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--text-faint); }
+
+html.platform-android .voice-peak-card .peak-header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+html.platform-android .voice-peak-card .peak-header > :first-child { transform: scale(0.8); transform-origin: left center; flex: none; margin-right: -6px; }
+html.platform-android .voice-peak-card .peak-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--text-heading); }
+html.platform-android .voice-peak-card .card-label { font-size: 11.5px; letter-spacing: 0.02em; text-transform: none; color: var(--text-faint); }
+html.platform-android .voice-peak-card .peak-body {
+  margin: 0; font-size: 14px; line-height: 1.5;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+
+/* More sheet footer: logo on the left, three round icon buttons on the right. */
+html.platform-android .m-sheet-foot { justify-content: flex-start; gap: 8px; }
+html.platform-android .m-sheet-foot .m-foot-icon {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--fill);
+  border: 1px solid var(--border);
+}
+html.platform-android .m-sheet-foot .m-sheet-brand + .m-foot-icon { margin-left: auto; }
+html.platform-android .m-sheet-foot .m-foot-icon img { display: block; }
+html.platform-android .m-sheet-foot .m-foot-icon:active { background: var(--fill-active); }
+html.platform-android .m-foot-plain { display: inline-flex; width: 18px; height: 18px; }
+html.platform-android .m-foot-plain svg { width: 100%; height: 100%; }
+html.platform-android .m-settings-section-body .ps-where-inline { margin: 2px 0 0; width: 100%; }
+html.platform-android .m-settings-section-body .ps-pane-foot button,
+html.platform-android .m-settings-section-body .ps-unsaved { white-space: nowrap; }
+html.platform-android .m-settings-section-body .ps-pane-foot { gap: 6px; padding-left: 14px; }
+html.platform-android .m-settings-section-body .ps-pane-foot button { padding: 9px 14px; }
+html.platform-android .m-settings-section-body .ps-fallback .toggle-label,
+html.platform-android .m-settings-section-body .ps-fallback .toggle-hint { display: block; margin-left: 0; }
+html.platform-android .m-settings-section-body .ps-fallback .toggle-hint { margin-top: 3px; font-size: 12.5px; line-height: 1.45; }
+
+/* ── On-device models, on a phone ──
+   The manager's three-across tiles, the model rows with their side buttons and
+   the one-line state strip were all built for a wide window. Here: groups are
+   full-width rows, a group opens as a bottom sheet, rows put their buttons on
+   a line of their own, and nothing is cut off. */
+html.platform-android .m-settings-section-body .ps-sheet { gap: 16px; }
+html.platform-android .m-settings-section-body .ps-sheet-head {
+  position: static;
+  margin: 0;
+  padding: 0 0 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+html.platform-android .m-settings-section-body .ps-back {
+  margin: 0;
+  min-height: 36px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+}
+html.platform-android .m-settings-section-body .ps-sheet-title h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 1.15;
+}
+html.platform-android .m-settings-section-body .ps-sheet-title p { margin-top: 4px; font-size: 13px; }
+
+/* Group rows */
+html.platform-android .lm-tiles { grid-template-columns: 1fr; gap: 10px; }
+html.platform-android .lm-tile {
+  aspect-ratio: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 14px 40px 14px 14px;
+  border-radius: 20px;
+}
+html.platform-android .lm-tile::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-top: 2px solid var(--text-muted);
+  transform: translateY(-50%) rotate(45deg);
+}
+html.platform-android .lm-tile:hover { transform: none; }
+html.platform-android .lm-tile-logos { flex: none; flex-wrap: nowrap; width: 76px; }
+html.platform-android .lm-tile-body { flex: 1; gap: 2px; }
+html.platform-android .lm-tile-title { font-size: 17px; }
+html.platform-android .lm-tile-blurb { min-height: 0; font-size: 12.5px; }
+html.platform-android .lm-tile-meta { margin-top: 3px; white-space: nowrap; }
+html.platform-android .lm-tile-flag { position: static; align-self: flex-start; margin-left: auto; margin-right: -22px; order: 3; }
+html.platform-android .lm-tile.has-selected .lm-tile-body { padding-right: 4px; }
+
+/* A group's models, as a bottom sheet over Settings */
+html.platform-android .lm-cat-scrim {
+  position: fixed;
+  place-items: end stretch;
+  padding: 0;
+  z-index: 60;
+}
+html.platform-android .lm-cat-card {
+  width: 100%;
+  max-height: 86%;
+  border-radius: 28px 28px 0 0;
+  border-bottom: 0;
+  animation: m-sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes m-sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html.platform-android .lm-cat-card { animation: none; } }
+html.platform-android .lm-cat-head { padding: 18px 16px 12px 20px; }
+html.platform-android .lm-cat-head h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 22px;
+}
+html.platform-android .lm-cat-close { width: 40px; height: 40px; border-radius: 999px; }
+html.platform-android .lm-cat-body { padding: 12px 14px calc(var(--android-nav-inset, 24px) + 16px); }
+html.platform-android .lm-cat-body .lm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+/* One model */
+html.platform-android .lm-row {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  background: var(--surface-1);
+}
+html.platform-android .lm-row:first-child { border-top: 1px solid var(--border-strong); }
+html.platform-android .lm-row.in-use { border-color: var(--accent-border-strong); }
+html.platform-android .lm-row.in-use::before { display: none; }
+html.platform-android .lm-row-main { flex: 1 1 0; min-width: 0; gap: 4px; }
+html.platform-android .lm-card-title h4 { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+html.platform-android .lm-summary { font-size: 13px; }
+html.platform-android .lm-facts { flex-direction: column; gap: 1px; font-size: 12px; }
+html.platform-android .lm-facts > span { overflow-wrap: anywhere; }
+html.platform-android .lm-progress { flex-wrap: wrap; gap: 6px 12px; }
+html.platform-android .lm-progress-text { white-space: normal; }
+html.platform-android .lm-row > .lm-actions {
+  flex: 1 0 100%;
+  align-self: stretch;
+  gap: 8px;
+  padding-top: 4px;
+}
+html.platform-android .lm-row > .lm-actions .lm-btn { flex: 1 1 0; }
+html.platform-android .lm-row > .lm-actions .lm-btn.primary { flex: 2 1 0; }
+
+/* Buttons, all of them: finger-sized pills */
+html.platform-android .lm-btn {
+  min-height: 42px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+html.platform-android .lm-btn.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 14px rgba(40, 150, 140, 0.24); }
+html.platform-android .lm-btn-quiet { border-color: var(--border-strong); }
+html.platform-android .lm-add { align-self: stretch; }
+
+/* The chosen model's state under the picker: the sentence gets the full width
+   (and wraps), the buttons sit on the line below. */
+html.platform-android .lm-state { flex-wrap: wrap; align-items: flex-start; gap: 10px 12px; }
+html.platform-android .lm-state-text { flex: 1 0 100%; align-items: flex-start; font-size: 13px; line-height: 1.45; }
+html.platform-android .lm-state-text > span:last-child { overflow: visible; text-overflow: clip; white-space: normal; }
+html.platform-android .lm-state-text .lm-dot { margin-top: 5px; }
+html.platform-android .lm-state > .lm-btn { flex: 1 1 auto; }
+html.platform-android .lm-manage {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--fill);
+  border: 1px solid var(--border-strong);
+}
+html.platform-android .lm-state:has(> .lm-manage:only-child) { gap: 8px; }
+html.platform-android .lm-engine-note { font-size: 12.5px; }
+html.platform-android .lm-facts { flex-direction: row; flex-wrap: wrap; gap: 1px 12px; }
+html.platform-android .lm-credit { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+html.platform-android .lm-row > .lm-actions { justify-content: flex-start; padding-top: 2px; }
+html.platform-android .lm-row > .lm-actions .lm-btn,
+html.platform-android .lm-row > .lm-actions .lm-btn.primary { flex: 0 0 auto; }
+html.platform-android .lm-row > .lm-actions .lm-btn.primary { min-width: 132px; }
+html.platform-android .lm-pick-desc { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.45; }

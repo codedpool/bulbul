@@ -23,7 +23,7 @@ import { applyTheme } from "../theme.js";
 import { canTranscribe, providerSummary } from "../provider.js";
 import ProviderSetupModal from "../components/ProviderSetup.jsx";
 import { PhoneModelSetupModal } from "../components/LocalModels.jsx";
-import { IS_ANDROID, IS_LINUX, IS_MAC, IS_WINDOWS, META_KEY_NAME } from "../platform.js";
+import { IS_ANDROID, IS_LINUX, IS_MAC, IS_WINDOWS, META_KEY_NAME, THIS_DEVICE, YOUR_DEVICE } from "../platform.js";
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
@@ -523,7 +523,7 @@ function StepWelcome({ config, updateConfig, onNext }) {
       <p className="onb-lead">
         {IS_ANDROID
           ? "Tap the floating bubble in any app. Speak. Your words appear where your cursor is."
-          : "Hold a hotkey anywhere on your computer. Speak. Text appears where your cursor is."}
+          : `Hold a hotkey anywhere on ${YOUR_DEVICE}. Speak. Text appears where your cursor is.`}
       </p>
 
       <div className="onb-say" aria-label="Example of cleanup">
@@ -552,7 +552,7 @@ function StepWelcome({ config, updateConfig, onNext }) {
             )}
           </span>
           <div className="onb-value-title">Your key, your audio</div>
-          <p>Use your own key with Groq or another provider, or run a model on this computer. Nothing is logged on our servers — there are no servers.</p>
+          <p>Use your own key with Groq or another provider, or run a model on {THIS_DEVICE}. Nothing is logged on our servers — there are no servers.</p>
         </div>
         <div className="onb-value">
           <span className={IS_ANDROID ? "onb-value-ic" : "onb-value-ic onb-value-bird"} aria-hidden>
@@ -580,7 +580,7 @@ function StepWelcome({ config, updateConfig, onNext }) {
 
       <div className="onb-name-block">
         <label htmlFor="onb-name-input" className="onb-name-label">
-          What should I call you? <span className="muted small">(optional, stays on your machine)</span>
+          What should I call you? <span className="muted small">(optional, stays on {YOUR_DEVICE})</span>
         </label>
         <div className="onb-name-row">
           <input

@@ -21,7 +21,7 @@ import {
   suggestedModelId,
   useLocalModels,
 } from "../localModels.js";
-import { IS_ANDROID } from "../platform.js";
+import { IS_ANDROID, THIS_DEVICE } from "../platform.js";
 import { modelBrand } from "../brandIcons.js";
 import BrandIcon from "./BrandIcon.jsx";
 import "./LocalModels.css";
@@ -137,7 +137,7 @@ function ModelRow({ m, store, inUse, inUseLabel = "In use", onUse, onDelete }) {
         )}
         {paused && (
           <p className="lm-paused">
-            Paused{partial ? ` with ${formatBytes(partial)} already on this computer` : ""}. Resuming carries on from there.
+            Paused{partial ? ` with ${formatBytes(partial)} already on ${THIS_DEVICE}` : ""}. Resuming carries on from there.
           </p>
         )}
         {err && <p className="lm-err" role="alert">{describeError(err)}</p>}
@@ -481,10 +481,10 @@ export function LocalModelsPane({ config, updateConfig, embedded = false, select
       <p className="lm-lede">
         {IS_ANDROID
           ? "Download a speech model once and Bulbul can turn your voice into text on this phone, without the internet. Your audio never leaves the phone. Cleanup is a separate step and still uses your Groq key."
-          : "Download a speech model once and Bulbul can turn your voice into text without the internet. Your audio never leaves this computer. Cleanup is a separate step and still needs a language model, set under Providers."}
+          : `Download a speech model once and Bulbul can turn your voice into text without the internet. Your audio never leaves ${THIS_DEVICE}. Cleanup is a separate step and still needs a language model, set under Providers.`}
       </p>
       )}
-      {IS_ANDROID && config.stt_provider === "local" && (
+      {IS_ANDROID && !embedded && config.stt_provider === "local" && (
         <div className="lm-engine">
           <div className="lm-engine-main">
             <span className="lm-engine-title">Using this phone</span>
@@ -608,7 +608,7 @@ function ModelState({ m, store, onManage }) {
   const err = store.errors[m.id];
   const partial = m.partial_bytes;
   let text;
-  if (st.kind === "installed") text = "Ready on this computer";
+  if (st.kind === "installed") text = `Ready on ${THIS_DEVICE}`;
   else if (st.kind === "downloading")
     text = `${phaseLabel(st.progress)}${st.progress?.total ? ` · ${formatBytes(st.progress.done)} of ${formatBytes(st.progress.total)}` : "…"}`;
   else if (st.kind === "paused") text = partial ? `Paused · ${formatBytes(partial)} downloaded` : "Paused";
@@ -841,7 +841,7 @@ export function InterruptedDownloadModal({ config, updateConfig, onChooseAnother
         <h2 id="lm-int-title">{model.name} isn't finished downloading</h2>
         <p>
           {partial
-            ? `${formatBytes(partial)} of ${formatBytes(model.download_bytes)} is already on this computer, so resuming is quick.`
+            ? `${formatBytes(partial)} of ${formatBytes(model.download_bytes)} is already on ${THIS_DEVICE}, so resuming is quick.`
             : `It needs a ${formatBytes(model.download_bytes)} download before it can transcribe.`}{" "}
           Until it's ready, {hasGroqKey && config.stt_cloud_fallback !== false ? "Bulbul will use Groq instead." : "dictation will show an error."}
         </p>

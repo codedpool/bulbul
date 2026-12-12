@@ -9,12 +9,16 @@ import payUpi from "../assets/sponsor/pay-upi.webp";
 import payPaypal from "../assets/sponsor/pay-paypal.webp";
 import payGithub from "../assets/sponsor/pay-github.webp";
 import { PaneHeader } from "../components/SettingsKit.jsx";
+import { IS_ANDROID } from "../platform.js";
 import "./Sponsor.css";
 
 // Payment details live here only, so change them in one place.
 const UPI_ID = "romanch1310-3@okhdfcbank";
 const PAYPAL_URL = "https://paypal.me/romanch01";
 const GITHUB_URL = "https://github.com/sponsors/codedpool";
+// Same deep link the website uses. Android answers it with its own list of the
+// UPI apps installed on the phone (GPay, PhonePe, Paytm, ...).
+const UPI_LINK = `upi://pay?pa=${UPI_ID}&pn=Romanch&cu=INR&tn=Bulbul`;
 
 // A button that copies `text` and says "Copied" for a moment.
 function CopyButton({ text, label = "Copy", className = "" }) {
@@ -44,8 +48,92 @@ function open(url) {
 
 // `compact` is the version inside the Settings window: same content and the same
 // in-app page, laid out for the narrower pane.
+function PhoneSponsor() {
+  const [upiFail, setUpiFail] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  async function openUpi() {
+    setUpiFail(false);
+    try {
+      await openUrl(UPI_LINK);
+    } catch {
+      setUpiFail(true);
+    }
+  }
+  return (
+    <div className="page sponsor-page sp-phone">
+      <header className="sp-phone-head">
+        <img className="sp-phone-bird" src={payUpi} alt="" aria-hidden draggable={false} />
+        <div>
+          <h1>Bulbul stays free.</h1>
+          <p>No subscription, no paywall. If it saves you time, here are three ways to chip in.</p>
+        </div>
+      </header>
+
+      <section className="sp-phone-upi" aria-labelledby="sp-upi-title">
+        <h2 id="sp-upi-title" className="sp-title">
+          UPI <span className="sp-meta">India</span>
+        </h2>
+        <button type="button" className="sp-phone-cta" onClick={openUpi}>
+          Open UPI app
+        </button>
+        <p className="sp-text">Pick GPay, PhonePe, Paytm or any UPI app on this phone. The payee is filled in for you.</p>
+        {upiFail && (
+          <p className="sp-phone-warn" role="alert">
+            No UPI app answered. Copy the ID below and paste it into your UPI app instead.
+          </p>
+        )}
+        <div className="sp-id">
+          <span className="sp-id-label">UPI ID</span>
+          <div className="sp-id-row">
+            <code>{UPI_ID}</code>
+            <CopyButton text={UPI_ID} label="Copy ID" />
+          </div>
+        </div>
+        <button
+          type="button"
+          className="sp-phone-qr-toggle"
+          aria-expanded={qrOpen}
+          onClick={() => setQrOpen((v) => !v)}
+        >
+          {qrOpen ? "Hide QR code" : "Show QR code"}
+        </button>
+        {qrOpen && (
+          <div className="sp-qr sp-phone-qr">
+            <img src={upiQr} alt={`UPI QR code for ${UPI_ID}`} draggable={false} />
+          </div>
+        )}
+      </section>
+
+      <ul className="sp-phone-list">
+        <li>
+          <img className="sp-phone-ico" src={payPaypal} alt="" aria-hidden draggable={false} />
+          <div className="sp-phone-text">
+            <h2 className="sp-title">PayPal</h2>
+            <p className="sp-text">From anywhere, with a card or your PayPal balance.</p>
+          </div>
+          <button type="button" className="sp-btn sp-btn-primary" onClick={() => open(PAYPAL_URL)}>Open</button>
+        </li>
+        <li>
+          <img className="sp-phone-ico" src={payGithub} alt="" aria-hidden draggable={false} />
+          <div className="sp-phone-text">
+            <h2 className="sp-title">GitHub Sponsors</h2>
+            <p className="sp-text">Once or every month, from your GitHub account.</p>
+          </div>
+          <button type="button" className="sp-btn sp-btn-primary" onClick={() => open(GITHUB_URL)}>Open</button>
+        </li>
+      </ul>
+
+      <p className="sp-foot">
+        Contributions go toward the website and domain, testing devices, and the time it takes to keep Bulbul free on
+        every platform. A star on GitHub helps too. Thank you for using it.
+      </p>
+    </div>
+  );
+}
+
 export default function SponsorView({ compact = false }) {
   useMascot(compact ? "settings" : "page", "sponsor");
+  if (IS_ANDROID) return <PhoneSponsor />;
   const linkLabel = compact ? "Copy" : "Copy link";
 
   return (

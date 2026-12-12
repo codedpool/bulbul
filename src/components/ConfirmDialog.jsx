@@ -40,7 +40,7 @@ export default function ConfirmDialog({
 }) {
   const focusRef = useRef(null);
   // Anything that deletes or removes gets Bulbul with the broom.
-  const sweeping = !IS_ANDROID && /^(delete|remove)/i.test(confirmLabel ?? "");
+  const sweeping = /^(delete|remove)/i.test(confirmLabel ?? "");
   const isAlert = cancelLabel === null || onCancel == null;
   // Default the primary button label to "OK" in alert mode (single
   // dismissal button), "Confirm" in confirm mode (paired with Cancel).

@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { endpointKind, isPrivateHost } from "../provider.js";
-import { IS_ANDROID } from "../platform.js";
+import { IS_ANDROID, THIS_DEVICE } from "../platform.js";
 import { ensureLocalModel, suggestedModelId } from "../localModels.js";
 import { STT_PROVIDERS, LLM_PROVIDERS, OTHER_PROVIDER, providerForUrl } from "../providerCatalog.js";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -123,7 +123,7 @@ function useProviderDraft(config, updateConfig) {
   function draftFromConfig(c) {
     return {
       choice:
-        c.stt_provider === "openai_compatible" ? endpointKind(c.stt_endpoint_url) : c.stt_provider === "local" && !IS_ANDROID ? "local" : "groq",
+        c.stt_provider === "openai_compatible" ? endpointKind(c.stt_endpoint_url) : c.stt_provider === "local" ? "local" : "groq",
       localModel: c.local_stt_model || suggestedModelId(c.language),
       stt: { url: c.stt_endpoint_url || "", model: c.stt_endpoint_model || "", key: c.stt_endpoint_key || "" },
       llmChoice: c.llm_provider === "openai_compatible" ? endpointKind(c.llm_endpoint_url) : "groq",
@@ -489,7 +489,8 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
   const pane = variant === "pane";
   const { choice, stt, llmChoice, llm, fallback } = d;
   const noCleanup = llmChoice === "groq" && !d.hasGroqKey;
-  const groqKey = groq ? <GroqKey groq={groq} /> : null;
+  const sttGroqKey = groq ? <GroqKey groq={groq} step="stt" /> : null;
+  const llmGroqKey = groq ? <GroqKey groq={groq} step="llm" /> : null;
 
   const sttForm = (
     <div className="ps-form">
@@ -644,13 +645,11 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
       desc: "Any server on your network that speaks the OpenAI transcription API.",
       where: { icon: "network", text: "Audio goes only to the address you enter." },
     },
-    ...(IS_ANDROID
-      ? []
-      : [{
-          value: "local", label: "On device", icon: "chip", title: "A model on this computer", hint: "Works offline",
-          desc: "Download a speech model once and transcribe without the internet.",
-          where: { icon: "chip", text: "Audio never leaves this computer." },
-        }]),
+    {
+      value: "local", label: "On device", icon: "chip", title: `A model on ${THIS_DEVICE}`, hint: "Works offline",
+      desc: "Download a speech model once and transcribe without the internet.",
+      where: { icon: "chip", text: `Audio never leaves ${THIS_DEVICE}.` },
+    },
   ];
   const llmRoutes = [
     {
@@ -676,7 +675,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
     <div className={`ps-flow ${pane ? "ps-flow-pane" : ""}`}>
       <Step id="ps-stt-title" title="Transcription" lede="Turns your voice into text.">
         <RouteTabs label="Transcription provider" value={choice} routes={sttRoutes} onChange={d.pickChoice} />
-        <RoutePanel route={sttRoute} extra={choice === "groq" ? groqKey : null}>
+        <RoutePanel route={sttRoute} extra={choice === "groq" ? sttGroqKey : null}>
           {choice === "self" && sttForm}
           {choice === "cloud" && (
             <CloudFields
@@ -692,7 +691,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
 
       <Step id="ps-clean-title" title="Cleanup" lede="Punctuation, filler words and polish. Needs a language model.">
         <RouteTabs label="Cleanup provider" value={llmChoice} routes={llmRoutes} onChange={d.pickLlm} />
-        <RoutePanel route={llmRoute} extra={llmChoice === "groq" ? groqKey : null}>
+        <RoutePanel route={llmRoute} extra={llmChoice === "groq" ? llmGroqKey : null}>
           {llmChoice === "self" && llmForm}
           {llmChoice === "cloud" && (
             <CloudFields
@@ -803,7 +802,7 @@ export default function ProviderSetupModal({ open, config, updateConfig, onClose
 // Groq's key lives with Groq: it shows on the Groq tab of each step and
 // nowhere else. It saves by itself (after checking the key works), separately
 // from the rest of the page.
-function GroqKey({ groq }) {
+function GroqKey({ groq, step = "stt" }) {
   const { hasKey, draftKey, setDraftKey, saveKey, removeKey, canRemove, keyState, keyError, setKeyState, editing, setEditing } = groq;
   useEffect(() => {
     if (keyState === "valid") setEditing(false);
@@ -834,6 +833,13 @@ function GroqKey({ groq }) {
           </span>
         )}
       </div>
+      {hasKey && !open && !canRemove && (
+        <p className="ps-groq-note">
+          {step === "llm"
+            ? "Transcription still uses this key. Choose another way to transcribe and save, then you can remove it."
+            : "Transcription is set to Groq. Choose another way to transcribe and save, then you can remove the key."}
+        </p>
+      )}
       {open && (
         <div className="ps-groq-edit">
           <input
@@ -910,8 +916,8 @@ export function ProviderSetupPane({ config, updateConfig, guardRef, groq }) {
             Providers
           </button>
           <div className="ps-sheet-title">
-            <h3>Models on this computer</h3>
-            <p>Download once, then dictate offline. Audio never leaves this computer.</p>
+            <h3>Models on {THIS_DEVICE}</h3>
+            <p>Download once, then dictate offline. Audio never leaves {THIS_DEVICE}.</p>
           </div>
         </header>
         <LocalModelsPane
@@ -924,7 +930,7 @@ export function ProviderSetupPane({ config, updateConfig, guardRef, groq }) {
             setView("main");
           }}
           onGone={d.modelRemoved}
-          onAddOwn={() => setAdding(true)}
+          onAddOwn={IS_ANDROID ? undefined : () => setAdding(true)}
         />
         {addDialog}
       </div>
@@ -937,7 +943,7 @@ export function ProviderSetupPane({ config, updateConfig, guardRef, groq }) {
         d={d}
         variant="pane"
         onManage={() => setView("models")}
-        onAddOwn={() => setAdding(true)}
+        onAddOwn={IS_ANDROID ? undefined : () => setAdding(true)}
         groq={groq && { ...groq, editing: editingKey, setEditing: setEditingKey }}
       />
       {addDialog}

@@ -196,18 +196,17 @@ export default function StyleView({ config, updateConfig }) {
     );
   }
 
+  const off = !config.style_enabled;
   return (
-    <div className="page style-page">
-      <header className="page-header dictionary-header">
-        <div>
+    <div className="page style-page m-style">
+      <header className="m-style-head">
+        <div className="m-style-title">
           <h1>
             Style <span className="beta-badge">Beta</span>
           </h1>
-          <p className="muted small">
-            Apply a per-app tone to your transcripts. Bulbul detects the app you're dictating into and adjusts the tone to match.
-          </p>
+          <p>Bulbul reads which app you're dictating into and sets the tone to match.</p>
         </div>
-        <label className="style-master-toggle">
+        <label className="style-master-toggle" aria-label="Style on or off">
           <span className="muted small">{config.style_enabled ? "On" : "Off"}</span>
           <span className={`toggle ${config.style_enabled ? "on" : ""}`}>
             <input
@@ -227,11 +226,14 @@ export default function StyleView({ config, updateConfig }) {
         image={featureStyleImg}
       />
 
-      <div className="style-tabs">
+      <div className="m-style-cats" role="radiogroup" aria-label="Kind of app">
         {CATEGORIES.map((c) => (
           <button
             key={c.id}
-            className={`tab ${activeCategory === c.id ? "active" : ""}`}
+            type="button"
+            role="radio"
+            aria-checked={activeCategory === c.id}
+            className={`m-style-cat ${activeCategory === c.id ? "on" : ""}`}
             onClick={() => setActiveCategory(c.id)}
           >
             {c.label}
@@ -239,36 +241,43 @@ export default function StyleView({ config, updateConfig }) {
         ))}
       </div>
 
-      <div className="style-banner">
-        <div className="style-banner-text">
-          <h2>This style applies in {cat.label.toLowerCase()}.</h2>
-          <p className="muted small">
-            {cat.blurb} Style is applied on top of your selected Cleanup mode.
-          </p>
-        </div>
-        <div className="style-banner-apps">
-          {cat.apps.map((a) => (
-            <span key={a} className="style-app-chip">{a}</span>
+      <p className="m-style-where">
+        {cat.id === "other" ? (
+          <>Used in every other app.</>
+        ) : (
+          <>Used in {listApps(cat.apps)} and similar apps.</>
+        )}{" "}
+        {off && <span className="m-style-off">Style is off, so this doesn't apply yet.</span>}
+      </p>
+
+      <div className={`m-style-stage ${off ? "off" : ""}`}>
+        <div className="m-style-seg" role="radiogroup" aria-label={`Tone for ${cat.label.toLowerCase()}`}>
+          {STYLES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={selected === t.id}
+              className={`m-style-seg-btn ${selected === t.id ? "on" : ""}`}
+              disabled={off}
+              onClick={() => pick(t.id)}
+            >
+              {TONE_NAMES[t.id]}
+            </button>
           ))}
         </div>
-      </div>
-
-      <div className="style-cards">
-        {STYLES.map((s) => (
-          <StyleCard
-            key={s.id}
-            style={s}
-            selected={selected === s.id}
-            disabled={!config.style_enabled}
-            onSelect={() => pick(s.id)}
-          />
-        ))}
+        <div className="m-style-chat" aria-live="polite">
+          <div className="m-style-bubble">
+            <p>{(STYLES.find((t) => t.id === selected) || STYLES[1]).sample}</p>
+          </div>
+          <span className="m-style-rule">{TONE_RULES[selected] || TONE_RULES.casual}</span>
+        </div>
       </div>
 
       <AppOverrides
         overrides={config.style_app_overrides || []}
         onChange={setOverrides}
-        disabled={!config.style_enabled}
+        disabled={off}
       />
     </div>
   );
@@ -319,7 +328,7 @@ function AppOverrides({ overrides, onChange, disabled }) {
 
   return (
     <section className={`style-overrides ${disabled ? "disabled" : ""}`}>
-      {!IS_ANDROID && (
+      {(
         <button
           type="button"
           className="fp-disclose"
@@ -335,7 +344,7 @@ function AppOverrides({ overrides, onChange, disabled }) {
           </svg>
         </button>
       )}
-      {(IS_ANDROID || open) && (<>
+      {open && (<>
       <header className="style-overrides-header">
         <h3>Custom apps</h3>
         <p className="muted small">

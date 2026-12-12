@@ -125,17 +125,37 @@ fn history_rows(app: &tauri::AppHandle) -> Vec<Value> {
         .collect()
 }
 
+/// Words per minute over the last 7 days. When nothing was dictated in that
+/// window (a phone left alone for a week) fall back to all time rather than
+/// show a blank, and say which window the number covers.
+fn wpm_with_window(rows: &[Value]) -> (f64, &'static str) {
+    let cutoff = now_secs() - 7 * 86_400;
+    let (mut w7, mut m7, mut wa, mut ma) = (0i64, 0i64, 0i64, 0i64);
+    for r in rows {
+        let w = r["word_count"].as_i64().unwrap_or(0);
+        let ms = r["duration_ms"].as_i64().unwrap_or(0);
+        wa += w;
+        ma += ms;
+        if r["ts"].as_i64().unwrap_or(0) >= cutoff {
+            w7 += w;
+            m7 += ms;
+        }
+    }
+    if m7 > 0 {
+        (w7 as f64 / (m7 as f64 / 60_000.0), "7d")
+    } else if ma > 0 {
+        (wa as f64 / (ma as f64 / 60_000.0), "all")
+    } else {
+        (0.0, "7d")
+    }
+}
+
 #[tauri::command]
 fn get_home_stats(app: tauri::AppHandle) -> Value {
     let rows = history_rows(&app);
     let total_words: u64 = rows.iter().map(|r| r["word_count"].as_u64().unwrap_or(0)).sum();
     let total_fixes: u64 = rows.iter().map(|r| r["fix_count"].as_u64().unwrap_or(0)).sum();
-    let total_ms: u64 = rows.iter().map(|r| r["duration_ms"].as_u64().unwrap_or(0)).sum();
-    let wpm = if total_ms > 0 {
-        total_words as f64 / (total_ms as f64 / 60_000.0)
-    } else {
-        0.0
-    };
+    let (wpm, wpm_window) = wpm_with_window(&rows);
     // Streak: consecutive UTC days with at least one dictation, counting
     // back from today. Good enough without pulling in a timezone crate.
     let mut days: Vec<i64> = rows
@@ -158,6 +178,7 @@ fn get_home_stats(app: tauri::AppHandle) -> Value {
         "total_dictations": rows.len(),
         "total_fixes": total_fixes,
         "wpm": wpm,
+        "wpm_window": wpm_window,
         "day_streak": streak,
     })
 }
@@ -480,16 +501,7 @@ fn get_insights_usage(app: tauri::AppHandle) -> Value {
         .sum();
     let ai_fixes = (total_fixes - dictionary_fixes).max(0);
 
-    // WPM over the last 7 days — same window Home uses.
-    let cutoff = now - 7 * 86_400;
-    let (mut words_7d, mut ms_7d) = (0i64, 0i64);
-    for r in &rows {
-        if r["ts"].as_i64().unwrap_or(0) >= cutoff {
-            words_7d += r["word_count"].as_i64().unwrap_or(0);
-            ms_7d += r["duration_ms"].as_i64().unwrap_or(0);
-        }
-    }
-    let wpm = if ms_7d > 0 { words_7d as f64 / (ms_7d as f64 / 60_000.0) } else { 0.0 };
+    let (wpm, wpm_window) = wpm_with_window(&rows);
 
     // Month-over-month words, by real calendar month.
     let (cy, cm, _) = civil_from_days(today);
@@ -554,6 +566,7 @@ fn get_insights_usage(app: tauri::AppHandle) -> Value {
 
     json!({
         "wpm": wpm,
+        "wpm_window": wpm_window,
         "total_words": total_words,
         "words_this_month": words_this_month,
         "words_last_month": words_last_month,
@@ -1729,6 +1742,135 @@ fn delete_local_model(app: tauri::AppHandle, id: String) -> Result<(), String> {
     models(&app)?.delete(&id).map_err(|e| format!("{e:#}"))
 }
 
+// ---------- "Test connection" for your own / another cloud server ----------
+//
+// The Providers screen checks an address, model and key before saving them.
+// Desktop does this through its own transcription code; the phone only needs
+// the check itself, so it is kept small here.
+
+fn endpoint_full_url(url: &str, tail: &str) -> Result<String, String> {
+    let u = url.trim().trim_end_matches('/');
+    if u.is_empty() {
+        return Err("Enter the server address.".into());
+    }
+    if !(u.starts_with("http://") || u.starts_with("https://")) {
+        return Err("The address needs to start with http:// or https://".into());
+    }
+    Ok(if u.ends_with(tail) { u.to_string() } else { format!("{u}/{tail}") })
+}
+
+fn endpoint_host(url: &str) -> String {
+    reqwest::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_string))
+        .unwrap_or_else(|| "the server".to_string())
+}
+
+fn endpoint_snippet(body: &str) -> String {
+    let t = body.trim();
+    if t.chars().count() > 160 {
+        format!("{}…", t.chars().take(160).collect::<String>())
+    } else {
+        t.to_string()
+    }
+}
+
+fn endpoint_status_error(host: &str, status: reqwest::StatusCode, body: &str, what: &str) -> String {
+    match status.as_u16() {
+        401 | 403 => format!("{host} rejected the key ({status}). Check it and try again."),
+        404 => format!(
+            "{host} has no {what} endpoint, or doesn't know that model ({status}): {}",
+            endpoint_snippet(body)
+        ),
+        _ => format!("{host} returned {status}: {}", endpoint_snippet(body)),
+    }
+}
+
+fn endpoint_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// Half a second of 16 kHz mono silence as a WAV, enough to run the model.
+fn endpoint_silent_wav() -> Vec<u8> {
+    const RATE: u32 = 16_000;
+    let samples = (RATE / 2) as usize;
+    let data_len = (samples * 2) as u32;
+    let mut w = Vec::with_capacity(44 + data_len as usize);
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + data_len).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&RATE.to_le_bytes());
+    w.extend_from_slice(&(RATE * 2).to_le_bytes());
+    w.extend_from_slice(&2u16.to_le_bytes());
+    w.extend_from_slice(&16u16.to_le_bytes());
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&data_len.to_le_bytes());
+    w.resize(w.len() + data_len as usize, 0);
+    w
+}
+
+/// Sends a short silent clip through the transcription server.
+#[tauri::command]
+async fn test_stt_endpoint(url: String, model: String, key: String) -> Result<(), String> {
+    let full = endpoint_full_url(&url, "audio/transcriptions")?;
+    let host = endpoint_host(&full);
+    let part = reqwest::multipart::Part::bytes(endpoint_silent_wav())
+        .file_name("test.wav")
+        .mime_str("audio/wav")
+        .map_err(|e| e.to_string())?;
+    let form = reqwest::multipart::Form::new()
+        .part("file", part)
+        .text("model", model.trim().to_string())
+        .text("response_format", "json");
+    let mut req = endpoint_client()?.post(&full).multipart(form);
+    if !key.trim().is_empty() {
+        req = req.bearer_auth(key.trim());
+    }
+    let resp = req.send().await.map_err(|e| format!("Couldn't reach {host}: {}", e.without_url()))?;
+    let status = resp.status();
+    let body = resp.text().await.map_err(|e| e.to_string())?;
+    if status.is_success() {
+        Ok(())
+    } else {
+        Err(endpoint_status_error(&host, status, &body, "/audio/transcriptions"))
+    }
+}
+
+/// Asks a chat server for a one-word reply.
+#[tauri::command]
+async fn test_llm_endpoint(url: String, model: String, key: String) -> Result<(), String> {
+    let full = endpoint_full_url(&url, "chat/completions")?;
+    let host = endpoint_host(&full);
+    let body = json!({
+        "model": model.trim(),
+        "messages": [{ "role": "user", "content": "Reply with the single word OK." }],
+        "max_tokens": 8,
+    });
+    let mut req = endpoint_client()?.post(&full).json(&body);
+    if !key.trim().is_empty() {
+        req = req.bearer_auth(key.trim());
+    }
+    let resp = req.send().await.map_err(|e| format!("Couldn't reach {host}: {}", e.without_url()))?;
+    let status = resp.status();
+    let text = resp.text().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        return Err(endpoint_status_error(&host, status, &text, "/chat/completions"));
+    }
+    let v: Value = serde_json::from_str(&text)
+        .map_err(|_| format!("The server's reply wasn't a chat completion: {}", endpoint_snippet(&text)))?;
+    if v["choices"][0]["message"]["content"].is_string() {
+        Ok(())
+    } else {
+        Err(format!("The server's reply wasn't a chat completion: {}", endpoint_snippet(&text)))
+    }
+}
+
 // ---------- Entry point ----------
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1758,6 +1900,8 @@ pub fn run() {
             download_local_model,
             cancel_local_model_download,
             delete_local_model,
+            test_stt_endpoint,
+            test_llm_endpoint,
             get_autostart,
             set_autostart,
             set_tray_visible,

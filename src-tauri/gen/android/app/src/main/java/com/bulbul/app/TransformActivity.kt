@@ -40,6 +40,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.TypedValue
+import android.widget.ImageView
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -60,9 +61,15 @@ class TransformActivity : Activity() {
     private lateinit var sheet: LinearLayout
     private lateinit var listContainer: LinearLayout
 
+    // Follows the theme chosen inside Bulbul (the same preference the app and
+    // its status bar use), not the phone's night mode. "system" defers to the OS.
     private val night: Boolean
-        get() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
+        get() = when (BulbulConfig.theme(this)) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,23 +96,16 @@ class TransformActivity : Activity() {
     private fun buildRoot(): View {
         val root = FrameLayout(this).apply {
             setBackgroundColor(if (night) 0x99000000.toInt() else 0x66000000)
+            clipChildren = false
             // Tapping the scrim (anywhere outside the sheet) cancels.
             setOnClickListener { dismiss() }
         }
 
-        sheet = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(c(0xFFFFFFFF.toInt(), 0xFF191C22.toInt()))
-                // Rounded top corners only — it's anchored to the bottom edge.
-                cornerRadii = floatArrayOf(
-                    dp(20f), dp(20f), dp(20f), dp(20f), 0f, 0f, 0f, 0f,
-                )
-            }
-            setPadding(0, dp(10f).toInt(), 0, dp(14f).toInt())
-            // Swallow touches so a tap on the sheet doesn't fall through to
-            // the scrim's dismiss handler.
-            isClickable = true
+        // The mascot perches on the sheet's top edge, so the wrapper must not
+        // clip children that sit above the sheet.
+        val stage = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -113,25 +113,44 @@ class TransformActivity : Activity() {
             )
         }
 
+        sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(c(0xFFF6FCFA.toInt(), 0xFF162120.toInt()))
+                setStroke(dp(1f).toInt(), c(0xFFD3E9E4.toInt(), 0xFF213331.toInt()))
+                // Rounded top corners only — it's anchored to the bottom edge.
+                val r = dp(28f)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+            setPadding(0, dp(10f).toInt(), 0, dp(18f).toInt())
+            // Swallow touches so a tap on the sheet doesn't fall through to
+            // the scrim's dismiss handler.
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(34f).toInt() }
+        }
+
         // Grabber handle.
         sheet.addView(View(this).apply {
             background = GradientDrawable().apply {
-                setColor(c(0xFFCBD5E1.toInt(), 0xFF3A3F4B.toInt()))
+                setColor(c(0xFFBFDAD5.toInt(), 0xFF2D4643.toInt()))
                 cornerRadius = dp(3f)
             }
             layoutParams = LinearLayout.LayoutParams(dp(36f).toInt(), dp(5f).toInt()).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(10f).toInt()
+                bottomMargin = dp(12f).toInt()
             }
         })
 
-        // Title.
+        // Title, in the same italic serif voice as the app's headings.
         sheet.addView(TextView(this).apply {
             text = "Transform with Bulbul"
-            textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(c(0xFF0F172A.toInt(), 0xFFF1F5F9.toInt()))
-            setPadding(dp(20f).toInt(), 0, dp(20f).toInt(), dp(6f).toInt())
+            textSize = 22f
+            typeface = Typeface.create("serif", Typeface.ITALIC)
+            setTextColor(c(0xFF14302C.toInt(), 0xFFEAF6F4.toInt()))
+            setPadding(dp(22f).toInt(), 0, dp(96f).toInt(), dp(4f).toInt())
         })
 
         // Selected-text preview.
@@ -141,44 +160,58 @@ class TransformActivity : Activity() {
             textSize = 13f
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(c(0xFF64748B.toInt(), 0xFF94A3B8.toInt()))
-            setPadding(dp(20f).toInt(), 0, dp(20f).toInt(), dp(10f).toInt())
+            setTextColor(c(0xFF5B7873.toInt(), 0xFF8FB0AB.toInt()))
+            setPadding(dp(22f).toInt(), 0, dp(96f).toInt(), dp(12f).toInt())
         })
 
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        Transforms.ALL.forEach { listContainer.addView(transformRow(it)) }
+        Transforms.ALL.forEachIndexed { i, t -> listContainer.addView(transformRow(t, i)) }
 
         sheet.addView(ScrollView(this).apply {
             addView(listContainer)
             isVerticalScrollBarEnabled = false
         })
 
-        root.addView(sheet)
+        stage.addView(sheet)
+        stage.addView(ImageView(this).apply {
+            setImageResource(R.drawable.bulbul_chick_transforms)
+            scaleType = ImageView.ScaleType.FIT_END
+            isClickable = false
+            layoutParams = FrameLayout.LayoutParams(dp(104f).toInt(), dp(96f).toInt(), Gravity.TOP or Gravity.END).apply {
+                rightMargin = dp(14f).toInt()
+            }
+        })
+        root.addView(stage)
         return root
     }
 
-    private fun transformRow(t: Transforms.Transform): View {
+    private fun transformRow(t: Transforms.Transform, index: Int): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20f).toInt(), dp(13f).toInt(), dp(20f).toInt(), dp(13f).toInt())
+            setPadding(dp(22f).toInt(), dp(11f).toInt(), dp(22f).toInt(), dp(11f).toInt())
             background = rippleBackground()
             isClickable = true
             setOnClickListener { if (!busy) runTransform(t) }
         }
 
-        // Round accent badge with the transform's initial.
+        // Rounded-square clay tile with the transform's initial. The four
+        // pastels cycle so neighbouring rows read apart.
+        val tiles = if (night)
+            intArrayOf(0xFF17302D.toInt(), 0xFF302B1A.toInt(), 0xFF33202A.toInt(), 0xFF1A2B38.toInt())
+        else
+            intArrayOf(0xFFDFF3EF.toInt(), 0xFFFFF0CC.toInt(), 0xFFFFE1E6.toInt(), 0xFFDEF0FB.toInt())
         row.addView(TextView(this).apply {
             text = t.name.take(1).uppercase()
             gravity = Gravity.CENTER
-            textSize = 15f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(accent())
+            textSize = 17f
+            typeface = Typeface.create("serif", Typeface.BOLD_ITALIC)
+            setTextColor(c(0xFF1C7C73.toInt(), 0xFF8FE0D8.toInt()))
             background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(c(0x1412A594, 0x265EC8C0))
+                setColor(tiles[index % tiles.size])
+                cornerRadius = dp(14f)
             }
-            layoutParams = LinearLayout.LayoutParams(dp(38f).toInt(), dp(38f).toInt()).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(42f).toInt(), dp(42f).toInt()).apply {
                 rightMargin = dp(14f).toInt()
             }
         })
@@ -189,14 +222,14 @@ class TransformActivity : Activity() {
         }
         texts.addView(TextView(this).apply {
             text = t.name
-            textSize = 15f
+            textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(c(0xFF0F172A.toInt(), 0xFFF1F5F9.toInt()))
+            setTextColor(c(0xFF14302C.toInt(), 0xFFEAF6F4.toInt()))
         })
         texts.addView(TextView(this).apply {
             text = t.description
-            textSize = 12f
-            setTextColor(c(0xFF64748B.toInt(), 0xFF94A3B8.toInt()))
+            textSize = 12.5f
+            setTextColor(c(0xFF5B7873.toInt(), 0xFF8FB0AB.toInt()))
             setPadding(0, dp(2f).toInt(), 0, 0)
         })
         row.addView(texts)
@@ -262,7 +295,7 @@ class TransformActivity : Activity() {
             addView(TextView(this@TransformActivity).apply {
                 text = "${t.name}…"
                 textSize = 15f
-                setTextColor(c(0xFF0F172A.toInt(), 0xFFF1F5F9.toInt()))
+                setTextColor(c(0xFF14302C.toInt(), 0xFFEAF6F4.toInt()))
             })
         })
     }
@@ -289,7 +322,7 @@ class TransformActivity : Activity() {
 
     private fun c(light: Int, dark: Int): Int = if (night) dark else light
 
-    private fun accent(): Int = c(0xFF12A594.toInt(), 0xFF5EC8C0.toInt())
+    private fun accent(): Int = c(0xFF1C7C73.toInt(), 0xFF5EC8C0.toInt())
 
     private fun dp(v: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)

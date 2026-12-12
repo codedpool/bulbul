@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import HomeView from "./views/HomeView.jsx";
 import SettingsView from "./views/SettingsView.jsx";
 import { DownloadPill, InterruptedDownloadModal } from "./components/LocalModels.jsx";
@@ -17,7 +16,7 @@ import StyleView from "./views/StyleView.jsx";
 import ScratchpadView from "./views/ScratchpadView.jsx";
 import SponsorView from "./views/SponsorView.jsx";
 import { useFocusedInsert } from "./focusedInsert.js";
-import Mascot from "./components/Mascot.jsx";
+import Mascot, { MobileBird } from "./components/Mascot.jsx";
 import bulbulMark from "./assets/bulbul-mark.png";
 import modeStripBird from "./assets/mode-strip-bird.webp";
 import OnboardingWizard from "./onboarding/OnboardingWizard.jsx";
@@ -31,10 +30,8 @@ import { setThemedIcons } from "./themedIcons.js";
 import { canTranscribe } from "./provider.js";
 import { IS_LINUX, IS_MAC, RELAUNCH_HINT, IS_ANDROID } from "./platform.js";
 import "./App.css";
+import "./android-cute.css";
 
-const SPONSOR_URL = "https://bulbultypes.xyz/sponsor";
-// Android still opens the website; desktop has its own Sponsor page in the app.
-const openSponsor = () => { openUrl(SPONSOR_URL).catch(() => {}); };
 
 function HeartIconPlain({ size = 14 }) {
   return (
@@ -202,8 +199,53 @@ function App() {
   // navigation level.
   const [settingsSection, setSettingsSection] = useState(null);
   const [config, setConfig] = useState(null);
-  // The themed icon pack is desktop only; Android keeps the plain icons.
-  useEffect(() => { setThemedIcons(!IS_ANDROID && !!config?.themed_icons); }, [config?.themed_icons]);
+  // Themed (clay) icons: an opt-in on desktop, the default on Android where
+  // Settings > General offers plain line icons instead.
+  useEffect(() => {
+    setThemedIcons(IS_ANDROID ? !config?.plain_icons : !!config?.themed_icons);
+  }, [config?.themed_icons, config?.plain_icons]);
+  // Keep a field that was just tapped in view once the keyboard is up. The
+  // keyboard animates in, so wait for it to settle before scrolling.
+  useEffect(() => {
+    if (!IS_ANDROID) return undefined;
+    const onFocus = (e) => {
+      const t = e.target;
+      if (!t || !/^(INPUT|TEXTAREA)$/.test(t.tagName)) return;
+      setTimeout(() => t.scrollIntoView({ block: "center", behavior: "smooth" }), 320);
+    };
+    document.addEventListener("focusin", onFocus);
+    return () => document.removeEventListener("focusin", onFocus);
+  }, []);
+  // The native side pushes the system-bar and keyboard heights into CSS
+  // variables, but its first pushes can arrive before this page has loaded and
+  // are then lost. Pull the latest values from the native bridge once mounted,
+  // and again when the app comes back to the front.
+  useEffect(() => {
+    if (!IS_ANDROID) return undefined;
+    const pull = () => {
+      try {
+        const raw = window.BulbulInsets?.get?.();
+        if (!raw) return;
+        const [nav, ime] = String(raw).split("|").map(Number);
+        const root = document.documentElement;
+        if (nav > 0) root.style.setProperty("--android-nav-inset", `${nav}px`);
+        if (Number.isFinite(ime)) {
+          root.style.setProperty("--android-ime-inset", `${ime}px`);
+          root.classList.toggle("kbd-open", ime > 80);
+        }
+      } catch { /* bridge missing: keep the CSS fallbacks */ }
+    };
+    pull();
+    const timers = [300, 1000, 2500].map((ms) => setTimeout(pull, ms));
+    const onVis = () => { if (!document.hidden) pull(); };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", pull);
+    return () => {
+      timers.forEach(clearTimeout);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", pull);
+    };
+  }, []);
   // A completed Mac setup can lose its usable Accessibility grant after an
   // ad-hoc-signed update. Keep the dashboard behind a one-purpose recovery
   // gate until the native trust check answers, rather than briefly showing a
@@ -241,14 +283,20 @@ function App() {
   // in sync, so each Back press pops exactly one level — e.g. Settings ▸
   // General → Back → Settings list → Back → dashboard → Back → exit.
   //
-  //   0 = dashboard   1 = More sheet OR Settings list   2 = Settings ▸ section
-  const overlayDepth = moreOpen
+  //   0 = Home   +1 = any other page (Sponsor, Insights, Style, ...)
+  //   +1 = More sheet OR Settings list   +2 = Settings ▸ section
+  // so Back from a page returns to Home, and only Back on Home leaves the app.
+  const overlayDepth = (section !== "home" ? 1 : 0) + (moreOpen
     ? 1
     : settingsOpen
     ? (settingsSection ? 2 : 1)
-    : 0;
+    : 0);
   const depthRef = useRef(0);
   const ignorePopRef = useRef(false);
+  // Unsaved edits inside Settings (Providers) register here, so Back can ask
+  // before throwing them away.
+  const settingsGuardRef = useRef(null);
+  const [leaveRequest, setLeaveRequest] = useState(0);
 
   // Keep browser history depth == logical overlay depth. Opening a level pushes
   // an entry; closing one via an in-app control pops it (guarded so its
@@ -273,16 +321,23 @@ function App() {
         ignorePopRef.current = false;
         return;
       }
+      if (settingsOpen && settingsSection && settingsGuardRef.current?.dirty) {
+        // Put back the history entry this Back press used up and ask first.
+        window.history.pushState({ d: depthRef.current }, "");
+        setLeaveRequest((n) => n + 1);
+        return;
+      }
       // The browser already consumed one history entry; pre-decrement so the
       // depth-sync effect above sees a balanced stack and doesn't re-push.
       depthRef.current = Math.max(0, depthRef.current - 1);
       if (settingsOpen && settingsSection) setSettingsSection(null);
       else if (settingsOpen) setSettingsOpen(false);
       else if (moreOpen) setMoreOpen(false);
+      else if (section !== "home") setSection("home");
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [settingsOpen, settingsSection, moreOpen]);
+  }, [settingsOpen, settingsSection, moreOpen, section]);
 
   useEffect(() => {
     invoke("get_config").then((cfg) => {
@@ -495,7 +550,7 @@ function App() {
 
   const mainView = (
     <>
-      {section === "home" && <HomeView displayName={config.display_name} config={config} />}
+      {section === "home" && <HomeView displayName={config.display_name} config={config} updateConfig={updateConfig} />}
       {section === "dictionary" && <DictionaryView />}
       {section === "insights" && <InsightsView />}
       {section === "snippets" && <SnippetsView />}
@@ -537,33 +592,7 @@ function App() {
             <img src={bulbulMark} alt="" className="m-brand-mark" aria-hidden />
             <span className="m-brand-text">bulbul</span>
           </div>
-          <div className="m-appbar-actions">
-            <button
-              className="m-icon-btn m-sponsor-btn"
-              aria-label="Sponsor Bulbul"
-              title="Sponsor"
-              onClick={openSponsor}
-            >
-              <HeartIcon size={22} />
-            </button>
-            <button
-              className="m-icon-btn"
-              aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              title={resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
-              onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
-            >
-              {resolvedTheme === "dark" ? (
-                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-                </svg>
-              ) : (
-                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-                </svg>
-              )}
-            </button>
-          </div>
+          <MobileBird scope="page" />
         </header>
         <main className="content m-content">{mainView}</main>
 
@@ -583,6 +612,7 @@ function App() {
         {moreOpen && (
           <div className="m-sheet-overlay" onClick={() => setMoreOpen(false)}>
             <div className="m-sheet" onClick={(e) => e.stopPropagation()}>
+              <MobileBird pose="sponsor" className="m-sheet-bird" />
               <div className="m-sheet-grab" />
               {secondary.map((s) => {
                 const isSettings = s.id === "settings";
@@ -606,20 +636,52 @@ function App() {
                   <img src={bulbulMark} alt="" className="m-sheet-brand-mark" aria-hidden />
                   <span className="m-sheet-brand-text">bulbul</span>
                 </span>
-                <button type="button" className="sponsor-pill" onClick={openSponsor}>
-                  <HeartIcon size={13} />
-                  <span>Sponsor</span>
+                <button
+                  type="button"
+                  className="sponsor-pill m-foot-icon"
+                  onClick={() => { setMoreOpen(false); goSponsor(); }}
+                  aria-label="Sponsor Bulbul"
+                  title="Sponsor Bulbul"
+                >
+                  <Ico name="heart-filled" size={28} fallback={<HeartIcon size={16} />} />
                 </button>
                 <button
                   type="button"
-                  className="sponsor-pill note-pill"
+                  className="sponsor-pill note-pill m-foot-icon"
                   onClick={() => setFeedbackOpen(true)}
                   aria-label="Write to me"
                   title="Write to me"
                 >
-                  <NoteIcon size={15} />
+                  <Ico name="bubble" size={28} fallback={<NoteIcon size={16} />} />
                 </button>
-                <span className="muted small">v1.3.0 · GPL-3.0</span>
+                <button
+                  type="button"
+                  className="sponsor-pill note-pill m-foot-icon"
+                  onClick={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
+                  aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                  title={resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+                >
+                  <Ico
+                    name={resolvedTheme === "dark" ? "sun" : "moon"}
+                    size={28}
+                    fallback={resolvedTheme === "dark" ? <span aria-hidden>☀</span> : <span aria-hidden>☾</span>}
+                  />
+                </button>
+                <button
+                  type="button"
+                  className="sponsor-pill note-pill m-foot-icon"
+                  onClick={() => updateConfig({ ...config, plain_icons: !config.plain_icons })}
+                  aria-label={config.plain_icons ? "Switch to themed icons" : "Switch to plain icons"}
+                  title={config.plain_icons ? "Themed icons" : "Plain icons"}
+                >
+                  {/* Same icon the desktop switch uses; previews the look you would switch to. */}
+                  <Ico
+                    name="toggle-themed"
+                    invert
+                    size={28}
+                    fallback={<span className="m-foot-plain">{PLAIN_ICONS.icons}</span>}
+                  />
+                </button>
               </div>
             </div>
           </div>
@@ -637,6 +699,9 @@ function App() {
         section={settingsSection}
         onSectionChange={setSettingsSection}
         onOpenFeedback={() => setFeedbackOpen(true)}
+        onOpenSponsor={goSponsor}
+        guardRef={settingsGuardRef}
+        leaveRequest={leaveRequest}
       />
       <DownloadPill />
       {feedbackOpen && (

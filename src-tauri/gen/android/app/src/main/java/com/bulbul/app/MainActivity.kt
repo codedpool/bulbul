@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
+import android.webkit.JavascriptInterface
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -95,6 +96,26 @@ class MainActivity : TauriActivity() {
     // rotation, IME) to fire again. onWindowFocusChanged below forces the
     // real read once the window has genuinely settled.
     ViewCompat.requestApplyInsets(webView)
+    // The webview's own listener rarely fires (see above), and the keyboard
+    // coming and going is exactly the change we need to hear about, so listen
+    // on the decor view too and hand the insets on untouched.
+    ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
+      applyNavInset(v, insets)
+      ViewCompat.onApplyWindowInsets(v, insets)
+    }
+    // The pushes above can land before the page has loaded and are then lost
+    // (the page was left on its fallback margin, which only fits gesture
+    // navigation, so the tab bar sat under the three-button bar). Let the page
+    // ask for the latest values once it is up.
+    webView.addJavascriptInterface(InsetBridge(), "BulbulInsets")
+  }
+
+  /// "navDp|imeDp" of the latest insets, or "" before the first real read.
+  @Volatile private var lastInsets: String = ""
+
+  inner class InsetBridge {
+    @JavascriptInterface
+    fun get(): String = lastInsets
   }
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -116,8 +137,19 @@ class MainActivity : TauriActivity() {
     // (see index.html) — same conversion applyBarAppearance's sibling code
     // already relies on elsewhere in this file.
     val bottomDp = bottomPx / view.resources.displayMetrics.density
-    val js = "document.documentElement.style.setProperty('--android-nav-inset', '${bottomDp}px')"
-    Log.d("BulbulNavInset", "navigationBars bottom=${bottomPx}px -> ${bottomDp}dp")
+    // The keyboard. adjustResize is ignored once the window draws edge to edge,
+    // so the page never shrank and the keyboard covered whatever was being
+    // typed into. Report its height (it includes the nav bar strip) and let the
+    // page lift its own bottom edge instead.
+    val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+    val imePx = if (imeVisible) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
+    val imeDp = imePx / view.resources.displayMetrics.density
+    lastInsets = "$bottomDp|$imeDp"
+    val js = "(function(){var r=document.documentElement;" +
+      "r.style.setProperty('--android-nav-inset','${bottomDp}px');" +
+      "r.style.setProperty('--android-ime-inset','${imeDp}px');" +
+      "r.classList.toggle('kbd-open',${imeDp > 80});})()"
+    Log.d("BulbulNavInset", "navigationBars bottom=${bottomPx}px -> ${bottomDp}dp, ime=${imePx}px")
     webView?.evaluateJavascript(js, null)
   }
 

@@ -5,7 +5,6 @@
 // sidebar renders the matching pose. Two scopes: "page" for the main sidebar,
 // "settings" for the Settings popup's own sidebar.
 import { useEffect, useSyncExternalStore } from "react";
-import { IS_ANDROID } from "./platform.js";
 
 const keys = { page: null, settings: null };
 const listeners = new Set();
@@ -29,7 +28,7 @@ export function useMascotKey(scope) {
 // A null key does nothing, so it is safe to call with a conditional value.
 export function useMascot(scope, key) {
   useEffect(() => {
-    if (IS_ANDROID || !key) return undefined;
+    if (!key) return undefined;
     set(scope, key);
     return () => {
       if (keys[scope] === key) set(scope, null);

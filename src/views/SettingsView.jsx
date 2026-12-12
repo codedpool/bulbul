@@ -16,9 +16,11 @@ import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo, DEFAULT_POLISH_HOTKEY } from "../hotkeyDefaults.js";
 import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
 import { LocalModelsPane } from "../components/LocalModels.jsx";
-import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THEME_FOLLOW_HINT } from "../platform.js";
-import Mascot from "../components/Mascot.jsx";
+import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THEME_FOLLOW_HINT, THIS_DEVICE, YOUR_DEVICE, PLAY_STORE_URL } from "../platform.js";
+import PlayStoreIcon from "../components/PlayStoreIcon.jsx";
+import Mascot, { MobileBird } from "../components/Mascot.jsx";
 import SponsorView from "./SponsorView.jsx";
+import settingsFootBird from "../assets/mascot/privacy-keep.webp";
 
 const MODES = [
   { value: "raw", label: "Raw", hint: "Types exactly what was heard. No cleanup step, nothing sent for it." },
@@ -96,10 +98,18 @@ const CATEGORIES = [
 
 // Android settings sections (drill-down list). Each row's hint previews what's
 // inside so the list reads as a menu, not a wall of controls.
+const M_BIRD = {
+  general: "general-you",
+  providers: "providers-groq",
+  overlay: "general-look",
+  personalization: "general-dictation",
+  privacy: "privacy-now",
+  about: "about-help",
+};
+
 const M_SECTIONS = [
   { id: "general", label: "General", hint: "Cleanup mode, language, appearance" },
-  { id: "account", label: "Account", hint: "Your Groq API key" },
-  { id: "local", label: "On-device model", hint: "Transcribe on this phone, offline" },
+  { id: "providers", label: "Providers", hint: "Groq, other clouds, your own server, models on this phone" },
   { id: "overlay", label: "Overlay", hint: "Dictation bubble opacity and size" },
   { id: "personalization", label: "Personalization", hint: "Your name and cleanup preferences" },
   { id: "privacy", label: "Privacy", hint: "Anonymous usage stats" },
@@ -135,6 +145,12 @@ export default function SettingsView({
   openCategory = null,
   // Opens the same "Write to the developer" dialog as the title bar button.
   onOpenFeedback,
+  // Android: jump to the in-app Sponsor page (closes Settings first).
+  onOpenSponsor,
+  // Android: App owns the unsaved-changes guard so the phone's Back button can
+  // ask before leaving Providers; `leaveRequest` ticks up on each such Back.
+  guardRef: guardRefProp = null,
+  leaveRequest = 0,
 }) {
   const [active, setActive] = useState("general");
   useEffect(() => {
@@ -153,7 +169,8 @@ export default function SettingsView({
 
   // Unsaved edits in a pane (today: Providers) register here. Leaving Settings
   // or switching page then asks once: save, discard, or keep editing.
-  const guardRef = useRef(null);
+  const ownGuardRef = useRef(null);
+  const guardRef = guardRefProp || ownGuardRef;
   const [leaving, setLeaving] = useState(null); // the action waiting on the answer
   const requestLeave = (action) => {
     if (guardRef.current?.dirty) setLeaving(() => action);
@@ -161,6 +178,10 @@ export default function SettingsView({
   };
   const requestLeaveRef = useRef(requestLeave);
   requestLeaveRef.current = requestLeave;
+  useEffect(() => {
+    if (leaveRequest) requestLeaveRef.current(() => setMSection(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaveRequest]);
   const leavingRef = useRef(null);
   leavingRef.current = leaving;
   async function leaveSave() {
@@ -401,7 +422,7 @@ export default function SettingsView({
   // user "updating" that way would have tried to sideload a different app.
   async function checkUpdates() {
     if (IS_ANDROID) {
-      openUrl("https://play.google.com/store/apps/details?id=xyz.bulbultypes.app").catch(() => {});
+      openUrl(PLAY_STORE_URL).catch(() => {});
       return;
     }
     setUpdateState({ state: "checking", message: "" });
@@ -432,35 +453,28 @@ export default function SettingsView({
       switch (id) {
         case "general":
           return <PaneGeneral config={config} updateConfig={updateConfig} />;
-        case "account":
+        case "providers":
           return (
-            <PaneAccount
+            <ProviderSetupPane
               config={config}
               updateConfig={updateConfig}
-              hasKey={hasKey}
-              draftKey={draftKey}
-              setDraftKey={setDraftKey}
-              saveKey={saveKey}
-              keyState={keyState}
-              keyError={keyError}
-              setKeyState={setKeyState}
+              guardRef={guardRef}
+              groq={{ hasKey, draftKey, setDraftKey, saveKey, removeKey, canRemove: config.stt_provider !== "groq", keyState, keyError, setKeyState }}
             />
           );
-        case "local":
-          return <LocalModelsPane config={config} updateConfig={updateConfig} />;
         case "overlay":
           return <PaneOverlay config={config} updateConfig={updateConfig} />;
         case "personalization":
           return <PanePersonalization config={config} updateConfig={updateConfig} />;
         case "privacy":
-          return <PanePrivacy config={config} updateConfig={updateConfig} />;
+          return <PanePrivacy config={config} updateConfig={updateConfig} onOpenProviders={() => requestLeave(() => setMSection("providers"))} />;
         case "about":
           return (
-            <PaneAbout
+            <PaneAboutAndroid
               checkUpdates={checkUpdates}
-              updateState={updateState}
               onResetSetup={() => updateConfig({ ...config, onboarding_completed: false })}
               onOpenFeedback={onOpenFeedback}
+              onOpenSponsor={onOpenSponsor}
             />
           );
         default:
@@ -474,17 +488,17 @@ export default function SettingsView({
           <button
             type="button"
             className="m-icon-btn"
-            onClick={() => (current ? setMSection(null) : onClose())}
+            onClick={() => (current ? requestLeave(() => setMSection(null)) : onClose())}
             aria-label="Back"
           >
             <BackIcon />
           </button>
           <span className="m-settings-title">{current ? current.label : "Settings"}</span>
-          <span className="m-settings-head-spacer" />
+          <MobileBird pose={current ? M_BIRD[current.id] : "general-startup"} className="m-settings-bird" />
         </header>
         {current ? (
           <div className="m-settings-scroll">
-            <div className="m-settings-section-body">{renderPane(current.id)}</div>
+            <div className="m-settings-section-body settings-modal">{renderPane(current.id)}</div>
           </div>
         ) : (
           <div className="m-settings-list">
@@ -503,6 +517,23 @@ export default function SettingsView({
                 <span className="m-settings-row-chev"><ChevronIcon /></span>
               </button>
             ))}
+            <div className="m-settings-foot" aria-hidden>
+              <img src={settingsFootBird} alt="" draggable={false} />
+              <span>Bulbul 1.3.0</span>
+            </div>
+          </div>
+        )}
+        {leaving && (
+          <div className="settings-leave-scrim">
+            <div className="settings-leave-card" role="alertdialog" aria-modal="true" aria-labelledby="settings-leave-title">
+              <h2 id="settings-leave-title">Save your changes?</h2>
+              <p>You changed your providers and haven't saved yet.</p>
+              <div className="settings-leave-actions">
+                <button type="button" onClick={() => setLeaving(null)}>Keep editing</button>
+                <button type="button" onClick={leaveDiscard}>Discard</button>
+                <button type="button" className="primary" onClick={leaveSave}>Save</button>
+              </div>
+            </div>
           </div>
         )}
       </div>,
@@ -776,7 +807,14 @@ function GeneralLook({ config, updateConfig }) {
           ))}
         </div>
       </Row>
-      {!IS_ANDROID && (
+      {IS_ANDROID ? (
+        <ToggleRow
+          title="Themed icons"
+          hint="Colourful clay icons instead of the plain line ones."
+          checked={!config.plain_icons}
+          onChange={(v) => updateConfig({ ...config, plain_icons: !v })}
+        />
+      ) : (
         <ToggleRow
           title="Themed icons"
           hint="Colourful clay icons instead of the plain line ones."
@@ -830,55 +868,6 @@ function GeneralLook({ config, updateConfig }) {
         </Row>
       )}
       </Group>
-    </>
-  );
-}
-
-function PaneAccount({ config, updateConfig, hasKey, draftKey, setDraftKey, saveKey, keyState, keyError, setKeyState }) {
-  // Cleanup runs on Groq (qwen → gpt-oss-20b → gpt-oss-120b fallback chain)
-  // unless the user points it at their own server (Settings > Providers). A
-  // second cloud cleanup provider (Cerebras) exists in the backend but is
-  // intentionally NOT exposed in the UI, so it stays dormant — users can't
-  // reach it.
-  return (
-    <>
-      <Row
-        title="Groq API key"
-        hint={hasKey
-          ? "Connected. Pasting a new key updates it."
-          : "Bulbul talks to Groq using your own key. Grab a free one from console.groq.com/keys."}
-        stack
-      >
-        <div className="settings-key-row">
-          <input
-            type="password"
-            value={draftKey}
-            placeholder="gsk_…"
-            onChange={(e) => { setDraftKey(e.target.value); setKeyState("idle"); }}
-            spellCheck={false}
-            autoComplete="off"
-          />
-          <button
-            className="primary"
-            disabled={!draftKey.trim() || keyState === "checking"}
-            onClick={saveKey}
-          >
-            {keyState === "checking" ? "Checking…" : hasKey ? "Update" : "Save"}
-          </button>
-        </div>
-        {keyState === "valid" && <p className="ok small">Key validated and saved.</p>}
-        {keyState === "invalid" && <p className="err small">{keyError}</p>}
-        {!hasKey && (
-          <p className="muted small">
-            <a
-              href="https://console.groq.com/keys"
-              onClick={(e) => { e.preventDefault(); openUrl("https://console.groq.com/keys"); }}
-            >
-              Get a free key from console.groq.com →
-            </a>
-          </p>
-        )}
-      </Row>
     </>
   );
 }
@@ -1256,7 +1245,7 @@ function PanePersonalization({ config, updateConfig }) {
     <Group title="About you">
       <Row
         title="Your name"
-        hint="Used to greet you on the home page and sign Compose drafts. Stays on your machine — never sent anywhere."
+        hint={`Used to greet you on the home page and sign Compose drafts. Stays on ${YOUR_DEVICE} — never sent anywhere.`}
         field
       >
         <input
@@ -1337,13 +1326,13 @@ function privacyNow(config, summary) {
   let head;
   let body;
   if (local && cleanupOff) {
-    head = "Everything stays on this computer";
+    head = `Everything stays on ${THIS_DEVICE}`;
     body = rawMode
-      ? "Your voice is transcribed on this computer and Raw mode skips cleanup, so your words are typed exactly as transcribed. Nothing is sent anywhere."
-      : "Your voice is transcribed on this computer and no cleanup is set, so your words are typed as you said them. Nothing is sent anywhere.";
+      ? `Your voice is transcribed on ${THIS_DEVICE} and Raw mode skips cleanup, so your words are typed exactly as transcribed. Nothing is sent anywhere.`
+      : `Your voice is transcribed on ${THIS_DEVICE} and no cleanup is set, so your words are typed as you said them. Nothing is sent anywhere.`;
   } else if (local) {
     head = `Your audio stays here, your text goes to ${summary.cleanup}`;
-    body = `Transcription runs on this computer. Cleanup sends the text it produces to ${summary.cleanup}.`;
+    body = `Transcription runs on ${THIS_DEVICE}. Cleanup sends the text it produces to ${summary.cleanup}.`;
   } else if (cleanupOff) {
     head = `Your audio goes to ${summary.transcription}`;
     body = rawMode
@@ -1371,6 +1360,80 @@ function privacyNow(config, summary) {
 function PanePrivacy({ config, updateConfig, onOpenProviders }) {
   const summary = providerSummary(config);
   const now = privacyNow(config, summary);
+  if (IS_ANDROID) {
+    // The desktop pane is three tabs, which Android flattens into one long
+    // scroll. On a phone: the answer, the route, a one-line promise, the stats
+    // switch, and the per-option details folded away until asked for.
+    return (
+      <div className="m-privacy">
+        <div className="sk-now">
+          <p className={`sk-now-head ${now.home ? "home" : ""}`}>{now.head}</p>
+          {now.body && <p className="sk-now-body">{now.body}</p>}
+        </div>
+        <div className="sk-route" role="img" aria-label={`${now.head}. ${now.body}`}>
+          <div className="sk-stop">
+            <span className="k">You speak</span>
+            <span className="v">Microphone</span>
+            <span className="w">Never saved</span>
+          </div>
+          <div className={`sk-stop ${config.stt_provider === "local" ? "" : "away"}`}>
+            <span className="k">Transcription</span>
+            <span className="v">{summary.transcription}</span>
+            <span className="w">{config.stt_provider === "local" ? "Stays here" : "Audio goes there"}</span>
+          </div>
+          <div className={`sk-stop ${now.cleanupOff ? "" : "away"}`}>
+            <span className="k">Cleanup</span>
+            <span className="v">{now.cleanupOff ? (now.raw ? "Skipped (Raw mode)" : "Off") : summary.cleanup}</span>
+            <span className="w">{now.cleanupOff ? "Nothing sent" : "Text goes there"}</span>
+          </div>
+          <div className="sk-stop">
+            <span className="k">Typed</span>
+            <span className="v">At your cursor</span>
+            <span className="w">On {THIS_DEVICE}</span>
+          </div>
+        </div>
+        {onOpenProviders && (
+          <button type="button" className="m-privacy-change" onClick={onOpenProviders}>Change providers</button>
+        )}
+        <p className="m-privacy-keep">
+          <strong>We keep nothing.</strong> Bulbul has no servers that receive your audio or text. Recordings aren't
+          saved, and your history, dictionary and settings stay on {THIS_DEVICE}.
+        </p>
+        <div className="m-privacy-stats">
+          <ToggleRow
+            title="Share anonymous usage stats"
+            hint="Counts and error categories only. Never your words, audio or apps."
+            checked={!!config.telemetry_enabled}
+            onChange={(v) => updateConfig({ ...config, telemetry_enabled: v })}
+          />
+        </div>
+        <details className="m-privacy-more">
+          <summary>How each option treats your data</summary>
+          <div className="m-privacy-more-body">
+            <p>
+              <strong>Groq, the default.</strong> Your audio and text go to Groq using your own key. Groq's docs say API
+              data isn't retained or used for training by default, only brief troubleshooting logs (up to 30 days).
+              Policies can change.{" "}
+              <a
+                href="https://groq.com/privacy-policy"
+                onClick={(e) => { e.preventDefault(); openUrl("https://groq.com/privacy-policy"); }}
+              >
+                Read Groq's policy
+              </a>
+            </p>
+            <p>
+              <strong>Fully on {THIS_DEVICE}.</strong> Choose an on-device model under Providers and your audio never
+              leaves {THIS_DEVICE}. Add a cleanup server on your own network and your text stays home too.
+            </p>
+            <p>
+              <strong>Your own server or another provider.</strong> Your audio and text go only to the address you
+              entered, and what it does with them follows its own privacy policy, not ours.
+            </p>
+          </div>
+        </details>
+      </div>
+    );
+  }
   return (
     <>
       <PaneHeader title="Privacy" lede="What leaves your computer, and what doesn't." />
@@ -1411,7 +1474,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
                   <div className="sk-stop">
                     <span className="k">Typed</span>
                     <span className="v">At your cursor</span>
-                    <span className="w">On this computer</span>
+                    <span className="w">On {THIS_DEVICE}</span>
                   </div>
                 </div>
               </Group>
@@ -1440,8 +1503,8 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
                   stack
                 />
                 <Row
-                  title="Fully on this computer"
-                  hint="Choose an on-device model under Providers and your audio never leaves this computer. Add a cleanup server on your own network and your text stays home too."
+                  title={`Fully on ${THIS_DEVICE}`}
+                  hint={`Choose an on-device model under Providers and your audio never leaves ${THIS_DEVICE}. Add a cleanup server on your own network and your text stays home too.`}
                   stack
                 />
                 <Row
@@ -1459,7 +1522,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
               <Group title="What we keep">
                 <Row
                   title="Nothing of what you say or type"
-                  hint="Bulbul has no servers that receive your audio or text, so we never see or store them, whichever option you use. Recordings aren't saved. Your dictation history, dictionary and settings stay on this computer."
+                  hint={`Bulbul has no servers that receive your audio or text, so we never see or store them, whichever option you use. Recordings aren't saved. Your dictation history, dictionary and settings stay on ${THIS_DEVICE}.`}
                   stack
                 />
                 <ToggleRow
@@ -1474,6 +1537,54 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
         ]}
       />
     </>
+  );
+}
+
+// The phone's About page: the logo and version up top, then one short list
+// of things to tap. The desktop pane is two tabs of label, hint and button
+// rows, which is far too long to scroll on a phone.
+function PaneAboutAndroid({ checkUpdates, onResetSetup, onOpenFeedback, onOpenSponsor }) {
+  const [copied, setCopied] = useState(false);
+  const copyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText("support@bulbultypes.xyz");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {}
+  };
+  const rows = [
+    onOpenFeedback && { icon: "bubble", title: "Write to the developer", hint: "Ideas, problems, or just a hello", onClick: onOpenFeedback, lead: true },
+    { icon: "heart-filled", title: "Sponsor Bulbul", hint: "Free and open source", onClick: onOpenSponsor || (() => openUrl("https://bulbultypes.xyz/sponsor")) },
+    { icon: "info", title: "Report a bug", hint: "Open an issue on GitHub", onClick: () => openUrl("https://github.com/codedpool/bulbul/issues/new") },
+    { icon: "copy", title: copied ? "Copied" : "Copy support email", hint: "support@bulbultypes.xyz", onClick: copyEmail },
+    { icon: "external", title: "Website", hint: "bulbultypes.xyz", onClick: () => openUrl("https://bulbultypes.xyz") },
+    { node: <PlayStoreIcon size={26} />, title: "Google Play", hint: "Updates and reviews live on Play", onClick: checkUpdates },
+    { icon: "refresh", title: "Run setup again", hint: "Walk through the first-run steps", onClick: onResetSetup },
+  ].filter(Boolean);
+  return (
+    <div className="m-about">
+      <div className="m-about-head">
+        <img src={bulbulMark} alt="" className="m-about-logo" />
+        <div className="m-about-id">
+          <div className="m-about-name">Bulbul</div>
+          <div className="m-about-ver">Version 1.3.0 &middot; GPL-3.0</div>
+        </div>
+      </div>
+      <ul className="m-about-list">
+        {rows.map((r) => (
+          <li key={r.title}>
+            <button type="button" className={`m-about-row${r.lead ? " lead" : ""}`} onClick={r.onClick}>
+              <span className="m-about-ico">{r.node || <Ico name={r.icon} size={28} fallback={null} />}</span>
+              <span className="m-about-text">
+                <span className="m-about-title">{r.title}</span>
+                <span className="m-about-hint">{r.hint}</span>
+              </span>
+              <span className="m-about-chev"><ChevronIcon /></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -1562,6 +1673,14 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, on
       <Row title="Setup wizard" hint="Go through the first-run setup again.">
         <button className="sk-help-btn" onClick={onResetSetup}>Re-run setup</button>
       </Row>
+      {!IS_ANDROID && (
+        <Row title="Get Bulbul for Android" hint="Dictate on your phone too. Free on Google Play.">
+          <button className="sk-help-btn sk-play-btn" onClick={() => openUrl(PLAY_STORE_URL).catch(() => {})}>
+            <PlayStoreIcon size={16} />
+            <span>Google Play</span>
+          </button>
+        </Row>
+      )}
       <Row title="Sponsor" hint="Bulbul is free and open source. Sponsoring helps keep it going.">
         <button className="sk-help-btn" onClick={onOpenSponsor || (() => openUrl("https://bulbultypes.xyz/sponsor"))}>Sponsor Bulbul</button>
       </Row>

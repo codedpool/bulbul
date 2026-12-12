@@ -17,7 +17,7 @@ import Ico from "../components/Ico.jsx";
 
 const PAGE_SIZE = 50;
 
-export default function HomeView({ displayName, config }) {
+export default function HomeView({ displayName, config, updateConfig }) {
   useMascot("page", "home");
   const [stats, setStats] = useState(null);
   const [recent, setRecent] = useState([]);
@@ -133,6 +133,59 @@ export default function HomeView({ displayName, config }) {
       )}
       */}
 
+      {IS_ANDROID && (
+        <>
+          <section className="m-pulse">
+            <div className="m-pulse-main">
+              <div className="m-pulse-num">{stats ? formatNumber(stats.total_words) : "—"}</div>
+              <div className="m-pulse-cap">
+                words spoken
+                {stats ? ` across ${formatNumber(stats.total_dictations)} dictations` : ""}
+              </div>
+            </div>
+            <div className="m-pulse-row">
+              <div className="m-pulse-cell">
+                <div className="m-pulse-val">{stats && stats.wpm > 0 ? Math.round(stats.wpm) : "—"}</div>
+                <div className="m-pulse-lab">words a minute</div>
+                <div className="m-pulse-sub">{stats?.wpm_window === "all" ? "all time" : "last 7 days"}</div>
+              </div>
+              <div className="m-pulse-cell">
+                <div className="m-pulse-val">{stats ? stats.day_streak : "—"}</div>
+                <div className="m-pulse-lab">day streak</div>
+                <div className="m-pulse-sub">
+                  {!stats ? "" : stats.day_streak > 0 ? "keep it going" : "dictate to start"}
+                </div>
+              </div>
+              <div className="m-pulse-cell">
+                <div className="m-pulse-val">{stats ? formatNumber(stats.total_fixes) : "—"}</div>
+                <div className="m-pulse-lab">fixes made</div>
+                <div className="m-pulse-sub">cleaned up</div>
+              </div>
+            </div>
+          </section>
+          {updateConfig && config && (
+            <label className={`m-lower${config.lowercase_mode ? " on" : ""}`}>
+              <span className="m-lower-icon">
+                <Ico name="case" size={28} fallback={<span aria-hidden>aa</span>} />
+              </span>
+              <span className="m-lower-text">
+                <span className="m-lower-title">All lowercase</span>
+                <span className="m-lower-hint">Type everything in small letters, no capitals</span>
+              </span>
+              <span className={`toggle ${config.lowercase_mode ? "on" : ""}`}>
+                <input
+                  type="checkbox"
+                  checked={!!config.lowercase_mode}
+                  onChange={(e) => updateConfig({ ...config, lowercase_mode: e.target.checked })}
+                />
+                <span className="toggle-thumb" />
+              </span>
+            </label>
+          )}
+        </>
+      )}
+
+      {!IS_ANDROID && (
       <section className="stat-cards">
         <StatCard
           label="Total words"
@@ -163,6 +216,7 @@ export default function HomeView({ displayName, config }) {
           subtitle="Words cleaned up"
         />
       </section>
+      )}
 
       <section className="timeline-section">
         {IS_ANDROID ? <h3>Recent activity</h3> : <h2 className="hm-activity-title">Recent activity</h2>}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Romanch Roshan Singh
 
+import { YOUR_DEVICE } from "./platform.js";
 const has = (v) => typeof v === "string" && v.trim().length > 0;
 
 // Mirrors Config::can_transcribe in src-tauri/src/config.rs: is the selected
@@ -104,5 +105,5 @@ export function homeRouteLine(cfg) {
         ? `Audio and text go to ${transcription}${via} for transcription and cleanup`
         : `Audio goes to ${transcription}${via} for transcription and your text to ${cleanup} for cleanup`;
   }
-  return `Your dictation activity stays on your machine. ${route}; ${stored}`;
+  return `Your dictation activity stays on ${YOUR_DEVICE}. ${route}; ${stored}`;
 }

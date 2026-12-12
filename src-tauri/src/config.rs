@@ -414,6 +414,13 @@ pub struct Config {
     #[serde(default)]
     pub themed_icons: bool,
 
+    /// Android only: draw the plain line icons instead of the themed (clay)
+    /// ones. Themed is the default on the phone, so this is a separate flag
+    /// (default false) rather than reusing `themed_icons`, which older phone
+    /// configs already hold as `false` without anyone having chosen it.
+    #[serde(default)]
+    pub plain_icons: bool,
+
     /// True once the user has finished (or explicitly skipped) the
     /// first-run wizard. Defaults to false so fresh installs see it.
     /// "Re-run setup wizard" (Settings ▸ About) flips this back to false
@@ -826,6 +833,7 @@ impl Default for Config {
             copy_result_to_clipboard: default_copy_result_to_clipboard(),
             theme: default_theme(),
             themed_icons: false,
+            plain_icons: false,
             onboarding_completed: false,
             onboarding_ever_completed: false,
             telemetry_enabled: default_telemetry_enabled(),

@@ -317,81 +317,52 @@ function UsageTab() {
 
   if (!IS_ANDROID) return <UsageFlat stats={stats} />;
 
+  const pace = Math.round(stats.wpm) || 0;
   return (
-    <div className="insights-grid">
-      <div className="insight-card card-wpm">
-        <div className="card-label">Words per minute</div>
-        <div className="card-value-row">
-          <div className="card-value-big">{Math.round(stats.wpm) || "—"}</div>
-        </div>
-        <div className="card-subtitle">Last 7 days</div>
-      </div>
+    <div className="m-ledger">
+      <ul className="m-ledger-list">
+        <li className="m-ledger-row">
+          <span className="m-ledger-ico"><Ico name="mic" size={30} fallback={null} /></span>
+          <span className="m-ledger-text">
+            <span className="m-ledger-name">Words a minute</span>
+            <span className="m-ledger-note">
+              {pace ? (stats.wpm_window === "all" ? "Across everything you have dictated" : "Over the last 7 days") : "Dictate a little and your pace shows up here"}
+            </span>
+          </span>
+          <span className="m-ledger-val">{pace || "—"}</span>
+        </li>
+        <li className="m-ledger-row">
+          <span className="m-ledger-ico"><Ico name="scratchpad" size={30} fallback={null} /></span>
+          <span className="m-ledger-text">
+            <span className="m-ledger-name">Words dictated</span>
+            <span className="m-ledger-note">
+              {formatNumber(stats.words_this_month)} this month, {formatNumber(stats.words_last_month)} last
+              {stats.mom_change_pct != null && (
+                <span className={`mom-badge ${stats.mom_change_pct >= 0 ? "up" : "down"}`}>
+                  {stats.mom_change_pct >= 0 ? "↑" : "↓"} {Math.abs(Math.round(stats.mom_change_pct))}%
+                </span>
+              )}
+            </span>
+          </span>
+          <span className="m-ledger-val">{formatNumber(stats.total_words)}</span>
+        </li>
+        <li className="m-ledger-row">
+          <span className="m-ledger-ico"><Ico name="sparkle" size={30} fallback={null} /></span>
+          <span className="m-ledger-text">
+            <span className="m-ledger-name">Fixes by Bulbul</span>
+            <span className="m-ledger-note">
+              <span className="dot fix-ai" /> {formatNumber(stats.ai_fixes)} cleanup
+              <span className="dot fix-dict" /> {formatNumber(stats.dictionary_fixes)} dictionary
+            </span>
+          </span>
+          <span className="m-ledger-val">{formatNumber(stats.total_fixes)}</span>
+        </li>
+      </ul>
 
-      <div className="insight-card card-fixes">
-        <div className="card-label">Fixes made by Bulbul</div>
-        <div className="card-value-big">{formatNumber(stats.total_fixes)}</div>
-        <div className="card-breakdown">
-          <div className="breakdown-row">
-            <span className="dot fix-ai" />
-            <span>{formatNumber(stats.ai_fixes)} AI cleanup</span>
-          </div>
-          <div className="breakdown-row">
-            <span className="dot fix-dict" />
-            <span>{formatNumber(stats.dictionary_fixes)} dictionary</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="insight-card card-words">
-        <div className="card-label">Total words dictated</div>
-        <div className="card-value-row">
-          <div className="card-value-big">{formatNumber(stats.total_words)}</div>
-          {stats.mom_change_pct != null && (
-            <div className={`mom-badge ${stats.mom_change_pct >= 0 ? "up" : "down"}`}>
-              {stats.mom_change_pct >= 0 ? "↑" : "↓"} {Math.abs(Math.round(stats.mom_change_pct))}%
-            </div>
-          )}
-        </div>
-        <div className="card-subtitle">
-          {formatNumber(stats.words_this_month)} this · {formatNumber(stats.words_last_month)} last
-        </div>
-      </div>
-
-      {/* Per-app usage is a desktop concept (window tracking) — hide the
-          whole panel on Android rather than show a permanently-empty box. */}
-      {!IS_ANDROID && (
-      <div className="insight-panel panel-usage">
-        <div className="panel-header">
-          <h2>Desktop usage</h2>
-          <span className="muted small">{stats.total_apps_used} apps used</span>
-        </div>
-        {stats.app_usage.length === 0 ? (
-          <p className="muted small">No data yet — start dictating in different apps.</p>
-        ) : (
-          <div className="app-bars">
-            {stats.app_usage.slice(0, 4).map((a) => (
-              <AppBar
-                key={a.category}
-                category={a.category}
-                count={a.count}
-                percentage={a.percentage}
-                isTop={a === stats.app_usage[0]}
-              />
-            ))}
-            {stats.app_usage.length > 4 && (
-              <div className="app-bars-more muted small">
-                + {stats.app_usage.length - 4} more {stats.app_usage.length - 4 === 1 ? "category" : "categories"}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-      )}
-
-      <div className="insight-panel panel-streak">
-        <div className="panel-header">
+      <section className="m-streak">
+        <div className="m-streak-head">
           <h2>{stats.day_streak} day streak</h2>
-          <span className="muted small">Longest streak · {stats.longest_streak} days</span>
+          <span className="muted small">longest {stats.longest_streak} days</span>
         </div>
         <Heatmap days={stats.heatmap} />
         <div className="heatmap-legend">
@@ -403,7 +374,7 @@ function UsageTab() {
           <span className="legend-cell level-4" />
           <span className="muted small">More</span>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -495,6 +466,9 @@ function VoiceTab() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
+  // Phone only: the narrative and peak text are clamped so the tab fits one
+  // screen; tapping "Read more" opens them up.
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -610,7 +584,7 @@ function VoiceTab() {
   }
 
   return (
-    <div className="voice-grid">
+    <div className={`voice-grid${more ? " m-voice-open" : ""}`}>
       <div className="voice-narrative-card">
         <div className="narrative-header">
           <div>
@@ -642,6 +616,12 @@ function VoiceTab() {
               ? `Voice profile uses your Groq key to generate a personalized summary. Dictate ${wordsToReady} more words to unlock.`
               : "No voice profile generated yet. Click Generate to create one from your recent dictations."}
           </p>
+        )}
+
+        {IS_ANDROID && (voice.voice_narrative || voice.peak_narrative) && (
+          <button type="button" className="m-voice-more" onClick={() => setMore((v) => !v)}>
+            {more ? "Show less" : "Read more"}
+          </button>
         )}
 
         {voice.last_generated_at && (
