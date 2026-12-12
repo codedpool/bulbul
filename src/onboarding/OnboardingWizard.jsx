@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Romanch Roshan Singh
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import bulbulMark from "../assets/bulbul-mark.png";
-import onboardGroq from "../assets/onboard-groq.png";
-import onboardLanguage from "../assets/onboard-language.png";
+import onboardGroq from "../assets/onboard-groq.webp";
+import onboardLanguage from "../assets/onboard-language.webp";
 import charWelcome from "../assets/onboarding/welcome.webp";
 import charGroq from "../assets/onboarding/groq.webp";
 import charLanguage from "../assets/onboarding/language.webp";
@@ -491,6 +491,75 @@ function Char({ name }) {
 // Android: the chick fills whatever blank space a step has left, between its
 // content and the action row. It takes the leftover height and shrinks away
 // to nothing on a short screen rather than pushing Continue down.
+// Android: everything above the action row sits in a box that shrinks its
+// content, proportionally, until all of it fits, so no screen ever scrolls and
+// the layout looks the same on every size. Other platforms render the children
+// as they were (`always` keeps a plain wrapper div where one already existed).
+function useFitToBox(outerRef, innerRef) {
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) return undefined;
+    const MIN = 0.5;
+    let raf = 0;
+    const fit = () => {
+      raf = 0;
+      if (document.documentElement.classList.contains("kbd-open")) return;
+      const W = outer.clientWidth;
+      const H = outer.clientHeight;
+      if (!W || !H) return;
+      let s = 1;
+      for (let i = 0; i < 5; i += 1) {
+        inner.style.width = `${W / s}px`;
+        inner.style.height = `${H / s}px`;
+        inner.style.transform = s < 1 ? `scale(${s})` : "none";
+        const need = inner.scrollHeight;
+        if (need <= H / s + 0.5) break;
+        const next = Math.max(MIN, (H / need) * 0.998);
+        if (Math.abs(next - s) < 0.002) break;
+        s = next;
+      }
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(fit); };
+    fit();
+    const ro = new ResizeObserver(schedule);
+    ro.observe(outer);
+    const mo = new MutationObserver(schedule);
+    mo.observe(inner, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden"] });
+    inner.addEventListener("load", schedule, true);
+    window.addEventListener("resize", schedule);
+    const keepPut = () => { outer.scrollTop = 0; outer.scrollLeft = 0; };
+    outer.addEventListener("scroll", keepPut);
+    document.fonts?.ready?.then(schedule);
+    const t1 = setTimeout(schedule, 200);
+    const t2 = setTimeout(schedule, 800);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      clearTimeout(t1); clearTimeout(t2);
+      ro.disconnect(); mo.disconnect();
+      inner.removeEventListener("load", schedule, true);
+      window.removeEventListener("resize", schedule);
+      outer.removeEventListener("scroll", keepPut);
+    };
+  }, [outerRef, innerRef]);
+}
+
+function FitBody({ children, innerClass = "" }) {
+  const outerRef = useRef(null);
+  const innerRef = useRef(null);
+  useFitToBox(outerRef, innerRef);
+  return (
+    <div className="onb-step-body onb-fit-outer" ref={outerRef}>
+      <div className={`onb-fit-inner ${innerClass}`.trim()} ref={innerRef}>{children}</div>
+    </div>
+  );
+}
+
+function StepBody({ children, innerClass, always = false }) {
+  if (IS_ANDROID) return <FitBody innerClass={innerClass}>{children}</FitBody>;
+  return always ? <div className="onb-step-body">{children}</div> : <>{children}</>;
+}
+
 function PageChick({ src }) {
   if (!IS_ANDROID) return null;
   return (
@@ -645,6 +714,7 @@ function StepName({ config, updateConfig, onBack, onNext }) {
 
   return (
     <div className="onb-page-inner">
+      <StepBody>
       <header className="onb-step-head">
         <h2>What should I call you?</h2>
         <p className="onb-sub">Optional, stays on your device.</p>
@@ -653,7 +723,7 @@ function StepName({ config, updateConfig, onBack, onNext }) {
       <div className="onb-value-grid onb-value-grid-compact">
         <div className="onb-value">
           <div className="onb-value-title">Your key, your audio</div>
-          <p>Bulbul talks to Groq using your own API key. Nothing is logged on our servers — there are no servers.</p>
+          <p>Use your own key with Groq or another provider, a server you run, or a model on this phone. Nothing is logged on our servers — there are no servers.</p>
         </div>
         <div className="onb-value">
           <div className="onb-value-title">Free and open source</div>
@@ -661,7 +731,7 @@ function StepName({ config, updateConfig, onBack, onNext }) {
         </div>
         <div className="onb-value">
           <div className="onb-value-title">Two minutes to set up</div>
-          <p>API key, language, done. You'll be dictating before your coffee's cold.</p>
+          <p>Pick how it transcribes, choose your language, done. You'll be dictating before your coffee's cold.</p>
         </div>
       </div>
 
@@ -682,7 +752,7 @@ function StepName({ config, updateConfig, onBack, onNext }) {
           spellCheck={false}
           autoComplete="off"
           maxLength={48}
-          autoFocus
+          autoFocus={!IS_ANDROID}
         />
         <p className="muted small onb-name-hint">
           Used to sign your Compose drafts and greet you on the home page. Never sent anywhere.
@@ -690,6 +760,7 @@ function StepName({ config, updateConfig, onBack, onNext }) {
       </div>
 
       <PageChick src={charWelcome} />
+      </StepBody>
 
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
@@ -743,7 +814,7 @@ function StepRecapHowto({ image, title, blurb, onBack, onNext }) {
   const src = `${import.meta.env.BASE_URL || "/"}accessibility_howto/index.html`;
   return (
     <div className="onb-page-inner">
-      <div className="onb-step-body onb-step-body-scroll">
+      <StepBody>
         <header className="onb-step-head onb-step-head-android">
           <h2>{title}</h2>
           <p className="onb-sub">{blurb}</p>
@@ -760,7 +831,7 @@ function StepRecapHowto({ image, title, blurb, onBack, onNext }) {
             onLoad={() => setTimeout(() => setReady(true), 1100)}
           />
         </div>
-      </div>
+      </StepBody>
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
         <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
@@ -1060,13 +1131,15 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
   return (
     <div className={`onb-page-inner${IS_ANDROID ? " onb-page-inner-bleed" : ""}`}>
       <Char name="groq" />
-      <div className="onb-step-body">
+      <StepBody always innerClass="onb-key-body">
       {IS_ANDROID ? (
         <>
           <header className="onb-step-head onb-step-head-android">
-            <h2>Paste your Groq API key</h2>
+            <h2>Set up transcription</h2>
             <p className="onb-sub">
-              Need a free key? <a href="#" onClick={(e) => { e.preventDefault(); openUrl("https://console.groq.com/keys"); }}>console.groq.com/keys</a>
+              Bring your own: Groq or another cloud provider, a server you run, or a model on this
+              phone. We recommend Groq, the fastest and smoothest. Paste a free key
+              from <a href="#" onClick={(e) => { e.preventDefault(); openUrl("https://console.groq.com/keys"); }}>console.groq.com/keys</a> below.
             </p>
           </header>
           <div className="onb-key-art" aria-hidden>
@@ -1230,7 +1303,7 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
           </ol>
         )}
       </div>
-      </div>
+      </StepBody>
 
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
@@ -1349,7 +1422,7 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
 
   return (
     <div className={`onb-page-inner${IS_ANDROID ? " onb-page-inner-bleed" : ""}`}>
-      <div className="onb-step-body">
+      <StepBody always>
       {IS_ANDROID ? (
         <>
           <header className="onb-step-head onb-step-head-android">
@@ -1427,7 +1500,7 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
         />
       )}
       </div>
-      </div>
+      </StepBody>
 
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
@@ -1688,6 +1761,7 @@ function StepOverlayAdjuster({ config, updateConfig, onBack, onNext }) {
 
   return (
     <div className="onb-page-inner">
+      <StepBody>
       <header className="onb-step-head">
         <h2>Make the bubble yours</h2>
         <p className="onb-sub">
@@ -1734,6 +1808,7 @@ function StepOverlayAdjuster({ config, updateConfig, onBack, onNext }) {
       </div>
 
       <PageChick src={chickLook} />
+      </StepBody>
 
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
@@ -1923,6 +1998,7 @@ function StepDictateTest({ onBack, onNext }) {
 
   return (
     <div className="onb-page-inner">
+      <StepBody>
       <header className="onb-step-head">
         <h2>Try it yourself</h2>
         <p className="onb-sub">A real rehearsal — the exact same gesture and transcription as the real bubble.</p>
@@ -1964,6 +2040,7 @@ function StepDictateTest({ onBack, onNext }) {
       </div>
 
       <PageChick src={charLanguage} />
+      </StepBody>
 
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
@@ -2785,7 +2862,7 @@ function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, on
   );
   return (
     <div className="onb-page-inner onb-done">
-      {IS_ANDROID ? <div className="onb-step-body onb-step-body-scroll">{main}</div> : main}
+      <StepBody>{main}</StepBody>
       <div className="onb-actions onb-actions-center">
         <button className="onb-btn primary" onClick={onFinish}><NextLabel>Open Bulbul</NextLabel></button>
       </div>

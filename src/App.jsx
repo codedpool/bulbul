@@ -226,9 +226,10 @@ function App() {
       try {
         const raw = window.BulbulInsets?.get?.();
         if (!raw) return;
-        const [nav, ime] = String(raw).split("|").map(Number);
+        const [nav, ime, top] = String(raw).split("|").map(Number);
         const root = document.documentElement;
         if (nav > 0) root.style.setProperty("--android-nav-inset", `${nav}px`);
+        if (top > 0) root.style.setProperty("--android-status-inset", `${top}px`);
         if (Number.isFinite(ime)) {
           root.style.setProperty("--android-ime-inset", `${ime}px`);
           root.classList.toggle("kbd-open", ime > 80);

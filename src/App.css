@@ -3803,7 +3803,7 @@ html.platform-android .m-appbar {
      reports safe-area-inset-top as 0, so the brand was crammed against the
      notification bar. Clear it with a generous fixed floor and give the
      banner real breathing room top and bottom. */
-  padding: max(52px, calc(env(safe-area-inset-top) + 18px)) 10px 16px;
+  padding: max(52px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 18px)) 10px 16px;
   background: var(--bg);
   border-bottom: 1px solid var(--fill);
   flex-shrink: 0;
@@ -4743,7 +4743,7 @@ html.platform-android .m-sheet-foot .note-pill {
 html.platform-android .fb-backdrop {
   align-items: flex-start;
   justify-content: center;
-  padding: max(52px, calc(env(safe-area-inset-top) + 18px)) 12px 12px;
+  padding: max(52px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 18px)) 12px 12px;
 }
 html.platform-android .fb-dialog {
   max-width: none;

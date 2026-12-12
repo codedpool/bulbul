@@ -90,7 +90,7 @@ html.platform-android .m-appbar {
   grid-template-columns: 48px 1fr auto;
   align-items: end;
   column-gap: 6px;
-  padding: max(34px, calc(env(safe-area-inset-top) + 10px)) 10px 0 6px;
+  padding: max(34px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px)) 10px 0 6px;
   background: var(--appbar-wash);
   border-bottom: 0;
   position: relative;
@@ -461,7 +461,7 @@ html.platform-android .m-settings-page {
 html.platform-android .m-settings-head {
   grid-template-columns: 52px 1fr auto;
   align-items: end;
-  padding: max(34px, calc(env(safe-area-inset-top) + 10px)) 10px 0 6px;
+  padding: max(34px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px)) 10px 0 6px;
   border-bottom: 0;
   column-gap: 6px;
 }
@@ -1412,7 +1412,7 @@ html.platform-android .lm-pick-desc { margin: 10px 2px 0; font-size: 12.5px; lin
 html.platform-android .onb-chick-slot {
   position: relative;
   flex: 1 1 0;
-  min-height: 0;
+  min-height: 80px;
   overflow: hidden;
   /* The gap above the action row. A soft clay pool under the chick so it sits
      on something instead of floating. */
@@ -1442,29 +1442,23 @@ html.platform-android .onb-done-head h2 { margin: 0; }
 html.platform-android .onb-done-chick { flex: none; width: 96px; height: auto; filter: drop-shadow(0 8px 10px rgba(40, 120, 115, 0.2)); }
 
 /* ── Setup wizard: the language step ──
-   Five rows with long descriptions never fit under the artwork, and the rows
-   at the bottom were clipped behind Back/Continue. The art is trimmed, the
-   descriptions are short, and the list is its own scroll area so every row
-   stays reachable on any screen height. */
-html.platform-android .onb-step-body .onb-hero-frame-plain { max-height: 14vh; }
-@media (max-height: 780px) { html.platform-android .onb-step-body .onb-hero-frame-plain { display: none; } }
-html.platform-android .onb-step-body .onb-lang-grid {
+   Five rows with long descriptions under a small piece of artwork. The artwork
+   is the elastic part; if even the rows do not fit, the whole step shrinks. */
+html.platform-android .onb-fit-inner .onb-hero-frame-plain {
   flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+  min-height: 44px;
+  max-height: 150px;
+  width: 100%;
+  margin: 0;
 }
-html.platform-android .onb-step-body .onb-lang-list.onb-lang-list-scroll {
-  flex: 1 1 0;
-  min-height: 0;
+html.platform-android .onb-fit-inner .onb-hero-frame-plain .onb-hero-image { width: 100%; height: 100%; object-fit: contain; }
+html.platform-android .onb-fit-inner .onb-lang-grid { flex: none; display: flex; flex-direction: column; }
+html.platform-android .onb-fit-inner .onb-lang-list.onb-lang-list-scroll {
+  flex: none;
   max-width: none;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
+  overflow: visible;
   gap: 8px;
-  padding: 2px 2px 16px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  padding: 2px;
 }
 html.platform-android .onb-lang-list .onb-hotkey-row {
   padding: 12px 14px;
@@ -1553,19 +1547,32 @@ html.platform-android .onb-sheet-item.selected { background: rgba(94, 200, 192, 
   html.platform-android .onb-sheet, html.platform-android .onb-sheet-scrim { animation: none; }
 }
 
-/* ── Setup wizard: nothing gets clipped ──
-   Steps that can run taller than a small phone scroll inside their own body, so
-   the picture/video/box at the bottom is always reachable and Continue stays put. */
-html.platform-android .onb-step-body.onb-step-body-scroll {
-  overflow-y: auto;
-  overflow-x: hidden;
-  touch-action: pan-y;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  padding-bottom: 6px;
+/* ── Setup wizard: nothing scrolls, nothing is cut ──
+   Each step's body is laid out at a virtual size and shrunk (see FitBody in
+   OnboardingWizard.jsx) just enough that all of it shows, so the screen looks
+   the same on every device, only smaller where the device is. */
+html.platform-android .onb-step-body.onb-fit-outer {
+  align-self: stretch;
+  width: 100%;
+  display: block;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
-html.platform-android .onb-step-body.onb-step-body-scroll::-webkit-scrollbar { display: none; }
-html.platform-android .onb-step-body-scroll > * { flex-shrink: 0; }
+html.platform-android .onb-fit-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transform-origin: 0 0;
+}
+/* Nothing inside is squeezed or clipped; if it does not fit, the whole box shrinks. */
+html.platform-android .onb-fit-inner > * { flex-shrink: 0; }
 
 /* Accessibility recap: the still picture first, then the animation fades in. */
 html.platform-android .onb-howto-frame {
@@ -1594,12 +1601,15 @@ html.platform-android .onb-howto-frame.ready iframe { opacity: 1; }
 html.platform-android .onb-howto-frame.ready .onb-howto-still { opacity: 0; }
 
 /* ── Setup wizard: the key step ──
-   Headline, key field, the alternative, a small video and the privacy note all
-   fit under a phone-sized picture that gives up height first. */
-html.platform-android .onb-key-art {
+   Headline and intro, key field, the alternative, the privacy note and the
+   video. The picture and the video are the elastic parts: they take whatever
+   height is left. Everything else keeps its size, and when even the minimums
+   do not fit, the whole step shrinks a little. */
+html.platform-android .onb-key-body > * { flex-shrink: 0; }
+html.platform-android .onb-key-body > .onb-key-art {
   flex: 1 1 0;
-  min-height: 0;
-  max-height: 24vh;
+  min-height: 48px;
+  max-height: 150px;
   display: flex;
   justify-content: center;
 }
@@ -1607,22 +1617,47 @@ html.platform-android .onb-key-art img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 18px;
 }
-@media (max-height: 700px) { html.platform-android .onb-key-art { display: none; } }
-html.platform-android .onb-step-body .onb-key-art { flex-shrink: 1; }
-html.platform-android .onb-step-body .onb-alt-method { margin: 0; font-size: 13.5px; line-height: 1.45; flex-shrink: 0; }
+html.platform-android .onb-step-body .onb-alt-method { margin: 0; font-size: 13.5px; line-height: 1.45; }
 html.platform-android .onb-step-body .onb-key-status { min-height: 0; margin: -4px 0 0; }
 html.platform-android .onb-step-body .onb-key-status:empty { display: none; }
-html.platform-android .onb-step-body .onb-video-block { flex-grow: 0; flex-shrink: 0; align-items: center; padding: 8px; gap: 12px; }
-html.platform-android .onb-video-frame { width: 128px; max-width: 128px; align-self: center; }
-html.platform-android .onb-video-caption { font-size: 14px; }
-html.platform-android .onb-video-desc { font-size: 12.5px; }
 html.platform-android .onb-groq-privacy { margin: 0; }
+
+/* The video fills what is left, 16:9, never wider than the card. Caption and
+   link sit on one row under it. */
+html.platform-android .onb-key-body > .onb-video-block {
+  flex: 1.6 1 0;
+  min-height: 176px;
+  max-height: 320px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 8px 10px;
+}
+html.platform-android .onb-video-block .onb-video-frame {
+  flex: 1 1 0;
+  min-height: 96px;
+  height: auto;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  align-self: center;
+}
+html.platform-android .onb-video-block .onb-video-side {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 0 4px;
+}
+html.platform-android .onb-video-block .onb-video-side .onb-video-caption { font-size: 14px; }
+html.platform-android .onb-video-block .onb-video-side .onb-video-desc { display: none; }
+html.platform-android .onb-video-block .onb-video-side .onb-video-link { margin: 0 0 0 auto; font-size: 13.5px; }
 
 /* ── Setup wizard: the finish screen ── */
 html.platform-android .onb-done { gap: 16px; padding-top: 0; padding-bottom: 0; }
-html.platform-android .onb-done .onb-step-body { gap: 16px; }
+html.platform-android .onb-done .onb-fit-inner { gap: 16px; }
 html.platform-android .onb-done .onb-done-chick { width: 104px; }
 html.platform-android .onb-done .onb-lead { margin: 0; font-size: 15.5px; line-height: 1.45; }
 html.platform-android .onb-done .onb-tour-grid {
@@ -1674,3 +1709,29 @@ html.platform-android .ps-card .ps-fallback .toggle-label,
 html.platform-android .ps-card .ps-fallback .toggle-hint { display: block; margin-left: 0; }
 html.platform-android .ps-card .ps-fallback .toggle-hint { margin-top: 3px; font-size: 12.5px; line-height: 1.45; }
 html.platform-android .ps-card .ps-fallback .ps-tag { display: inline-block; margin: 4px 0 0; }
+
+/* ── Setup wizard: every screen size ──
+   Nothing is sized for one phone. Steps keep a readable column on tablets and in
+   landscape, never clip (anything that does not fit scrolls inside its own
+   body, with Continue pinned), and clear the real status bar and cutout. */
+html.platform-android { --sat: max(env(safe-area-inset-top, 0px), var(--android-status-inset, 0px)); }
+html.platform-android .onb-top {
+  padding-top: max(40px, calc(var(--sat) + 14px));
+}
+html.platform-android .onb-top,
+html.platform-android .onb-page-inner {
+  max-width: 560px;
+  width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+@media (min-width: 600px) {
+  html.platform-android .onb-page { padding-left: 28px; padding-right: 28px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  html.platform-android .onb-top { padding-top: max(14px, calc(var(--sat) + 6px)); padding-bottom: 6px; }
+}
+html.platform-android .onb-key-input-wrap { min-width: 0; }
+html.platform-android .onb-key-input-wrap .onb-input { min-width: 0; width: 100%; }
+html.platform-android .onb-verify-btn { flex: none; min-width: 0; padding: 0 14px; }
+html.platform-android .onb-shell .onb-alt-link { display: inline; min-height: 0; padding: 0; line-height: inherit; vertical-align: baseline; }

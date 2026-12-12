@@ -47,12 +47,14 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.os.Build
 import android.widget.ImageView
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.graphics.Matrix
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
@@ -64,6 +66,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.ViewGroup
 import android.app.AlertDialog
 import android.text.SpannableStringBuilder
@@ -157,6 +160,11 @@ class SetupActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Phones stay upright: the app is laid out for portrait, and a sideways
+        // screen only squeezes it. Tablets and unfolded foldables rotate freely.
+        if (resources.configuration.smallestScreenWidthDp < 600) {
+          requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
         setContentView(buildScaffold())
         if (!heroSeen()) {
             showingHero = true
@@ -313,14 +321,36 @@ class SetupActivity : Activity() {
     // button out of reach the way a single all-in-one ScrollView did.
 
     private fun buildScaffold(): View {
+        // Sized for any screen: a readable column (never wider than 560dp, so a
+        // tablet or an unfolded phone is not stretched), and padding that also
+        // clears the real status bar, camera cutout and navigation bar on the
+        // Android versions that draw the app edge to edge.
+        val sidePad = maxOf(dp(20), (resources.displayMetrics.widthPixels - dp(560)) / 2)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(32), dp(20), dp(16))
+            setPadding(sidePad, dp(32), sidePad, dp(16))
             setBackgroundColor(bgColor)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
+        }
+        root.setOnApplyWindowInsetsListener { v, ins ->
+            var l = 0; var t = 0; var r = 0; var b = 0
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = ins.getInsets(
+                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+                )
+                l = bars.left; t = bars.top; r = bars.right; b = bars.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                run {
+                    l = ins.systemWindowInsetLeft; t = ins.systemWindowInsetTop
+                    r = ins.systemWindowInsetRight; b = ins.systemWindowInsetBottom
+                }
+            }
+            v.setPadding(sidePad + l, dp(32) + t, sidePad + r, dp(16) + b)
+            ins
         }
 
         // Brand header — launcher icon + wordmark, so setup feels on-brand.
@@ -356,22 +386,17 @@ class SetupActivity : Activity() {
         }
         root.addView(progressContainer)
 
+        // The picture / animation area takes exactly the space between the header and
+        // the footer. Nothing in it scrolls: each screen is drawn to fit that box,
+        // whatever its size.
         scrollContent = FrameLayout(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            addView(scrollContent)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
                 1f,
             ).apply { topMargin = dp(8) }
         }
-        root.addView(scroll)
+        root.addView(scrollContent)
 
         // Fixed footer — always visible regardless of scroll position or
         // how tall the illustration renders. Back is compact; the primary
@@ -451,15 +476,7 @@ class SetupActivity : Activity() {
 
     private fun buildHeroIllustration(): View {
         val card = FrameLayout(this)
-        card.addView(ImageView(this).apply {
-            setImageResource(R.drawable.onboard_hero)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        })
+        card.addView(coverImage(R.drawable.onboard_hero))
         card.addView(TextView(this).apply {
             text = "Bulbul is faster than typing"
             textSize = 25f
@@ -576,14 +593,7 @@ class SetupActivity : Activity() {
         // scene is up, the two cross-fade. If the page never reports in, the
         // picture simply stays.
         val frame = FrameLayout(this)
-        val still = ImageView(this).apply {
-            setImageResource(s.imageRes)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(420),
-            )
-        }
+        val still = coverImage(s.imageRes)
         val web = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             alpha = 0f
@@ -595,19 +605,10 @@ class SetupActivity : Activity() {
             settings.allowContentAccess = false
             settings.blockNetworkLoads = true
             addJavascriptInterface(object {
+                // The page scales itself to whatever box it is given, so the
+                // height it would like is no longer needed.
                 @JavascriptInterface
-                fun height(cssPx: Int) {
-                    runOnUiThread {
-                        val want = dp(cssPx.coerceIn(120, 900))
-                        for (v in listOf<View>(this@apply, still)) {
-                            val lp = v.layoutParams
-                            if (lp != null && lp.height != want) {
-                                lp.height = want
-                                v.layoutParams = lp
-                            }
-                        }
-                    }
-                }
+                fun height(@Suppress("UNUSED_PARAMETER") cssPx: Int) {}
 
                 @JavascriptInterface
                 fun ready() {
@@ -619,7 +620,7 @@ class SetupActivity : Activity() {
             }, "Howto")
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(420),
+                ViewGroup.LayoutParams.MATCH_PARENT,
             )
             loadUrl("file:///android_asset/accessibility_howto/index.html")
         }
@@ -627,7 +628,7 @@ class SetupActivity : Activity() {
         frame.addView(web)
         howToWeb?.destroy()
         howToWeb = web
-        outer.addView(frame)
+        outer.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         return outer
     }
 
@@ -648,15 +649,7 @@ class SetupActivity : Activity() {
         if (s.howTo) return buildHowToIllustration(s)
         val card = FrameLayout(this)
 
-        card.addView(ImageView(this).apply {
-            setImageResource(s.imageRes)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-        })
+        card.addView(coverImage(s.imageRes))
 
         val topText = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -692,11 +685,41 @@ class SetupActivity : Activity() {
         })
         card.addView(topText)
 
+        val extra = s.extra
+        if (extra == null) return card
         val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        outer.addView(card)
-        s.extra?.let { outer.addView(it()) }
+        outer.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        outer.addView(extra())
         return outer
     }
+
+    /// A picture that fills its box edge to edge (cropping, never stretching), the
+    /// way the setup screens want it on any screen shape. The artwork's blank
+    /// margins sit top and bottom, so the crop leans a little towards the top,
+    /// where the headline is laid over it.
+    private fun coverImage(res: Int, topBias: Float = 0.35f): ImageView =
+        ImageView(this).apply {
+            setImageResource(res)
+            scaleType = ImageView.ScaleType.MATRIX
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ ->
+                val iv = v as ImageView
+                val d = iv.drawable ?: return@addOnLayoutChangeListener
+                val vw = (r - l).toFloat()
+                val vh = (b - t).toFloat()
+                val iw = d.intrinsicWidth.toFloat()
+                val ih = d.intrinsicHeight.toFloat()
+                if (vw <= 0f || vh <= 0f || iw <= 0f || ih <= 0f) return@addOnLayoutChangeListener
+                val sc = maxOf(vw / iw, vh / ih)
+                val m = Matrix()
+                m.postScale(sc, sc)
+                m.postTranslate((vw - iw * sc) / 2f, -(ih * sc - vh) * topBias)
+                iv.imageMatrix = m
+            }
+        }
 
     /// Full-width, generously-padded pill button — the "big button" style
     /// used throughout this journey (matching the reference onboarding

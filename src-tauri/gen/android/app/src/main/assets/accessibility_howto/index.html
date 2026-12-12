@@ -156,10 +156,23 @@
   if (q.has("w")) document.body.style.width = q.get("w") + "px";
   var stage = $("stage"), canvas = $("canvas"), dot = $("dot");
   function fit() { canvas.style.transform = "scale(" + (stage.clientWidth / 340) + ")"; }
-  // Reports its own height to whoever embeds it: the native setup screen (JS
-  // interface) or the React setup wizard (postMessage from an iframe).
+  // Shrinks the whole page, evenly, when the box it sits in is shorter than it
+  // wants to be, so it always shows in full without scrolling. Returns the
+  // height it would like at full size.
+  function fitPage() {
+    var how = document.querySelector(".how");
+    how.style.transform = "none";
+    var natural = Math.ceil(how.getBoundingClientRect().height) + 4;
+    var avail = window.innerHeight;
+    var s = (avail > 0 && natural > avail) ? Math.max(0.5, avail / natural) : 1;
+    how.style.transformOrigin = "top center";
+    how.style.transform = s < 1 ? "scale(" + s + ")" : "none";
+    return natural;
+  }
+  // Reports its natural height to whoever embeds it: the native setup screen
+  // (JS interface) or the React setup wizard (postMessage from an iframe).
   function report() {
-    var h = Math.ceil(document.querySelector(".how").getBoundingClientRect().height) + 4;
+    var h = fitPage();
     if (window.Howto && Howto.height) Howto.height(h);
     if (window.parent !== window) parent.postMessage({ howtoHeight: h }, "*");
   }

@@ -5,6 +5,7 @@ package com.bulbul.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
@@ -37,6 +38,11 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // Phones stay upright: the app is laid out for portrait, and a sideways
+    // screen only squeezes it. Tablets and unfolded foldables rotate freely.
+    if (resources.configuration.smallestScreenWidthDp < 600) {
+      requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
     // The app draws edge-to-edge behind the status/nav bars, so the
     // system icon colour must track the *in-app* theme (which the user
     // controls independently of the OS theme). Without this, light mode
@@ -144,10 +150,14 @@ class MainActivity : TauriActivity() {
     val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
     val imePx = if (imeVisible) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
     val imeDp = imePx / view.resources.displayMetrics.density
-    lastInsets = "$bottomDp|$imeDp"
+    // The status bar / camera cutout, so top bars clear it on any device.
+    val topPx = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top
+    val topDp = topPx / view.resources.displayMetrics.density
+    lastInsets = "$bottomDp|$imeDp|$topDp"
     val js = "(function(){var r=document.documentElement;" +
       "r.style.setProperty('--android-nav-inset','${bottomDp}px');" +
       "r.style.setProperty('--android-ime-inset','${imeDp}px');" +
+      "r.style.setProperty('--android-status-inset','${topDp}px');" +
       "r.classList.toggle('kbd-open',${imeDp > 80});})()"
     Log.d("BulbulNavInset", "navigationBars bottom=${bottomPx}px -> ${bottomDp}dp, ime=${imePx}px")
     webView?.evaluateJavascript(js, null)
