@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Romanch Roshan Singh
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -15,6 +16,7 @@ import charLanguage from "../assets/onboarding/language.webp";
 import charHotkey from "../assets/onboarding/hotkey.webp";
 import charMouse from "../assets/onboarding/mouse.webp";
 import charDone from "../assets/onboarding/done.webp";
+import chickLook from "../assets/mascot/general-look.webp";
 import vcPrivacy from "../assets/onboarding/vc-privacy.webp";
 import vcOpen from "../assets/onboarding/vc-open.webp";
 import vcTime from "../assets/onboarding/vc-time.webp";
@@ -22,7 +24,6 @@ import recapAssets from "@recap-assets";
 import { applyTheme } from "../theme.js";
 import { canTranscribe, providerSummary } from "../provider.js";
 import ProviderSetupModal from "../components/ProviderSetup.jsx";
-import { PhoneModelSetupModal } from "../components/LocalModels.jsx";
 import { IS_ANDROID, IS_LINUX, IS_MAC, IS_WINDOWS, META_KEY_NAME, THIS_DEVICE, YOUR_DEVICE } from "../platform.js";
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
@@ -212,6 +213,8 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
   useEffect(() => {
     if (!IS_ANDROID) return;
     const onPop = () => {
+      // A pop that belongs to the language bottom sheet is the sheet's, not a step back.
+      if (window.__onbSheet) return;
       if (ignoreWizardPopRef.current) {
         ignoreWizardPopRef.current = false;
         return;
@@ -387,10 +390,10 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
           />
         )}
         {currentStepName === "accessibilityRecap" && (
-          <StepRecap
+          <StepRecapHowto
             image={recapAssets?.accessibility}
             title="Accessibility"
-            blurb="Already turned on — lets Bulbul paste cleaned-up transcripts into any text field."
+            blurb="Already turned on. This is how you switch it on if you ever need to again."
             onBack={goBack}
             onNext={goNext}
           />
@@ -482,6 +485,18 @@ function Char({ name }) {
       draggable={false}
       className={`onb-char onb-char-${name}`}
     />
+  );
+}
+
+// Android: the chick fills whatever blank space a step has left, between its
+// content and the action row. It takes the leftover height and shrinks away
+// to nothing on a short screen rather than pushing Continue down.
+function PageChick({ src }) {
+  if (!IS_ANDROID) return null;
+  return (
+    <div className="onb-chick-slot" aria-hidden>
+      <img src={src} alt="" draggable={false} />
+    </div>
   );
 }
 
@@ -674,6 +689,8 @@ function StepName({ config, updateConfig, onBack, onNext }) {
         </p>
       </div>
 
+      <PageChick src={charWelcome} />
+
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
         <button className="onb-btn primary" onClick={commitAndNext}><NextLabel>Continue</NextLabel></button>
@@ -703,6 +720,49 @@ function StepRecap({ image, title, blurb, onBack, onNext }) {
       </div>
       <div className={onBack ? "onb-actions" : "onb-actions onb-actions-center"}>
         {onBack && <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>}
+        <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
+      </div>
+    </div>
+  );
+}
+
+// The Accessibility recap: the still picture for a moment, then the looping
+// step-by-step animation (the same page the native setup screen plays, served
+// from public/accessibility_howto). The page reports its own height.
+function StepRecapHowto({ image, title, blurb, onBack, onNext }) {
+  const [ready, setReady] = useState(false);
+  const [height, setHeight] = useState(null);
+  useEffect(() => {
+    const onMsg = (e) => {
+      const h = e?.data?.howtoHeight;
+      if (typeof h === "number" && h > 120 && h < 900) setHeight(h);
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+  const src = `${import.meta.env.BASE_URL || "/"}accessibility_howto/index.html`;
+  return (
+    <div className="onb-page-inner">
+      <div className="onb-step-body onb-step-body-scroll">
+        <header className="onb-step-head onb-step-head-android">
+          <h2>{title}</h2>
+          <p className="onb-sub">{blurb}</p>
+        </header>
+        <div
+          className={`onb-howto-frame${ready ? " ready" : ""}`}
+          style={height ? { height } : undefined}
+        >
+          <img src={image} alt="" className="onb-howto-still" aria-hidden draggable={false} />
+          <iframe
+            src={src}
+            title="How to turn on Accessibility"
+            tabIndex={-1}
+            onLoad={() => setTimeout(() => setReady(true), 1100)}
+          />
+        </div>
+      </div>
+      <div className="onb-actions">
+        <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
         <button className="onb-btn primary" onClick={onNext}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
@@ -1002,15 +1062,17 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
       <Char name="groq" />
       <div className="onb-step-body">
       {IS_ANDROID ? (
-        <div className="onb-hero-frame">
-          <img src={onboardGroq} alt="" className="onb-hero-image" aria-hidden />
-          <div className="onb-hero-overlay">
+        <>
+          <header className="onb-step-head onb-step-head-android">
             <h2>Paste your Groq API key</h2>
             <p className="onb-sub">
               Need a free key? <a href="#" onClick={(e) => { e.preventDefault(); openUrl("https://console.groq.com/keys"); }}>console.groq.com/keys</a>
             </p>
+          </header>
+          <div className="onb-key-art" aria-hidden>
+            <img src={onboardGroq} alt="" draggable={false} />
           </div>
-        </div>
+        </>
       ) : (
         <header className="onb-step-head">
           <h2>Set up transcription</h2>
@@ -1063,66 +1125,41 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
         )}
       </div>
 
-      {IS_ANDROID && (
-        <p className="onb-alt-method">
-          {usingLocal ? (
-            <>
-              Transcribing <strong>on this phone</strong>.{" "}
-              <button type="button" className="onb-alt-link" onClick={() => updateConfig({ ...config, stt_provider: "groq" })}>
-                Use Groq instead
-              </button>
-            </>
-          ) : (
-            <>
-              No key, or prefer to keep audio on the phone?{" "}
-              <button type="button" className="onb-alt-link" onClick={() => setProviderOpen(true)}>
-                Use a model on this phone
-              </button>
-            </>
-          )}
-        </p>
-      )}
-      {IS_ANDROID && (
-        <PhoneModelSetupModal
-          open={providerOpen}
-          config={config}
-          updateConfig={updateConfig}
-          onClose={() => setProviderOpen(false)}
-        />
-      )}
-      {!IS_ANDROID && (
-        <p className="onb-alt-method">
-          {usingOther ? (
-            <>
-              Transcribing with <strong>{summary.transcription}</strong>. Cleanup: {summary.cleanup}.{" "}
-            </>
-          ) : (
-            <>Want a different provider or a local model? </>
-          )}
-          <button type="button" className="onb-alt-link" onClick={() => setProviderOpen(true)}>
-            {usingOther ? "Change" : "Choose another method"}
-          </button>
-        </p>
-      )}
-      {!IS_ANDROID && (
-        <ProviderSetupModal
-          open={providerOpen}
-          config={config}
-          updateConfig={updateConfig}
-          onClose={() => setProviderOpen(false)}
-        />
-      )}
+      <p className="onb-alt-method">
+        {usingOther ? (
+          <>
+            Transcribing with <strong>{summary.transcription}</strong>. Cleanup: {summary.cleanup}.{" "}
+          </>
+        ) : IS_ANDROID ? (
+          <>Want a different provider, or a model on this phone? </>
+        ) : (
+          <>Want a different provider or a local model? </>
+        )}
+        <button type="button" className="onb-alt-link" onClick={() => setProviderOpen(true)}>
+          {usingOther ? "Change" : "Choose another method"}
+        </button>
+      </p>
+      <ProviderSetupModal
+        open={providerOpen}
+        config={config}
+        updateConfig={updateConfig}
+        onClose={() => setProviderOpen(false)}
+      />
 
       {usingLocal ? (
         <p className="onb-groq-privacy">
-          Your audio is transcribed on this phone and never sent anywhere. If you add a Groq key, your
+          Your audio is transcribed on this {IS_ANDROID ? "phone" : "computer"} and never sent anywhere. If you add a Groq key, your
           transcript text (not the audio) is sent to Groq to clean it up.
+        </p>
+      ) : usingOther ? (
+        <p className="onb-groq-privacy">
+          Your audio and text go to the provider you chose, using your own credentials. Check their privacy policy.
         </p>
       ) : (
       <p className="onb-groq-privacy">
-        Bulbul sends your audio &amp; text to Groq (with your own key) to
-        transcribe and clean it. Groq's docs say API data isn't stored or used
-        for training by default —{" "}
+        {IS_ANDROID
+          ? "Bulbul sends your audio and text to Groq, with your own key, to transcribe and clean it. Groq says API data isn't stored or used for training by default. "
+          : "Bulbul sends your audio & text to Groq (with your own key) to transcribe and clean it. Groq's docs say API data isn't stored or used for training by default — "}
         <a
           href="#"
           onClick={(e) => {
@@ -1130,12 +1167,13 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
             openUrl("https://groq.com/privacy-policy");
           }}
         >
-          always check Groq's latest privacy policy
+          {IS_ANDROID ? "Check Groq's privacy policy" : "always check Groq's latest privacy policy"}
         </a>
         .
       </p>
       )}
 
+      {!IS_ANDROID && (
       <div className="onb-theme-block">
         <div className="onb-theme-label">Appearance</div>
         <div className="segmented onb-theme-seg">
@@ -1160,6 +1198,7 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
           ))}
         </div>
       </div>
+      )}
 
       <div className="onb-video-block">
         <div className="onb-video-frame">
@@ -1198,7 +1237,7 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
         <button
           className="onb-btn primary"
           onClick={onNext}
-          disabled={keyState !== "valid" && !usingLocal && !(canTranscribe(config) && !IS_ANDROID)}
+          disabled={keyState !== "valid" && !(canTranscribe(config) && (!IS_ANDROID || usingOther))}
         >
           Continue →
         </button>
@@ -1295,6 +1334,12 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Android: the list scrolls, so keep whichever row was just picked in view.
+  const langListRef = useRef(null);
+  useEffect(() => {
+    if (IS_ANDROID) langListRef.current?.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
+  }, [pick]);
+
   function choose(nextBucket, nextOther) {
     setPick(nextBucket);
     if (nextOther !== undefined) setOther(nextOther);
@@ -1325,7 +1370,7 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
       )}
 
       <div className="onb-lang-grid">
-      <div className="onb-lang-list">
+      <div ref={langListRef} className={`onb-lang-list${IS_ANDROID ? " onb-lang-list-scroll" : ""}`}>
         <LangRow
           checked={pick === "english"}
           onClick={() => choose("english")}
@@ -1337,14 +1382,14 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
           checked={pick === "hindi"}
           onClick={() => choose("hindi")}
           label="Hindi"
-          detail="Devanagari script, even if Whisper hears it as Urdu. Code-switched English words still come out in Latin."
+          detail={IS_ANDROID ? "Devanagari script. English words stay in Latin." : "Devanagari script, even if Whisper hears it as Urdu. Code-switched English words still come out in Latin."}
           suggested={detected.bucket === "hindi"}
         />
         <LangRow
           checked={pick === "hinglish"}
           onClick={() => choose("hinglish")}
           label="Hinglish"
-          detail="Everything romanized in Latin letters — Hindi spelled phonetically, English as spoken."
+          detail={IS_ANDROID ? "Hindi spelled in Latin letters, English as spoken." : "Everything romanized in Latin letters — Hindi spelled phonetically, English as spoken."}
           suggested={detected.bucket === "hinglish"}
         />
         <LangRow
@@ -1366,7 +1411,7 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
           checked={pick === "auto"}
           onClick={() => choose("auto")}
           label="Auto-detect"
-          detail="English-leaning. Hindi/Urdu-sounding speech comes out as Hinglish (Latin letters) — pick Hindi above if you want Devanagari instead."
+          detail={IS_ANDROID ? "English-leaning. Hindi-sounding speech comes out as Hinglish." : "English-leaning. Hindi/Urdu-sounding speech comes out as Hinglish (Latin letters) — pick Hindi above if you want Devanagari instead."}
           suggested={detected.bucket === "auto"}
         />
       </div>
@@ -1495,10 +1540,31 @@ function LanguageCombo({ value, options, onChange }) {
     setPlacement({ up, max: Math.max(120, Math.min(220, up ? above : below)) });
   }
 
+  // Android: the list opens as a bottom sheet (see below), which has its own
+  // scrim and a back-button entry, so none of the desktop outside-click logic.
+  useEffect(() => {
+    if (!IS_ANDROID || !open) return;
+    window.__onbSheet = true;
+    window.history.pushState({ onbSheet: true }, "");
+    const onPop = () => { window.__onbSheet = false; setOpen(false); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [open]);
+  // Closing by tapping goes through history.back(), so the entry the sheet
+  // pushed is used up and the wizard's own back handling stays balanced.
+  function closeSheet() {
+    if (window.__onbSheet) window.history.back();
+    else setOpen(false);
+  }
+  const selectedItemRef = useRef(null);
+  useEffect(() => {
+    if (IS_ANDROID && open) selectedItemRef.current?.scrollIntoView({ block: "center" });
+  }, [open]);
+
   // Close when clicking anywhere outside, or pressing Escape. Mousedown
   // (not click) so we close before any click handler on outside content runs.
   useEffect(() => {
-    if (!open) return;
+    if (IS_ANDROID || !open) return;
     const onDocDown = (e) => {
       if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
     };
@@ -1525,7 +1591,34 @@ function LanguageCombo({ value, options, onChange }) {
         <span className="onb-combo-value">{selected.label}</span>
         <ComboChevron />
       </button>
-      {open && (
+      {IS_ANDROID && open && createPortal(
+        <div className="onb-sheet-scrim" onClick={closeSheet}>
+          <div className="onb-sheet" role="dialog" aria-modal="true" aria-label="Choose a language" onClick={(e) => e.stopPropagation()}>
+            <div className="onb-sheet-grip" aria-hidden />
+            <div className="onb-sheet-title">Choose a language</div>
+            <div className="onb-sheet-list" role="listbox">
+              {options.map((o) => (
+                <button
+                  key={o.code}
+                  type="button"
+                  role="option"
+                  aria-selected={o.code === value}
+                  ref={o.code === value ? selectedItemRef : null}
+                  className={`onb-sheet-item ${o.code === value ? "selected" : ""}`}
+                  onClick={() => { onChange(o.code); closeSheet(); }}
+                >
+                  <span>{o.label}</span>
+                  {o.code === value && (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>,
+        document.querySelector(".onb-shell") || document.body
+      )}
+      {!IS_ANDROID && open && (
         <div
           className={`onb-combo-list${placement.up ? " up" : ""}`}
           role="listbox"
@@ -1574,7 +1667,7 @@ function LangRow({ checked, onClick, label, detail, suggested, children }) {
       <div className="onb-hotkey-meta">
         <div className="onb-hotkey-label">
           {label}
-          {suggested && <span className="onb-lang-suggested">Suggested for your system</span>}
+          {suggested && <span className="onb-lang-suggested">{IS_ANDROID ? "Suggested" : "Suggested for your system"}</span>}
         </div>
         {detail && <div className="onb-hotkey-detail">{detail}</div>}
         {children}
@@ -1639,6 +1732,8 @@ function StepOverlayAdjuster({ config, updateConfig, onBack, onNext }) {
         />
         <span className="onb-slider-val">{size}px</span>
       </div>
+
+      <PageChick src={chickLook} />
 
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
@@ -1867,6 +1962,8 @@ function StepDictateTest({ onBack, onNext }) {
           {phase === "done" && <span className="onb-dictate-cursor" aria-hidden />}
         </div>
       </div>
+
+      <PageChick src={charLanguage} />
 
       <div className="onb-actions">
         <button className="onb-btn ghost" onClick={onBack}><BackLabel /></button>
@@ -2613,14 +2710,17 @@ function MouseMap({ button }) {
 }
 
 function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, onToggleTelemetry }) {
-  return (
-    <div className="onb-page-inner onb-done">
+  const main = (
+    <>
       <Char name="done" />
       <div className="onb-done-check">✓</div>
-      <h2>You're all set.</h2>
+      <div className="onb-done-head">
+        <h2>You're all set.</h2>
+        {IS_ANDROID && <img src={charDone} alt="" aria-hidden draggable={false} className="onb-done-chick" />}
+      </div>
       <p className="onb-lead">
         {IS_ANDROID ? (
-          <>Tap the floating bubble in any app — a chat, your notes, a browser — speak, and Bulbul types what you said.</>
+          <>Tap the floating bubble in any app, speak, and Bulbul types what you said.</>
         ) : (
           <>Press <code>{formatComboForDisplay(hotkey)}</code> anywhere — in your browser, in Word, in a terminal — speak,
           and Bulbul will type what you said.</>
@@ -2641,7 +2741,7 @@ function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, on
           <div className="onb-tour-title">Transform selections</div>
           <p>
             {IS_ANDROID
-              ? "Select text in any app and tap Bulbul in the popup toolbar to polish, formalize, or rephrase it in place."
+              ? "Select text in any app and tap Bulbul in the toolbar to polish or rephrase it."
               : <>Select text anywhere and press <code>{displayPart(IS_MAC ? "Win" : "Alt")} + 1…6</code> to polish, formalize, or rephrase it in place.</>}
           </p>
         </div>
@@ -2649,7 +2749,7 @@ function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, on
           <div className="onb-tour-title">{IS_ANDROID ? "Your words, spelled right" : "Stays out of your way"}</div>
           <p>
             {IS_ANDROID
-              ? "Add names, brands, and jargon to your Dictionary, and save frequent phrases as Snippets — both apply automatically."
+              ? "Names and jargon in your Dictionary, and Snippets for phrases you repeat."
               : "Close the window to send Bulbul to the tray. Click the tray icon to bring it back."}
           </p>
         </div>
@@ -2657,7 +2757,7 @@ function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, on
           <div className="onb-tour-title">Tune everything</div>
           <p>
             {IS_ANDROID
-              ? "Change the bubble's size and opacity, cleanup mode, and theme in Settings — anytime."
+              ? "Bubble size, cleanup mode and theme live in Settings."
               : "Change hotkeys, model, theme, mic in Settings — anytime."}
           </p>
         </div>
@@ -2673,13 +2773,19 @@ function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, on
           <span className="toggle-thumb" />
         </span>
         <span className="onb-telemetry-text">
-          <strong>Anonymous usage stats are on.</strong>
+          <strong>Anonymous usage stats are {telemetryEnabled ? "on" : "off"}.</strong>
           <span className="onb-muted small">
-            Bulbul is solo-built — counts and error categories help me know what to fix. Never your transcripts, audio, dictionary, or which app you're typing into. Flip this off if you'd rather not share — you can change it anytime in Settings → Privacy.
+            {IS_ANDROID
+              ? "Counts and error types help me fix what breaks. Never your transcripts, audio, dictionary, or the app you type into. Change it anytime in Settings, Privacy."
+              : "Bulbul is solo-built — counts and error categories help me know what to fix. Never your transcripts, audio, dictionary, or which app you're typing into. Flip this off if you'd rather not share — you can change it anytime in Settings → Privacy."}
           </span>
         </span>
       </label>
-
+    </>
+  );
+  return (
+    <div className="onb-page-inner onb-done">
+      {IS_ANDROID ? <div className="onb-step-body onb-step-body-scroll">{main}</div> : main}
       <div className="onb-actions onb-actions-center">
         <button className="onb-btn primary" onClick={onFinish}><NextLabel>Open Bulbul</NextLabel></button>
       </div>

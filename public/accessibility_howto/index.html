@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Turn on Accessibility</title>
+<!-- Kept in two places: this copy is loaded by the native setup screen; public/accessibility_howto/ is the same file for the setup replay. Edit both. -->
+<style>
+  :root {
+    --ink: #181b21;
+    --body: #5a6371;
+    --muted: #7d8693;
+    --line: #e6e9ee;
+    --teal: #1f8c82;
+    --mint: #5ec8c0;
+    --mint-wash: #e7f6f4;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: transparent; font-family: system-ui, -apple-system, "Roboto", sans-serif; color: var(--ink); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .how { width: 100%; padding: 4px 2px 0; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+
+  /* The phone screen, drawn on a fixed 340x280 canvas and scaled to the width. */
+  .stage { width: 100%; max-width: 300px; aspect-ratio: 340 / 280; position: relative; border-radius: 24px; background: var(--card); box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgba(24,27,33,.06), 0 18px 34px -16px rgba(31,90,100,.35); overflow: hidden; }
+  .canvas { position: absolute; left: 0; top: 0; width: 340px; height: 280px; transform-origin: 0 0; }
+
+  .bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #fff; z-index: 3; }
+  .bar svg { flex: none; }
+  .bar .ttl { font-size: 16px; font-weight: 600; transition: opacity .2s; }
+
+  .scr { position: absolute; left: 0; right: 0; top: 44px; bottom: 0; opacity: 0; transform: translateX(16px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+  .scr.on { opacity: 1; transform: none; }
+  .scr.out { opacity: 0; transform: translateX(-16px); }
+
+  .row { position: absolute; left: 10px; right: 10px; height: 56px; border-radius: 14px; display: flex; align-items: center; gap: 12px; padding: 0 12px; transition: background .25s; }
+  .row.hit { background: var(--mint-wash); }
+  .row .tx { flex: 1; min-width: 0; }
+  .row .nm { font-size: 14px; font-weight: 600; }
+  .row .sb { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .row .chev { flex: none; opacity: .45; }
+  .ico { flex: none; width: 36px; height: 36px; border-radius: 10px; background: #dfe3ea; display: grid; place-items: center; }
+  .ico img { width: 36px; height: 36px; border-radius: 10px; display: block; }
+  .ghost .nm, .ghost .sb { color: #a3abb7; }
+  .ghost .nm { font-weight: 500; }
+
+  .hdr { position: absolute; left: 16px; top: 14px; display: flex; align-items: center; gap: 12px; }
+  .hdr img { width: 48px; height: 48px; border-radius: 13px; }
+  .hdr b { font-size: 18px; }
+  .card { position: absolute; left: 14px; right: 14px; top: 82px; height: 60px; border-radius: 16px; background: #f4f6f9; display: flex; align-items: center; padding: 0 16px; justify-content: space-between; font-size: 15px; font-weight: 600; }
+  .note { position: absolute; left: 18px; right: 18px; top: 154px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  .sw { width: 48px; height: 28px; border-radius: 14px; background: #c5cbd5; position: relative; transition: background .3s; }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
+  .sw.on { background: var(--teal); }
+  .sw.on::after { transform: translateX(20px); }
+  .ok { position: absolute; left: 50%; top: 186px; transform: translateX(-50%) scale(.8); display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; border-radius: 999px; background: var(--mint-wash); color: var(--teal); font-size: 14px; font-weight: 700; opacity: 0; transition: opacity .3s, transform .4s cubic-bezier(.3,1.5,.5,1); }
+  .ok.on { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  /* the confirm dialog */
+  .veil { position: absolute; inset: 0; background: rgba(20,24,30,.42); opacity: 0; transition: opacity .3s; z-index: 4; pointer-events: none; }
+  .veil.on { opacity: 1; }
+  .dlg { position: absolute; left: 24px; right: 24px; top: 40px; height: 206px; border-radius: 22px; background: #fff; z-index: 5; padding: 18px 18px 0; opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .3s, transform .3s; pointer-events: none; }
+  .dlg.on { opacity: 1; transform: none; }
+  .dlg h4 { font-size: 16px; margin-bottom: 6px; }
+  .dlg p { font-size: 12px; line-height: 1.45; color: var(--body); }
+  .chk { position: absolute; left: 18px; top: 104px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--body); }
+  .box { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #b4bcc8; display: grid; place-items: center; transition: background .2s, border-color .2s; }
+  .box svg { opacity: 0; transform: scale(.4); transition: opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
+  .box.on { background: var(--teal); border-color: var(--teal); }
+  .box.on svg { opacity: 1; transform: none; }
+  .btns { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; gap: 10px; }
+  .btn { flex: 1; height: 44px; border-radius: 999px; display: grid; place-items: center; font-size: 14px; font-weight: 700; transition: background .25s, color .25s, transform .15s; }
+  .btn.no { background: #eef0f3; color: var(--body); }
+  .btn.yes { background: #d9dee6; color: #98a1ae; }
+  .btn.yes.go { background: var(--teal); color: #fff; }
+  .btn.press { transform: scale(.95); }
+
+  /* the touch marker */
+  .dot { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgba(31,140,130,.22); border: 2px solid var(--teal); box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 3px 10px rgba(20,40,50,.28); z-index: 9; opacity: 0; transform: translate(300px, 270px); transition: transform .75s cubic-bezier(.4,.1,.2,1), opacity .3s; pointer-events: none; }
+  .dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 2px #fff; }
+  .dot::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--teal); opacity: 0; }
+  .dot.show { opacity: 1; }
+  .dot.tap::after { animation: rip .6s ease-out; }
+  @keyframes rip { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
+
+  /* caption and progress */
+  .cap { width: 100%; max-width: 340px; min-height: 76px; text-align: center; transition: opacity .25s; }
+  .cap.swap { opacity: 0; }
+  .cap .n { font-size: 12px; font-weight: 700; color: var(--teal); letter-spacing: .02em; }
+  .cap .t { font-size: 19px; font-weight: 700; margin-top: 2px; }
+  .cap .s { font-size: 12.5px; color: var(--body); margin-top: 3px; line-height: 1.4; }
+  .segs { width: 100%; max-width: 300px; display: flex; gap: 6px; }
+  .segs i { flex: 1; height: 4px; border-radius: 2px; background: #d9dee6; overflow: hidden; position: relative; }
+  .segs i b { position: absolute; inset: 0; background: var(--teal); transform: scaleX(0); transform-origin: 0 50%; }
+  .segs i.done b { transform: none; }
+  .segs i.cur b { transform: scaleX(1); transition: transform var(--dur, 3s) linear; }
+  .hint { width: 100%; max-width: 340px; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; padding: 0 6px; }
+</style>
+</head>
+<body>
+<div class="how">
+  <div class="stage" id="stage">
+    <div class="canvas" id="canvas">
+      <div class="bar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#181b21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+        <span class="ttl" id="ttl">Accessibility</span>
+      </div>
+
+      <!-- 1: the Accessibility screen -->
+      <div class="scr" id="s1">
+        <div class="row ghost" style="top:8px"><div class="tx"><div class="nm">Accessibility button</div><div class="sb">Quickly access accessibility features</div></div></div>
+        <div class="row ghost" style="top:68px"><div class="tx"><div class="nm">Accessibility menu</div><div class="sb">Control your device with shortcuts</div></div></div>
+        <div class="row" id="r-dl" style="top:128px"><div class="tx"><div class="nm">Downloaded apps</div></div>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#181b21" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></div>
+      </div>
+
+      <!-- 2: the list of downloaded apps -->
+      <div class="scr" id="s2">
+        <div class="row ghost" style="top:6px"><div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b94a3" stroke-width="2" stroke-linecap="round"><rect x="4" y="5" width="16" height="12" rx="3"/><path d="M9 21h6"/></svg></div><div class="tx"><div class="nm">TalkBack</div><div class="sb">Off</div></div></div>
+        <div class="row" id="r-bb" style="top:66px"><div class="ico"><img src="bulbul-mark.png" alt=""></div><div class="tx"><div class="nm">Bulbul</div><div class="sb">Off</div></div>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#181b21" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></div>
+        <div class="row ghost" style="top:126px"><div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8b94a3" stroke-width="2" stroke-linecap="round"><path d="M4 10v4h4l5 4V6l-5 4zM16 9a4 4 0 010 6"/></svg></div><div class="tx"><div class="nm">Select to Speak</div><div class="sb">Off</div></div></div>
+      </div>
+
+      <!-- 3 and 5: Bulbul's own page -->
+      <div class="scr" id="s3">
+        <div class="hdr"><img src="bulbul-mark.png" alt=""><b>Bulbul</b></div>
+        <div class="card"><span>Use Bulbul</span><div class="sw" id="sw"></div></div>
+        <div class="note" id="note">Lets Bulbul type your dictation into the text field you tap.</div>
+        <div class="ok" id="ok"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1f8c82"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Allowed</div>
+      </div>
+
+      <div class="veil" id="veil"></div>
+      <div class="dlg" id="dlg">
+        <h4>Allow Bulbul?</h4>
+        <p>Bulbul will read the screen and type for you. Your phone wants to be sure.</p>
+        <div class="chk"><div class="box" id="box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><span>I understand (not every phone asks this)</span></div>
+        <div class="btns"><div class="btn no">Cancel</div><div class="btn yes" id="yes">OK (3)</div></div>
+      </div>
+
+      <div class="dot" id="dot"></div>
+    </div>
+  </div>
+
+  <div class="cap" id="cap"><div class="n" id="cn"></div><div class="t" id="ct"></div><div class="s" id="cs"></div></div>
+  <div class="segs" id="segs"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+  <p class="hint">Yours may look a little different. If Bulbul is already listed on the first screen, tap it and skip to step 3.</p>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var freeze = q.has("freeze") ? parseInt(q.get("freeze"), 10) : 0;
+  var freezeAt = q.has("at") ? parseInt(q.get("at"), 10) : 99999;
+
+  if (q.has("w")) document.body.style.width = q.get("w") + "px";
+  var stage = $("stage"), canvas = $("canvas"), dot = $("dot");
+  function fit() { canvas.style.transform = "scale(" + (stage.clientWidth / 340) + ")"; }
+  // Reports its own height to whoever embeds it: the native setup screen (JS
+  // interface) or the React setup wizard (postMessage from an iframe).
+  function report() {
+    var h = Math.ceil(document.querySelector(".how").getBoundingClientRect().height) + 4;
+    if (window.Howto && Howto.height) Howto.height(h);
+    if (window.parent !== window) parent.postMessage({ howtoHeight: h }, "*");
+  }
+  fit(); report();
+  addEventListener("resize", function () { fit(); report(); });
+  addEventListener("load", report);
+
+  var scr = [null, $("s1"), $("s2"), $("s3")];
+  var segs = $("segs").children;
+  var timers = [];
+  var clock = 0;            // freeze mode: schedule order, not wall time
+  function at(ms, fn) {
+    if (freeze) { if (ms <= freezeAt) fn(); return; }
+    timers.push(setTimeout(fn, ms));
+  }
+  function clearAll() { timers.forEach(clearTimeout); timers = []; }
+
+  function show(n) {           // which of the three screens is on
+    for (var i = 1; i <= 3; i++) {
+      scr[i].classList.toggle("on", i === n);
+      scr[i].classList.remove("out");
+    }
+  }
+  function move(x, y) { dot.classList.add("show"); dot.style.transform = "translate(" + x + "px," + y + "px)"; }
+  function hide() { dot.classList.remove("show"); }
+  function tap() { dot.classList.remove("tap"); void dot.offsetWidth; dot.classList.add("tap"); }
+  function title(t) { $("ttl").textContent = t; }
+
+  function caption(i, t, s, dur) {
+    var cap = $("cap");
+    cap.classList.add("swap");
+    setTimeout(function () {
+      $("cn").textContent = "Step " + i + " of 5";
+      $("ct").textContent = t;
+      $("cs").textContent = s || "";
+      cap.classList.remove("swap");
+    }, freeze ? 0 : 200);
+    for (var k = 0; k < 5; k++) {
+      segs[k].className = k < i - 1 ? "done" : (k === i - 1 ? "cur" : "");
+    }
+    segs[i - 1].style.setProperty("--dur", dur + "ms");
+    // restart the fill
+    segs[i - 1].className = "";
+    void segs[i - 1].offsetWidth;
+    segs[i - 1].className = "cur";
+  }
+
+  var scenes = [
+    { ms: 3300, run: function () {
+      show(1); title("Accessibility");
+      caption(1, "Tap Downloaded apps", "In Settings, Accessibility.", 3300);
+      $("r-dl").classList.remove("hit");
+      at(300, function () { move(250, 190); });
+      at(1300, function () { tap(); $("r-dl").classList.add("hit"); });
+    } },
+    { ms: 3000, run: function () {
+      show(2); title("Downloaded apps");
+      caption(2, "Tap Bulbul", "It will say Off for now.", 3000);
+      $("r-bb").classList.remove("hit");
+      move(300, 250);
+      at(300, function () { move(240, 140); });
+      at(1300, function () { tap(); $("r-bb").classList.add("hit"); });
+    } },
+    { ms: 3200, run: function () {
+      show(3); title("Bulbul");
+      caption(3, "Switch on Use Bulbul", "Tap the switch next to it.", 3200);
+      $("sw").classList.remove("on"); $("ok").classList.remove("on");
+      move(300, 250);
+      at(300, function () { move(300, 160); });
+      at(1400, function () { tap(); $("sw").classList.add("on"); });
+    } },
+    { ms: 5600, run: function () {
+      show(3); title("Bulbul"); $("sw").classList.add("on"); $("ok").classList.remove("on");
+      caption(4, "If your phone asks, confirm", "Tick the box, wait for OK to turn green, then tap OK.", 5600);
+      $("veil").classList.add("on"); $("dlg").classList.add("on");
+      $("box").classList.remove("on"); $("yes").classList.remove("go", "press"); $("yes").textContent = "OK (3)";
+      move(300, 275);
+      at(300, function () { move(53, 155); });
+      at(1300, function () { tap(); $("box").classList.add("on"); });
+      at(1900, function () { $("yes").textContent = "OK (3)"; });
+      at(2300, function () { $("yes").textContent = "OK (2)"; });
+      at(2900, function () { $("yes").textContent = "OK (1)"; });
+      at(3500, function () { $("yes").textContent = "OK"; $("yes").classList.add("go"); });
+      at(3900, function () { move(238, 210); });
+      at(4800, function () { tap(); $("yes").classList.add("press"); });
+      at(5100, function () { $("veil").classList.remove("on"); $("dlg").classList.remove("on"); hide(); });
+    } },
+    { ms: 3000, run: function () {
+      show(3); title("Bulbul");
+      $("veil").classList.remove("on"); $("dlg").classList.remove("on");
+      $("sw").classList.add("on");
+      caption(5, "Done. Go back to Bulbul", "Press Back. Bulbul moves on by itself.", 3000);
+      at(200, function () { $("ok").classList.add("on"); });
+      at(2600, function () { $("ok").classList.remove("on"); });
+    } }
+  ];
+
+  var idx = 0;
+  function play() {
+    clearAll();
+    var sc = scenes[idx];
+    // A new loop starts from a clean slate.
+    if (idx === 0) { hide(); }
+    sc.run();
+    if (freeze) return;
+    timers.push(setTimeout(function () {
+      idx = (idx + 1) % scenes.length;
+      play();
+    }, sc.ms));
+  }
+
+  if (freeze) {
+    idx = freeze - 1;
+    // earlier scenes' lasting effects, so a frozen later scene looks right
+    play();
+  } else {
+    play();
+  }
+  // Tell the embedder the first scene is on screen, so it can fade from its
+  // still picture to this animation.
+  setTimeout(function () {
+    if (window.Howto && Howto.ready) Howto.ready();
+  }, 900);
+  // Pause when the page isn't visible so a backgrounded setup screen costs nothing.
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) clearAll(); else play();
+  });
+})();
+</script>
+</body>
+</html>

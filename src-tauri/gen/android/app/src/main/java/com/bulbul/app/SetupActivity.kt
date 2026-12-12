@@ -51,6 +51,10 @@ import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.os.Build
 import android.widget.ImageView
+import android.annotation.SuppressLint
+import android.graphics.Color
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
 import android.widget.Toast
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -117,6 +121,8 @@ class SetupActivity : Activity() {
         val isGranted: () -> Boolean,
         val imageRes: Int,
         val extra: (() -> View)? = null,
+        /// Show the looping how-to animation instead of the still picture.
+        val howTo: Boolean = false,
     )
 
     private val steps: List<PermStep> by lazy {
@@ -144,6 +150,7 @@ class SetupActivity : Activity() {
                 onAction = ::onAccessibilityAction,
                 isGranted = ::accessibilityGranted,
                 imageRes = R.drawable.onboard_accessibility,
+                howTo = true,
             ),
         )
     }
@@ -176,6 +183,7 @@ class SetupActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        howToWeb?.apply { onResume(); resumeTimers() }
         if (!showingHero) checkForAutoAdvance()
     }
 
@@ -475,6 +483,11 @@ class SetupActivity : Activity() {
         renderProgress()
         footerBack.visibility = if (step > 0) View.VISIBLE else View.GONE
         updateFooterForStep(s, stepEnteredGranted)
+        if (!s.howTo) {
+            // Leaving the Accessibility screen: let its fade-out finish, then free the WebView.
+            howToWeb?.let { w -> w.postDelayed({ w.destroy() }, 500) }
+            howToWeb = null
+        }
         swapScrollContent(buildStepIllustration(s), animate)
     }
 
@@ -516,7 +529,123 @@ class SetupActivity : Activity() {
             }.start()
     }
 
+    /// The "Step n of 10 / title / blurb" block shared by every permission
+    /// screen. Callers decide where it sits (over the picture, or above the
+    /// how-to animation).
+    private fun stepHeader(s: PermStep): LinearLayout {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(TextView(this).apply {
+            text = "Step ${globalStepNumber()} of $TOTAL_ONBOARDING_STEPS"
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(4))
+        })
+        box.addView(TextView(this).apply {
+            text = s.title
+            textSize = 22f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(headingColor)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, dp(12), dp(6))
+        })
+        box.addView(TextView(this).apply {
+            text = s.blurb
+            textSize = 14f
+            setTextColor(bodyColor)
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(20), 0, dp(20), 0)
+        })
+        return box
+    }
+
+    /// The Accessibility screen is the one people get stuck on: some phones list
+    /// Bulbul straight away, others hide it under "Downloaded apps", and some
+    /// add a confirm dialog with a countdown. A looping, step-by-step
+    /// animation (assets/accessibility_howto) shows all of that. It is a local
+    /// page with no network access; it only reports its own height back so the
+    /// view fits it exactly.
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildHowToIllustration(s: PermStep): View {
+        val outer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        outer.addView(stepHeader(s).apply { setPadding(0, dp(12), 0, dp(8)) })
+
+        // The still picture shows first; once the animation page says its first
+        // scene is up, the two cross-fade. If the page never reports in, the
+        // picture simply stays.
+        val frame = FrameLayout(this)
+        val still = ImageView(this).apply {
+            setImageResource(s.imageRes)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(420),
+            )
+        }
+        val web = WebView(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            alpha = 0f
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.blockNetworkLoads = true
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun height(cssPx: Int) {
+                    runOnUiThread {
+                        val want = dp(cssPx.coerceIn(120, 900))
+                        for (v in listOf<View>(this@apply, still)) {
+                            val lp = v.layoutParams
+                            if (lp != null && lp.height != want) {
+                                lp.height = want
+                                v.layoutParams = lp
+                            }
+                        }
+                    }
+                }
+
+                @JavascriptInterface
+                fun ready() {
+                    runOnUiThread {
+                        this@apply.animate().alpha(1f).setDuration(500).start()
+                        still.animate().alpha(0f).setDuration(500).start()
+                    }
+                }
+            }, "Howto")
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(420),
+            )
+            loadUrl("file:///android_asset/accessibility_howto/index.html")
+        }
+        frame.addView(still)
+        frame.addView(web)
+        howToWeb?.destroy()
+        howToWeb = web
+        outer.addView(frame)
+        return outer
+    }
+
+    private var howToWeb: WebView? = null
+
+    override fun onPause() {
+        super.onPause()
+        howToWeb?.apply { onPause(); pauseTimers() }
+    }
+
+    override fun onDestroy() {
+        howToWeb?.destroy()
+        howToWeb = null
+        super.onDestroy()
+    }
+
     private fun buildStepIllustration(s: PermStep): View {
+        if (s.howTo) return buildHowToIllustration(s)
         val card = FrameLayout(this)
 
         card.addView(ImageView(this).apply {

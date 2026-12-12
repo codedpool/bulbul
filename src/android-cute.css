@@ -1407,3 +1407,270 @@ html.platform-android .lm-row > .lm-actions .lm-btn,
 html.platform-android .lm-row > .lm-actions .lm-btn.primary { flex: 0 0 auto; }
 html.platform-android .lm-row > .lm-actions .lm-btn.primary { min-width: 132px; }
 html.platform-android .lm-pick-desc { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.45; }
+
+/* ── Setup wizard: the chick in the blank space ── */
+html.platform-android .onb-chick-slot {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  /* The gap above the action row. A soft clay pool under the chick so it sits
+     on something instead of floating. */
+  background: radial-gradient(ellipse 46% 16% at 50% 88%, rgba(94, 200, 192, 0.22), transparent 72%);
+}
+html.platform-android .onb-chick-slot img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: block;
+  max-height: calc(100% - 8px);
+  max-width: 62%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 14px rgba(40, 120, 115, 0.2));
+  animation: onb-chick-bob 4.8s ease-in-out infinite;
+}
+@keyframes onb-chick-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { html.platform-android .onb-chick-slot img { animation: none; } }
+
+/* The finish screen is already full, so the chick takes the place of the faint
+   tick circle and shares the heading's row. */
+html.platform-android .onb-done .onb-done-check { display: none; }
+html.platform-android .onb-done-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+html.platform-android .onb-done-head h2 { margin: 0; }
+html.platform-android .onb-done-chick { flex: none; width: 96px; height: auto; filter: drop-shadow(0 8px 10px rgba(40, 120, 115, 0.2)); }
+
+/* ── Setup wizard: the language step ──
+   Five rows with long descriptions never fit under the artwork, and the rows
+   at the bottom were clipped behind Back/Continue. The art is trimmed, the
+   descriptions are short, and the list is its own scroll area so every row
+   stays reachable on any screen height. */
+html.platform-android .onb-step-body .onb-hero-frame-plain { max-height: 14vh; }
+@media (max-height: 780px) { html.platform-android .onb-step-body .onb-hero-frame-plain { display: none; } }
+html.platform-android .onb-step-body .onb-lang-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html.platform-android .onb-step-body .onb-lang-list.onb-lang-list-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  max-width: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  gap: 8px;
+  padding: 2px 2px 16px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+}
+html.platform-android .onb-lang-list .onb-hotkey-row {
+  padding: 12px 14px;
+  border-radius: 18px;
+  gap: 12px;
+  align-items: center;
+}
+html.platform-android .onb-lang-list .onb-hotkey-label {
+  font-family: inherit;
+  font-size: 15.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+html.platform-android .onb-lang-list .onb-hotkey-detail { font-size: 12.5px; line-height: 1.4; }
+html.platform-android .onb-lang-list .onb-lang-suggested {
+  margin-left: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: baseline;
+}
+html.platform-android .onb-lang-list input[type="radio"] { width: 20px; height: 20px; margin: 0; }
+html.platform-android .onb-combo { width: 100%; margin-top: 8px; }
+html.platform-android .onb-combo-trigger {
+  min-height: 46px;
+  border-radius: 14px;
+  font-size: 15px;
+  padding: 0 14px;
+}
+
+/* The "Another language" list, as a bottom sheet */
+html.platform-android .onb-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(20, 30, 40, 0.42);
+  animation: onb-scrim-in 0.2s ease;
+}
+html.platform-android .onb-sheet {
+  width: 100%;
+  max-height: 70%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: 28px 28px 0 0;
+  padding: 8px 10px calc(var(--android-nav-inset, 24px) + 12px);
+  box-shadow: 0 -10px 30px rgba(20, 30, 40, 0.18);
+  animation: onb-sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html.platform-android .onb-sheet-grip { width: 40px; height: 4px; border-radius: 2px; margin: 4px auto 12px; background: var(--border-strong); opacity: 0.5; flex: none; }
+html.platform-android .onb-sheet-title {
+  flex: none;
+  padding: 0 12px 8px;
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 21px;
+  color: var(--text);
+}
+html.platform-android .onb-sheet-list { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+html.platform-android .onb-sheet-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+html.platform-android .onb-sheet-item.selected { background: rgba(94, 200, 192, 0.16); color: #1f7f76; font-weight: 700; }
+@keyframes onb-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes onb-sheet-up { from { transform: translateY(36px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  html.platform-android .onb-sheet, html.platform-android .onb-sheet-scrim { animation: none; }
+}
+
+/* ── Setup wizard: nothing gets clipped ──
+   Steps that can run taller than a small phone scroll inside their own body, so
+   the picture/video/box at the bottom is always reachable and Continue stays put. */
+html.platform-android .onb-step-body.onb-step-body-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-bottom: 6px;
+}
+html.platform-android .onb-step-body.onb-step-body-scroll::-webkit-scrollbar { display: none; }
+html.platform-android .onb-step-body-scroll > * { flex-shrink: 0; }
+
+/* Accessibility recap: the still picture first, then the animation fades in. */
+html.platform-android .onb-howto-frame {
+  position: relative;
+  width: 100%;
+  height: 430px;
+  border-radius: 22px;
+  overflow: hidden;
+}
+html.platform-android .onb-howto-still {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transition: opacity 0.6s ease;
+}
+html.platform-android .onb-howto-frame iframe {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+html.platform-android .onb-howto-frame.ready iframe { opacity: 1; }
+html.platform-android .onb-howto-frame.ready .onb-howto-still { opacity: 0; }
+
+/* ── Setup wizard: the key step ──
+   Headline, key field, the alternative, a small video and the privacy note all
+   fit under a phone-sized picture that gives up height first. */
+html.platform-android .onb-key-art {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 24vh;
+  display: flex;
+  justify-content: center;
+}
+html.platform-android .onb-key-art img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 18px;
+}
+@media (max-height: 700px) { html.platform-android .onb-key-art { display: none; } }
+html.platform-android .onb-step-body .onb-key-art { flex-shrink: 1; }
+html.platform-android .onb-step-body .onb-alt-method { margin: 0; font-size: 13.5px; line-height: 1.45; flex-shrink: 0; }
+html.platform-android .onb-step-body .onb-key-status { min-height: 0; margin: -4px 0 0; }
+html.platform-android .onb-step-body .onb-key-status:empty { display: none; }
+html.platform-android .onb-step-body .onb-video-block { flex-grow: 0; flex-shrink: 0; align-items: center; padding: 8px; gap: 12px; }
+html.platform-android .onb-video-frame { width: 128px; max-width: 128px; align-self: center; }
+html.platform-android .onb-video-caption { font-size: 14px; }
+html.platform-android .onb-video-desc { font-size: 12.5px; }
+html.platform-android .onb-groq-privacy { margin: 0; }
+
+/* ── Setup wizard: the finish screen ── */
+html.platform-android .onb-done { gap: 16px; padding-top: 0; padding-bottom: 0; }
+html.platform-android .onb-done .onb-step-body { gap: 16px; }
+html.platform-android .onb-done .onb-done-chick { width: 104px; }
+html.platform-android .onb-done .onb-lead { margin: 0; font-size: 15.5px; line-height: 1.45; }
+html.platform-android .onb-done .onb-tour-grid {
+  display: flex; flex-direction: column; gap: 0;
+  background: var(--fill, #fff); border: 1px solid var(--border); border-radius: 20px; overflow: hidden;
+}
+html.platform-android .onb-done .onb-tour-card {
+  background: none; border: 0; border-radius: 0; box-shadow: none;
+  padding: 12px 16px; gap: 2px;
+}
+html.platform-android .onb-done .onb-tour-card + .onb-tour-card { border-top: 1px solid var(--border); }
+html.platform-android .onb-done .onb-tour-title { font-size: 14.5px; }
+html.platform-android .onb-done .onb-tour-card p { margin: 0; font-size: 13px; line-height: 1.4; }
+html.platform-android .onb-done .onb-telemetry-row { margin: 0; padding: 12px 14px; gap: 12px; border-radius: 20px; max-width: none; }
+html.platform-android .onb-done .onb-telemetry-text .onb-muted { font-size: 12.5px; }
+
+/* ── Provider chooser opened from the setup wizard: a bottom sheet on a phone ── */
+html.platform-android .ps-overlay { align-items: flex-end; justify-content: stretch; }
+html.platform-android .ps-card {
+  width: 100%;
+  max-height: 92vh;
+  border-radius: 26px 26px 0 0;
+  border-width: 1px 0 0;
+  animation: onb-sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+html.platform-android .ps-head { padding: 16px 20px 0; }
+html.platform-android .ps-head h2 { font-size: 18px; }
+html.platform-android .ps-body { padding: 12px 20px 10px; overscroll-behavior: contain; }
+html.platform-android .ps-card .ps-flow { grid-template-columns: 1fr; gap: 22px; }
+html.platform-android .ps-card .ps-step-head h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: 21px;
+}
+html.platform-android .ps-card .ps-step-head p { font-size: 13px; }
+html.platform-android .ps-card .ps-seg { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 18px; }
+html.platform-android .ps-card .ps-seg:has(> :nth-child(4)) { grid-template-columns: repeat(2, 1fr); }
+html.platform-android .ps-card .ps-seg-btn { min-height: 42px; border-radius: 14px; font-size: 13px; white-space: nowrap; }
+html.platform-android .ps-card .ps-route { border-radius: 18px; padding: 14px; }
+html.platform-android .ps-card .ps-groq-line { flex-wrap: wrap; row-gap: 6px; }
+html.platform-android .ps-card .ps-foot {
+  gap: 10px;
+  padding: 12px 20px calc(var(--android-nav-inset, 24px) + 8px);
+}
+html.platform-android .ps-card .ps-foot button { flex: 1; min-height: 46px; border-radius: 999px; }
+html.platform-android .ps-card .ps-foot .ps-foot-err { flex: none; }
+html.platform-android .ps-card .ps-fallback .toggle-label,
+html.platform-android .ps-card .ps-fallback .toggle-hint { display: block; margin-left: 0; }
+html.platform-android .ps-card .ps-fallback .toggle-hint { margin-top: 3px; font-size: 12.5px; line-height: 1.45; }
+html.platform-android .ps-card .ps-fallback .ps-tag { display: inline-block; margin: 4px 0 0; }
