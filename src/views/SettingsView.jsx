@@ -710,9 +710,27 @@ const CLEANUP_DIFF = {
   ],
 };
 
+// The grammar switch only exists in Clean: Raw keeps what was said and Polished
+// already rewrites. With it on, the preview swaps to a sentence with real
+// grammar slips so the difference is visible.
+const GRAMMAR_SAID = "um so he don't know we was moving the meeting to Friday";
+const GRAMMAR_DIFF = [
+  ["cut", "Um, "],
+  ["keep", "So he "],
+  ["cut", "don\u2019t"],
+  ["add", "doesn\u2019t"],
+  ["keep", " know we "],
+  ["cut", "was"],
+  ["add", "were"],
+  ["keep", " moving the meeting to Friday."],
+];
+
 function GeneralDictation({ config, updateConfig }) {
   const mode = config.mode || "clean";
   const activeMode = MODES.find((m) => m.value === mode) || MODES[1];
+  const grammarOn = mode === "clean" && config.grammar_fix === true;
+  const diffSaid = grammarOn ? GRAMMAR_SAID : CLEANUP_SAID;
+  const diffRows = grammarOn ? GRAMMAR_DIFF : CLEANUP_DIFF[mode];
   return (
     <>
       <Group title="Dictation">
@@ -745,12 +763,20 @@ function GeneralDictation({ config, updateConfig }) {
           </div>
         </div>
         <div className="sk-diff" aria-live="polite">
-          <p className="sk-diff-said">You say <i>&ldquo;{CLEANUP_SAID}&rdquo;</i></p>
+          <p className="sk-diff-said">You say <i>&ldquo;{diffSaid}&rdquo;</i></p>
           <p className="sk-diff-text">
-            {CLEANUP_DIFF[mode].map(([k, t], n) => (k === "keep" ? t : <span key={n} className={k}>{t}</span>))}
+            {diffRows.map(([k, t], n) => (k === "keep" ? t : <span key={n} className={k}>{t}</span>))}
           </p>
         </div>
       </Row>
+      )}
+      {mode === "clean" && (
+        <ToggleRow
+          title="Fix grammar"
+          hint="Also correct plainly wrong grammar, in whichever language you speak. Each language is fixed by its own rules, so English stays English, Spanish stays Spanish and Hinglish stays Hinglish. It never translates, never finishes a sentence for you, and never changes what you meant."
+          checked={config.grammar_fix === true}
+          onChange={(v) => updateConfig({ ...config, grammar_fix: v })}
+        />
       )}
       <Row
         title="Language"

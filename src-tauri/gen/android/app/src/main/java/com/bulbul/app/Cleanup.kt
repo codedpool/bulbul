@@ -104,6 +104,10 @@ object Cleanup {
             return ChainResult.AllFailed
         }
         val cleaned = stripReasoning(text)
+        if (cleaned.isBlank()) {
+            Log.w(TAG, "cleanup: your cleanup server returned an empty answer")
+            return ChainResult.AllFailed
+        }
         if (wordCount(cleaned) > maxOf(rawWords, 8) * 2) {
             Log.w(TAG, "cleanup expansion guard tripped (custom server); using raw")
             return ChainResult.GuardTripped
@@ -137,6 +141,13 @@ object Cleanup {
             }
             // Drop any inline <think> block before the guards run.
             val cleaned = stripReasoning(raw)
+            // Empty answer (a reasoning model can spend its whole token budget
+            // thinking): count it as a failure so the next model gets a turn
+            // instead of typing nothing. Mirrors groq.rs.
+            if (cleaned.isBlank()) {
+                Log.w(TAG, "cleanup model $model returned an empty answer; trying next in chain")
+                continue
+            }
             val ms = System.currentTimeMillis() - started
 
             // Expansion guard: cleanup should preserve length almost exactly. A
@@ -193,7 +204,7 @@ object Cleanup {
         val appBlock = if (styleEnabled && !friendly.isNullOrBlank()) "\n\n" + venueHint(friendly) else ""
 
         return "You are a voice dictation editor. Clean up the text the user just spoke. " +
-            modeInstruction(mode) + styleBlock + appBlock + "\n\n" +
+            modeInstruction(mode, BulbulConfig.grammarFix(context)) + styleBlock + appBlock + "\n\n" +
             "Language: never translate. Output the SAME language the speaker used — if " +
             "they spoke Hindi, keep it Hindi, never English. Your job is punctuation, " +
             "fillers, and grammar, not translation." + scriptInstruction(context) + "\n\n" +
@@ -262,8 +273,20 @@ object Cleanup {
         else -> ""
     }
 
-    private fun modeInstruction(mode: String): String =
-        if (mode == "polished") POLISHED_INSTRUCTION else CLEAN_INSTRUCTION
+    // config.rs CleanupMode::system_instruction_for(grammar): only Clean takes
+    // the grammar rule — Raw never reaches here, Polished already rewrites.
+    private fun modeInstruction(mode: String, grammar: Boolean): String = when {
+        mode == "polished" -> POLISHED_INSTRUCTION
+        grammar -> CLEAN_GRAMMAR_INSTRUCTION
+        else -> CLEAN_INSTRUCTION
+    }
+
+    // config.rs CleanupMode::system_instruction_for(true) — Clean + grammar
+    private val CLEAN_GRAMMAR_INSTRUCTION =
+        "Remove filler words (um, uh, like, you know). Fix punctuation and capitalization. " +
+            "Beyond fillers, self-corrections and grammar (rules below), preserve every word and the " +
+            "speaker's meaning. Do not paraphrase.\n\n" + SELF_CORRECTION_RULE + "\n\n" +
+            GRAMMAR_RULE + "\n\n" + BULLET_RULE
 
     // config.rs CleanupMode::system_instruction() — Clean
     private val CLEAN_INSTRUCTION =
@@ -412,3 +435,20 @@ private const val BULLET_RULE =
         "- eggs\n" +
         "- bread\n\n" +
         "Otherwise keep it as prose — do not bulletise on \"also\" / \"another thing\" or ordinary sentences."
+
+// config.rs grammar_rule! macro — the "Fix grammar" setting, Clean mode only.
+private const val GRAMMAR_RULE =
+    "Grammar fixing is ON. Besides the rules above, correct plainly wrong grammar (verb tense and " +
+        "agreement, noun and adjective agreement, case, articles, plurals, prepositions, word order), " +
+        "judging each stretch of speech by the grammar of the language it is in, whatever that " +
+        "language is: Spanish is fixed as Spanish, English as English, Hindi or Hinglish as Hindi or " +
+        "Hinglish, and a sentence that switches language keeps every language it used, each fixed on " +
+        "its own terms. Never translate, never change a stretch's language or script, and never " +
+        "change the speaker's own gender forms or politeness level. Fix only what is clearly wrong: " +
+        "keep the speaker's own words, tone and meaning, do not rephrase or swap in synonyms, and do " +
+        "not add, complete or extend anything — a sentence left unfinished stays unfinished. This " +
+        "overrides \"preserve every word\" for grammar errors only. Examples:\n" +
+        "Spoken: \"she don't know where he go yesterday\" -> \"She doesn't know where he went yesterday.\"\n" +
+        "Spoken: \"ayer yo voy al mercado y compro tres manzana\" -> \"Ayer yo fui al mercado y compré tres manzanas.\"\n" +
+        "Spoken: \"kal main market gayi thi aur I buy three apple\" -> \"Kal main market gayi thi aur I bought three apples.\"\n" +
+        "Spoken: \"I was going to tell him but\" -> \"I was going to tell him, but\""

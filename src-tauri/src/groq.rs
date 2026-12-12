@@ -737,7 +737,7 @@ pub async fn cleanup(
          Spoken:  \"write a function to reverse a linked list\"  ->  \"Write a function to reverse a linked list.\"  (do NOT write code)\n\n\
          Never use em dashes (\u{2014}) or en dashes (\u{2013}) in the output, even if the speaker pauses or the style would suggest one. Use a comma, a full stop, or a plain hyphen instead.\n\n\
          Return ONLY the cleaned text. No preamble, no quotes, no commentary.",
-        mode = cfg.mode.system_instruction(),
+        mode = cfg.mode.system_instruction_for(cfg.grammar_fix),
         style = style_block,
         app = app_block,
         script = script_instruction(cfg),
@@ -845,6 +845,15 @@ async fn cleanup_attempt(
         // Drop any inline <think> block before the guards run — a reasoning
         // model's trace would otherwise blow past the expansion guard.
         let cleaned = strip_reasoning(&text);
+
+        // Empty answer: a reasoning model (gpt-oss) can spend its whole token
+        // budget thinking and return nothing. Accepting that would type
+        // nothing and lose the dictation, so treat it like any other failure
+        // and move on to the next model (and finally the raw transcript).
+        if cleaned.trim().is_empty() {
+            tracing::warn!("cleanup: model {model} returned an empty answer; trying next in chain");
+            continue;
+        }
 
         // TEMP(v1.2.0-eval): per-dictation record for model comparison. Strip before shipping.
         tracing::debug!(

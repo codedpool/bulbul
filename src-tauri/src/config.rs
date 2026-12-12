@@ -37,6 +37,21 @@ macro_rules! bullet_rule {
     };
 }
 
+// Grammar fixing for Clean mode (the "Fix grammar" setting; off by default).
+// Strictly per-language, for ANY language: each stretch is fixed by its own
+// language's grammar, and a sentence that switches language keeps every language.
+// It must never translate, never complete a half-said sentence and never change
+// the meaning. Raw skips it; Polished already rewrites. Mirrored in Cleanup.kt.
+macro_rules! grammar_rule {
+    () => {
+        "Grammar fixing is ON. Besides the rules above, correct plainly wrong grammar (verb tense and agreement, noun and adjective agreement, case, articles, plurals, prepositions, word order), judging each stretch of speech by the grammar of the language it is in, whatever that language is: Spanish is fixed as Spanish, English as English, Hindi or Hinglish as Hindi or Hinglish, and a sentence that switches language keeps every language it used, each fixed on its own terms. Never translate, never change a stretch's language or script, and never change the speaker's own gender forms or politeness level. Fix only what is clearly wrong: keep the speaker's own words, tone and meaning, do not rephrase or swap in synonyms, and do not add, complete or extend anything — a sentence left unfinished stays unfinished. This overrides \"preserve every word\" for grammar errors only. Examples:\n\
+         Spoken: \"she don't know where he go yesterday\" -> \"She doesn't know where he went yesterday.\"\n\
+         Spoken: \"ayer yo voy al mercado y compro tres manzana\" -> \"Ayer yo fui al mercado y compré tres manzanas.\"\n\
+         Spoken: \"kal main market gayi thi aur I buy three apple\" -> \"Kal main market gayi thi aur I bought three apples.\"\n\
+         Spoken: \"I was going to tell him but\" -> \"I was going to tell him, but\""
+    };
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum CleanupMode {
     #[serde(rename = "raw")]
@@ -59,6 +74,25 @@ impl CleanupMode {
             CleanupMode::Raw => "raw",
             CleanupMode::Clean => "clean",
             CleanupMode::Polished => "polished",
+        }
+    }
+
+    /// The mode's instruction, with the grammar rule added when `grammar` is
+    /// on. Only Clean takes it: Raw must keep what was said, and Polished
+    /// already rewrites for correctness.
+    pub fn system_instruction_for(&self, grammar: bool) -> &'static str {
+        match (self, grammar) {
+            (CleanupMode::Clean, true) => {
+                concat!(
+                    "Remove filler words (um, uh, like, you know). Fix punctuation and capitalization. Beyond fillers, self-corrections and grammar (rules below), preserve every word and the speaker's meaning. Do not paraphrase.\n\n",
+                    self_correction_rule!(),
+                    "\n\n",
+                    grammar_rule!(),
+                    "\n\n",
+                    bullet_rule!(),
+                )
+            }
+            _ => self.system_instruction(),
         }
     }
 
@@ -397,6 +431,12 @@ pub struct Config {
 
     #[serde(default = "default_personalize_cleanup")]
     pub personalize_cleanup: bool,
+
+    /// Clean mode only: also fix plainly wrong grammar, per language, without
+    /// translating or completing anything. Off by default so Clean keeps
+    /// meaning "fillers and punctuation".
+    #[serde(default)]
+    pub grammar_fix: bool,
 
     #[serde(default = "default_learn_corrections")]
     pub learn_corrections: bool,
@@ -829,6 +869,7 @@ impl Default for Config {
             style_other: default_style_other(),
             style_app_overrides: Vec::new(),
             personalize_cleanup: default_personalize_cleanup(),
+            grammar_fix: false,
             learn_corrections: default_learn_corrections(),
             copy_result_to_clipboard: default_copy_result_to_clipboard(),
             theme: default_theme(),
@@ -1070,7 +1111,7 @@ pub fn save(cfg: &Config) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{friendly_app_name, mapped_app_name, Config, LlmProvider, SttProvider};
+    use super::{friendly_app_name, mapped_app_name, CleanupMode, Config, LlmProvider, SttProvider};
 
     #[test]
     fn config_from_before_command_mode_gets_the_defaults() {
@@ -1253,5 +1294,41 @@ mod tests {
         // macOS unmapped bundle id has no .exe → returned as-is (this is the
         // `com.appname.xyz` the localizedName display path is meant to replace).
         assert_eq!(friendly_app_name("com.google.antigravity-ide"), "com.google.antigravity-ide");
+    }
+
+    #[test]
+    fn grammar_rule_reaches_only_clean_and_only_when_on() {
+        let marker = "Grammar fixing is ON";
+        assert!(CleanupMode::Clean.system_instruction_for(true).contains(marker));
+        // Off: byte-identical to the prompt Clean always had.
+        assert_eq!(
+            CleanupMode::Clean.system_instruction_for(false),
+            CleanupMode::Clean.system_instruction()
+        );
+        assert!(!CleanupMode::Clean.system_instruction().contains(marker));
+        // Polished already rewrites; Raw must keep what was said.
+        for m in [CleanupMode::Polished, CleanupMode::Raw] {
+            assert_eq!(m.system_instruction_for(true), m.system_instruction());
+        }
+    }
+
+    #[test]
+    fn grammar_rule_keeps_the_never_translate_and_never_complete_guards() {
+        let p = CleanupMode::Clean.system_instruction_for(true);
+        assert!(p.contains("Never translate"));
+        assert!(p.contains("do not add, complete or extend anything"));
+        assert!(p.contains("whatever that language is"));
+        assert!(p.contains("Hinglish"));
+        // The self-correction and bullet rules still ride along.
+        assert!(p.contains("Self-corrections:"));
+        assert!(p.contains("Bullet-list rule:"));
+    }
+
+    #[test]
+    fn grammar_fix_defaults_off_and_reads_back_when_absent() {
+        let cfg: Config = serde_json::from_str("{}").unwrap();
+        assert!(!cfg.grammar_fix);
+        let cfg: Config = serde_json::from_str("{\"grammar_fix\": true}").unwrap();
+        assert!(cfg.grammar_fix);
     }
 }

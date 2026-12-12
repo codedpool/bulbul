@@ -321,6 +321,11 @@ object BulbulConfig {
     fun personalizeCleanup(context: Context): Boolean =
         read(context)?.optBoolean("personalize_cleanup", false) ?: false
 
+    /// Clean mode only: also fix plainly wrong grammar, per language (Settings →
+    /// "Fix grammar"). Default OFF, matching config.rs.
+    fun grammarFix(context: Context): Boolean =
+        read(context)?.optBoolean("grammar_fix", false) ?: false
+
     /// Overlay bubble diameter in dp (Settings → Overlay). Clamped to a sane
     /// range so a stale/garbage value can't produce an invisible or
     /// screen-filling bubble.
