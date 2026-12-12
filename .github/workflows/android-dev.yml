@@ -110,7 +110,11 @@ jobs:
         run: |
           APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -path '*release*' | head -n1)
           if [ -z "$APK" ]; then echo "No APK produced"; exit 1; fi
-          OUT="bulbul-1.1.0-arm64-dev.apk"
+          # Name the file after the version this build really is, read from the
+          # same config the desktop installers take theirs from, so it can
+          # never drift back to an old number.
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          OUT="bulbul-${VER}-arm64-dev.apk"
           cp "$APK" "$OUT"
           echo "path=$OUT" >> "$GITHUB_OUTPUT"
           ls -la "$OUT"
