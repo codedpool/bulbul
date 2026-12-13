@@ -9,14 +9,14 @@ import { applyTheme } from "../theme.js";
 import Ico from "../components/Ico.jsx";
 import Combobox from "../components/Combobox.jsx";
 import MouseButtonRecorder from "../components/MouseButtonRecorder.jsx";
-import { PaneHeader, Group, Method, Tabs } from "../components/SettingsKit.jsx";
+import { PaneHeader, Group, Method, Tabs, InfoTip, closeOpenTip } from "../components/SettingsKit.jsx";
 import bulbulMark from "../assets/bulbul-mark.png";
 import { providerSummary } from "../provider.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo, DEFAULT_POLISH_HOTKEY } from "../hotkeyDefaults.js";
 import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
 import { LocalModelsPane } from "../components/LocalModels.jsx";
-import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THEME_FOLLOW_HINT, THIS_DEVICE, YOUR_DEVICE, PLAY_STORE_URL } from "../platform.js";
+import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THIS_DEVICE, YOUR_DEVICE, PLAY_STORE_URL } from "../platform.js";
 import PlayStoreIcon from "../components/PlayStoreIcon.jsx";
 import Mascot, { MobileBird } from "../components/Mascot.jsx";
 import SponsorView from "./SponsorView.jsx";
@@ -220,6 +220,8 @@ export default function SettingsView({
       if (recordingHotkeyFor) return;
       e.stopImmediatePropagation();
       e.preventDefault();
+      // An open info popover takes the Escape first.
+      if (closeOpenTip()) return;
       // With the unsaved-changes prompt open, Escape means "keep editing".
       if (leavingRef.current) setLeaving(null);
       else requestLeaveRef.current(onClose);
@@ -586,10 +588,7 @@ export default function SettingsView({
           <main className="settings-modal-pane" ref={paneRef}>
             {active === "general" && (
               <>
-                <PaneHeader
-                  title="General"
-                  lede="How Bulbul cleans up your words, how it looks, and how it starts."
-                />
+                <PaneHeader title="General" />
                 <Tabs
                   mascot="general"
                   label="General settings"
@@ -645,7 +644,6 @@ export default function SettingsView({
                 updateState={updateState}
                 onResetSetup={() => updateConfig({ ...config, onboarding_completed: false })}
                 onOpenFeedback={onOpenFeedback}
-                onOpenSponsor={() => requestLeave(() => setActive("sponsor"))}
                 stagedUpdate={stagedUpdate}
                 installUpdate={installUpdate}
                 installing={installing}
@@ -745,7 +743,11 @@ function GeneralDictation({ config, updateConfig }) {
           />
         </Row>
       ) : (
-      <Row title="Cleanup mode" hint={activeMode.hint.replace(/ Default\.$/, "")} stack>
+      <Row
+        title="Cleanup mode"
+        info="Raw types exactly what was heard, with nothing sent for cleanup. Clean removes fillers and fixes punctuation. Polished rewrites for clarity and keeps your intent."
+        stack
+      >
         <div className="sk-seg">
           <div className="segmented" role="radiogroup" aria-label="Cleanup mode">
             {MODES.map((m) => (
@@ -773,14 +775,16 @@ function GeneralDictation({ config, updateConfig }) {
       {mode === "clean" && (
         <ToggleRow
           title="Fix grammar"
-          hint="Also correct plainly wrong grammar, in whichever language you speak. Each language is fixed by its own rules, so English stays English, Spanish stays Spanish and Hinglish stays Hinglish. It never translates, never finishes a sentence for you, and never changes what you meant."
+          hint="Fixes plainly wrong grammar, in whichever language you speak."
+          info="Each language is fixed by its own rules, so English stays English, Spanish stays Spanish and Hinglish stays Hinglish. It never translates, never finishes a sentence for you, and never changes what you meant."
           checked={config.grammar_fix === true}
           onChange={(v) => updateConfig({ ...config, grammar_fix: v })}
         />
       )}
       <Row
         title="Language"
-        hint="Auto-detect handles English and Hinglish mid-sentence. Pick Hindi for Devanagari, or any other language you dictate in."
+        hint="Auto-detect handles English and Hinglish."
+        info="Auto-detect follows you mid-sentence. Pick Hindi for Devanagari, or any other language you dictate in."
         field
       >
         <Combobox
@@ -793,7 +797,6 @@ function GeneralDictation({ config, updateConfig }) {
       </Row>
       <ToggleRow
         title="All lowercase"
-        hint="Everything Bulbul types comes out in small letters, with no capitals."
         checked={!!config.lowercase_mode}
         onChange={(v) => updateConfig({ ...config, lowercase_mode: v })}
       />
@@ -816,7 +819,7 @@ function GeneralLook({ config, updateConfig }) {
           onChange={(v) => updateConfig({ ...config, command_mode_enabled: v })}
         />
       )}
-      <Row title="Appearance" hint={THEME_FOLLOW_HINT} field>
+      <Row title="Appearance" field>
         <div className="segmented">
           {THEMES.map((t) => (
             <button
@@ -836,20 +839,20 @@ function GeneralLook({ config, updateConfig }) {
       {IS_ANDROID ? (
         <ToggleRow
           title="Themed icons"
-          hint="Colourful clay icons instead of the plain line ones."
+          hint="Clay icons instead of plain line icons."
           checked={!config.plain_icons}
           onChange={(v) => updateConfig({ ...config, plain_icons: !v })}
         />
       ) : (
         <ToggleRow
           title="Themed icons"
-          hint="Colourful clay icons instead of the plain line ones."
+          hint="Clay icons instead of plain line icons."
           checked={!!config.themed_icons}
           onChange={(v) => updateConfig({ ...config, themed_icons: v })}
         />
       )}
       {!IS_ANDROID && (
-        <Row title="Pill position" hint="Halfway down the left or right edge, or centred along the bottom. You can also drag the pill there." stack>
+        <Row title="Pill position" hint="Click a spot, or drag the pill there." stack>
           <div className="sk-screen" role="radiogroup" aria-label="Pill position">
             {OVERLAY_POSITIONS.map((p) => (
               <button
@@ -870,7 +873,7 @@ function GeneralLook({ config, updateConfig }) {
       {!IS_ANDROID && (
         <Row
           title="Buttons on the pill"
-          hint="Shown beside the pill when you hover it. Turn off the ones you don't use."
+          hint="Shown beside the pill when you hover it."
           stack
         >
           <div className="sk-chips">
@@ -968,12 +971,9 @@ function PaneHotkeys({
   const holdKeys = formatHotkey(config.hotkey).join(" + ");
   return (
     <>
-      <PaneHeader
-        title="Hotkeys"
-        lede="Start dictating with a hotkey, one tap, or your mouse. Turn on whichever suits how you work."
-      />
+      <PaneHeader title="Hotkeys" />
       <Tabs
-        mascot="hotkeys"
+        mascot={(tab) => (tab === "start" ? "hotkeys-start" : "hotkeys-polish")}
         label="Hotkey settings"
         items={[
           {
@@ -995,14 +995,16 @@ function PaneHotkeys({
         <Method
           icon="tap"
           title="Tap to talk"
-          hint={`Tap ${holdKeys} once to start and again to stop. Easier for long dictation.`}
+          hint="Tap once to start, tap again to stop."
+          info={`Press ${holdKeys} once instead of holding it. Easier for long dictation.`}
           on={!!config.tap_to_talk}
           onToggle={(v) => updateConfig({ ...config, tap_to_talk: v })}
         />
         <Method
           icon="mouse"
           title="Mouse mode"
-          hint="Click a mouse button to start and click again to stop. Handy when your hands are on the mouse."
+          hint="Click a mouse button to start, click again to stop."
+          info="Handy when your hands are already on the mouse."
           on={!!config.mouse_mode}
           onToggle={(v) => updateConfig({ ...config, mouse_mode: v })}
         >
@@ -1025,8 +1027,7 @@ function PaneHotkeys({
           {config.mouse_mode && commandMouseError && <p className="err small" role="alert">{commandMouseError}</p>}
           {!mouseModeOk && config.mouse_mode && (
             <p className="err small" role="alert">
-              macOS is blocking Mouse mode — it needs permission to watch mouse
-              clicks.{" "}
+              macOS is blocking Mouse mode.{" "}
               <button
                 type="button"
                 className="text-btn"
@@ -1038,26 +1039,24 @@ function PaneHotkeys({
               >
                 Open System Settings
               </button>{" "}
-              and add Bulbul under Accessibility (and Input Monitoring, if listed).
-              It starts working within a few seconds — no restart needed.
+              and add Bulbul under Accessibility (and Input Monitoring, if listed). No restart needed.
             </p>
           )}
         </Method>
       </Group>
-      <p className="sk-note">
-        Transform shortcuts ({IS_MAC ? <><kbd>⌘1</kbd>…<kbd>⌘6</kbd></> : <><kbd>Alt+1</kbd>…<kbd>Alt+6</kbd></>}) rewrite selected text live. Set them up on the Transforms page.
-      </p>
               </>
             ),
           },
           {
-            id: "polish",
-            label: "Polish",
+            id: "more",
+            label: "Polish and command",
             node: (
-      <Group title="Polish dictation">
+              <>
+      <Group title="Polish dictation" titled>
         <Row
-          title="Hotkey"
-          hint="Hold to record. Let go and Bulbul transcribes with Polished mode, which rewrites for clarity before pasting."
+          title="Polish hotkey"
+          hint="Hold to speak. What you say is typed in Polished mode."
+          info="Polished mode rewrites for clarity before pasting, whatever cleanup mode you normally use."
           stack
         >
           <HotkeyControl
@@ -1069,22 +1068,17 @@ function PaneHotkeys({
           />
         </Row>
       </Group>
-            ),
-          },
-          {
-            id: "command",
-            label: "Command mode",
-            node: (
-      <Group title="Command mode">
+      <Group title="Command mode" titled>
         <ToggleRow
           title="Use command mode"
-          hint="Hold, say what you want, let go. With text selected it rewrites it; with nothing selected it writes at the cursor. Your instruction and any selected text go to your cleanup provider."
+          hint="Hold, say what you want, let go. Your words go to your cleanup provider."
+          info="With text selected it rewrites the selection. With nothing selected it writes at the cursor. The selected text and your instruction are sent to your cleanup provider."
           checked={config.command_mode_enabled !== false}
           onChange={(v) => updateConfig({ ...config, command_mode_enabled: v })}
         />
         {config.command_mode_enabled !== false && (
           <>
-            <Row title="Command hotkey" hint="Hold to speak a command. Let go to run it." stack>
+            <Row title="Command hotkey" stack>
               <HotkeyControl
                 combo={commandHotkeyOf(config)}
                 isRecording={recordingHotkeyFor === "command"}
@@ -1096,7 +1090,7 @@ function PaneHotkeys({
             </Row>
             <Row
               title="Command mouse button"
-              hint="Optional. Click to start a command, click again to run it. Pick a different button from Mouse mode's."
+              hint="Optional. Click to start a command, click again to run it."
               stack
             >
               <MouseButtonRecorder
@@ -1122,10 +1116,12 @@ function PaneHotkeys({
                   Remove
                 </button>
               )}
+              {commandMouseError && <p className="err small" role="alert">{commandMouseError}</p>}
             </Row>
           </>
         )}
       </Group>
+              </>
             ),
           },
         ]}
@@ -1265,13 +1261,12 @@ function PanePersonalization({ config, updateConfig }) {
       {!IS_ANDROID && (
         <div className="sk-hello" aria-live="polite">
           <p className="sk-hello-line">{hello}{name ? <>, <em>{name}</em></> : ""}</p>
-          <p className="sk-hello-sub">{name ? "This is how Bulbul greets you and signs your Compose drafts. It never leaves your computer." : "Add your first name and Bulbul will greet you with it. It never leaves your computer."}</p>
         </div>
       )}
     <Group title="About you">
       <Row
         title="Your name"
-        hint={`Used to greet you on the home page and sign Compose drafts. Stays on ${YOUR_DEVICE} — never sent anywhere.`}
+        hint={`Greets you and signs Compose drafts. Stays on ${YOUR_DEVICE}, never sent anywhere.`}
         field
       >
         <input
@@ -1288,7 +1283,8 @@ function PanePersonalization({ config, updateConfig }) {
       </Row>
       <ToggleRow
         title="Personalize cleanup from past dictations"
-        hint="Show the model recent examples from the same app. Adds ~150 tokens per dictation."
+        hint="Learns your style from recent dictations in the same app."
+        info="Shows the cleanup model a few recent examples from the same app. That adds about 150 tokens to each dictation."
         checked={config.personalize_cleanup === true}
         onChange={(v) => updateConfig({ ...config, personalize_cleanup: v })}
       />
@@ -1302,7 +1298,8 @@ function PanePersonalization({ config, updateConfig }) {
       )}
       <ToggleRow
         title="Learn from my corrections"
-        hint={`When you edit what Bulbul typed, it remembers and applies the same fix next time. Password fields are always skipped.${learned ? ` ${learned >= 100 ? "100+" : learned} learned so far.` : ""}`}
+        hint={`Remembers your edits and applies them next time.${learned ? ` ${learned >= 100 ? "100+" : learned} learned so far.` : ""}`}
+        info="When you edit what Bulbul typed, it applies the same fix next time. Password fields are always skipped."
         checked={config.learn_corrections !== false}
         onChange={(v) => updateConfig({ ...config, learn_corrections: v })}
       />
@@ -1316,7 +1313,7 @@ function PaneStartup({ config, updateConfig, autostart, onAutostartChange, autos
     <Group title="Startup and tray">
       <ToggleRow
         title={AUTOSTART_LABEL}
-        hint="Boots silently in the tray on login."
+        hint="Starts quietly in the tray when you log in."
         checked={autostart}
         onChange={onAutostartChange}
       />
@@ -1325,13 +1322,13 @@ function PaneStartup({ config, updateConfig, autostart, onAutostartChange, autos
       )}
       <ToggleRow
         title="Open this window when Bulbul starts"
-        hint="Off, and Bulbul starts quietly in the tray."
         checked={!!config.open_dashboard_on_launch}
         onChange={(v) => updateConfig({ ...config, open_dashboard_on_launch: v })}
       />
       <ToggleRow
         title="Hide tray icon"
-        hint={`Bulbul keeps running in the background and your hotkey still works. The pill only appears while you're dictating. ${RELAUNCH_HINT}`}
+        hint="Bulbul keeps running and your hotkey still works."
+        info={`The pill only appears while you're dictating. ${RELAUNCH_HINT}`}
         checked={!!config.hide_tray}
         onChange={(v) => onHideTrayChange?.(v)}
       />
@@ -1373,14 +1370,25 @@ function privacyNow(config, summary) {
       ? `${summary.transcription} transcribes what you say, then cleans up the text.`
       : `Transcription sends your audio to ${summary.transcription}. Cleanup sends the text it produces to ${summary.cleanup}.`;
   }
+  // What the route below doesn't show on its own: the cases where something
+  // leaves that you might not expect.
+  const extras = [];
   // Raw mode only skips cleanup of dictation; these still use the cleanup provider.
   if (rawMode && !providerOff) {
-    body = `${body} Command mode, Compose and Transforms still send their text to ${summary.cleanup} when you use them.`;
+    extras.push(`Command mode, Compose and Transforms still send their text to ${summary.cleanup} when you use them.`);
   }
   if (config.stt_provider !== "groq" && config.stt_cloud_fallback && hasKey) {
-    body = `${body} If transcription fails, your audio goes to Groq instead, because you turned that backup on.`.trim();
+    extras.push("If transcription fails, your audio goes to Groq instead, because you turned that backup on.");
   }
-  return { head, body, home: local && cleanupOff, cleanupOff, raw: rawMode && !providerOff };
+  const extra = extras.join(" ");
+  return {
+    head,
+    body: `${body}${extra ? ` ${extra}` : ""}`.trim(),
+    extra,
+    home: local && cleanupOff,
+    cleanupOff,
+    raw: rawMode && !providerOff,
+  };
 }
 
 function PanePrivacy({ config, updateConfig, onOpenProviders }) {
@@ -1462,7 +1470,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
   }
   return (
     <>
-      <PaneHeader title="Privacy" lede="What leaves your computer, and what doesn't." />
+      <PaneHeader title="Privacy" />
       <Tabs
         mascot="privacy"
         label="Privacy settings"
@@ -1474,7 +1482,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
               <Group title="Right now">
                 <div className="sk-now">
                   <p className={`sk-now-head ${now.home ? "home" : ""}`}>{now.head}</p>
-                  {now.body && <p className="sk-now-body">{now.body}</p>}
+                  {now.extra && <p className="sk-now-body">{now.extra}</p>}
                   {onOpenProviders && (
                     <div className="sk-actions sk-now-actions">
                       <button type="button" onClick={onOpenProviders}>Change providers</button>
@@ -1515,9 +1523,7 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
                   title="With Groq, the default"
                   hint={
                     <>
-                      Your audio and text go to Groq using your own key. Groq's docs say API data isn't retained or used for
-                      training by default, only brief troubleshooting logs (up to 30 days) that Zero Data Retention switches
-                      off. Policies can change.{" "}
+                      Your audio and text go to Groq, using your own key.{" "}
                       <a
                         href="https://groq.com/privacy-policy"
                         onClick={(e) => { e.preventDefault(); openUrl("https://groq.com/privacy-policy"); }}
@@ -1526,16 +1532,19 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
                       </a>
                     </>
                   }
+                  info="Groq's docs say API data isn't retained or used for training by default, only brief troubleshooting logs (up to 30 days) that Zero Data Retention switches off. Policies can change."
                   stack
                 />
                 <Row
                   title={`Fully on ${THIS_DEVICE}`}
-                  hint={`Choose an on-device model under Providers and your audio never leaves ${THIS_DEVICE}. Add a cleanup server on your own network and your text stays home too.`}
+                  hint={`Choose an on-device model under Providers and your audio never leaves ${THIS_DEVICE}.`}
+                  info="Add a cleanup server on your own network and your text stays home too."
                   stack
                 />
                 <Row
                   title="Your own server or another provider"
-                  hint="Your audio and text go only to the address you entered. Cleanup and command mode send your text, plus any text you've selected and your spoken instruction, to your cleanup provider. What it does with them follows its own privacy policy, not ours."
+                  hint="Your audio and text go only to the address you entered."
+                  info="Cleanup and command mode send your text, plus any text you've selected and your spoken instruction, to your cleanup provider. What it does with them follows its own privacy policy, not ours."
                   stack
                 />
               </Group>
@@ -1548,12 +1557,14 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
               <Group title="What we keep">
                 <Row
                   title="Nothing of what you say or type"
-                  hint={`Bulbul has no servers that receive your audio or text, so we never see or store them, whichever option you use. Recordings aren't saved. Your dictation history, dictionary and settings stay on ${THIS_DEVICE}.`}
+                  hint="Bulbul has no servers that receive your audio or text, and recordings aren't saved."
+                  info={`Your dictation history, dictionary and settings stay on ${THIS_DEVICE}.`}
                   stack
                 />
                 <ToggleRow
                   title="Share anonymous usage stats"
-                  hint="Counts, durations, error categories, mode and language, which transcription option you use, and download outcomes for on-device models. Never your transcripts, audio, dictionary, model files, folder names, or which app you're typing into. On by default."
+                  hint="Counts and error types only. Never your words, audio or apps."
+                  info="Counts, durations, error categories, mode and language, which transcription option you use, and download outcomes for on-device models. Never your transcripts, audio, dictionary, model files, folder names, or which app you're typing into. On by default."
                   checked={!!config.telemetry_enabled}
                   onChange={(v) => updateConfig({ ...config, telemetry_enabled: v })}
                 />
@@ -1614,7 +1625,7 @@ function PaneAboutAndroid({ checkUpdates, onResetSetup, onOpenFeedback, onOpenSp
   );
 }
 
-function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, onOpenSponsor, stagedUpdate, installUpdate, installing }) {
+function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, stagedUpdate, installUpdate, installing }) {
   const [copied, setCopied] = useState(false);
   const copyEmail = async () => {
     try {
@@ -1674,12 +1685,12 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, on
           IS_ANDROID
             ? "Play Store keeps Bulbul up to date."
             : ready
-              ? "Downloaded. It installs automatically next time Bulbul starts."
+              ? "Downloaded. Installs the next time Bulbul starts."
               : updateState.state === "error"
                 ? <span className="err">{updateState.message}</span>
                 : updateState.state === "uptodate" && updateState.message
                   ? updateState.message
-                  : "Bulbul checks GitHub releases on a schedule."
+                  : null
         }
       >
         {ready ? (
@@ -1696,20 +1707,17 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, on
           </button>
         )}
       </Row>
-      <Row title="Setup wizard" hint="Go through the first-run setup again.">
+      <Row title="Setup wizard">
         <button className="sk-help-btn" onClick={onResetSetup}>Re-run setup</button>
       </Row>
       {!IS_ANDROID && (
-        <Row title="Get Bulbul for Android" hint="Dictate on your phone too. Free on Google Play.">
+        <Row title="Get Bulbul for Android" hint="Dictate on your phone too.">
           <button className="sk-help-btn sk-play-btn" onClick={() => openUrl(PLAY_STORE_URL).catch(() => {})}>
             <PlayStoreIcon size={16} />
             <span>Google Play</span>
           </button>
         </Row>
       )}
-      <Row title="Sponsor" hint="Bulbul is free and open source. Sponsoring helps keep it going.">
-        <button className="sk-help-btn" onClick={onOpenSponsor || (() => openUrl("https://bulbultypes.xyz/sponsor"))}>Sponsor Bulbul</button>
-      </Row>
       </Group>
             ),
           },
@@ -1721,7 +1729,8 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, on
       {onOpenFeedback && (
         <Row
           title="Write to the developer"
-          hint="Ideas, problems, or just a hello. It goes straight to the person who makes Bulbul."
+          hint="Ideas, problems, or just a hello."
+          info="It goes straight to the person who makes Bulbul."
         >
           <button className="primary sk-help-btn" onClick={onOpenFeedback}>
             Write a message
@@ -1736,17 +1745,9 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, on
           {copied ? "Copied" : "Copy email"}
         </button>
       </Row>
-      <Row
-        title="Report a bug"
-        hint="Open an issue on GitHub with what happened and what you expected."
-      >
+      <Row title="Report a bug">
         <button className="sk-help-btn" onClick={() => openUrl("https://github.com/codedpool/bulbul/issues/new")}>
           Open GitHub
-        </button>
-      </Row>
-      <Row title="Website" hint="bulbultypes.xyz">
-        <button className="sk-help-btn" onClick={() => openUrl("https://bulbultypes.xyz")}>
-          Open website
         </button>
       </Row>
       </Group>
@@ -1763,21 +1764,27 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, on
 /// One row inside a pane. Title + hint on the left, the control on
 /// the right. `stack` flips it to two-row layout (control under the
 /// hint) for wider controls like the API key field.
-function Row({ title, hint, children, stack, field }) {
+function Row({ title, hint, info, children, stack, field }) {
+  // `info` is the detail behind the "i" beside the title. The phone has no
+  // hover, so there it runs on after the hint instead.
+  const hintText = IS_ANDROID && info ? <>{hint}{hint ? " " : ""}{info}</> : hint;
   return (
-    <div className={`setting-row ${stack ? "setting-row-stack" : ""} ${field ? "setting-row-field" : ""}`}>
+    <div className={`setting-row ${stack ? "setting-row-stack" : ""} ${field ? "setting-row-field" : ""} ${hintText ? "" : "setting-row-bare"}`}>
       <div className="setting-row-meta">
-        <div className="setting-row-title">{title}</div>
-        {hint && <div className="setting-row-hint">{hint}</div>}
+        <div className="setting-row-title">
+          {title}
+          {info && !IS_ANDROID && <InfoTip label={typeof title === "string" ? `More about ${title}` : undefined}>{info}</InfoTip>}
+        </div>
+        {hintText && <div className="setting-row-hint">{hintText}</div>}
       </div>
       <div className="setting-row-control">{children}</div>
     </div>
   );
 }
 
-function ToggleRow({ title, hint, checked, onChange }) {
+function ToggleRow({ title, hint, info, checked, onChange }) {
   return (
-    <Row title={title} hint={hint}>
+    <Row title={title} hint={hint} info={info}>
       <label className={`toggle ${checked ? "on" : ""}`}>
         <input
           type="checkbox"
@@ -1800,8 +1807,8 @@ function HotkeyControl({ combo, isRecording, error, onStart, onCancel }) {
           ) : (
             <span className="muted">
               {IS_LINUX
-                ? "Press a key combo with a regular key (e.g. Ctrl+Alt+Space) — modifier-only chords can't be bound on Wayland. Esc to cancel."
-                : "Press a key combo… Modifier-only chords (Ctrl+Win, Alt+Win) also work — just release the keys. Esc to cancel."}
+                ? "Press a combo that includes a regular key, like Ctrl+Alt+Space. Esc cancels."
+                : "Press your combo, then let go. Esc cancels."}
             </span>
           )
         ) : (

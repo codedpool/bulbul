@@ -15,6 +15,7 @@ import BrandIcon from "./BrandIcon.jsx";
 import "./ProviderSetup.css";
 import { useMascot } from "../mascot.js";
 import Ico from "./Ico.jsx";
+import { InfoTip } from "./SettingsKit.jsx";
 
 // Where the data goes is the real difference between the options, so every
 // one says it in plain words.
@@ -322,12 +323,17 @@ function useProviderDraft(config, updateConfig) {
 
 // One step of a dictation (transcription, then cleanup). In the Settings page
 // the steps hang off a rail, because the second really does follow the first.
-function Step({ id, title, lede, children }) {
+// On the desktop Settings page the title stands alone and any detail sits behind
+// an "i"; the setup dialog and the phone keep the one-line summary.
+function Step({ id, title, lede, info, compact, children }) {
   return (
     <section className="ps-step" aria-labelledby={id}>
       <header className="ps-step-head">
-        <h3 id={id}>{title}</h3>
-        <p>{lede}</p>
+        <h3 id={id}>
+          {title}
+          {compact && info && <InfoTip label={`More about ${title.toLowerCase()}`}>{info}</InfoTip>}
+        </h3>
+        {!compact && <p>{lede}</p>}
       </header>
       {children}
     </section>
@@ -387,7 +393,7 @@ function RoutePanel({ route, children, extra }) {
             the heading's row instead of taking two more lines of height. */}
         {children && where}
       </div>
-      {!children && <p className="ps-route-desc">{route.desc}</p>}
+      {!children && route.desc && <p className="ps-route-desc">{route.desc}</p>}
       {!children && where}
       {children}
       {extra}
@@ -487,6 +493,7 @@ function CloudFields({ idp, providers, provider, onProvider, v, onEdit, test, on
 
 function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
   const pane = variant === "pane";
+  const compact = pane && !IS_ANDROID;
   const { choice, stt, llmChoice, llm, fallback } = d;
   const noCleanup = llmChoice === "groq" && !d.hasGroqKey;
   const sttGroqKey = groq ? <GroqKey groq={groq} step="stt" /> : null;
@@ -632,7 +639,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
   const sttRoutes = [
     {
       value: "groq", label: "Groq", icon: "bolt", brand: "groq", title: "Groq", tag: "Default",
-      desc: d.hasGroqKey ? "Fast, and free with your own key. Using the key you've already added." : "Fast, and free with your own key. Add the key on the previous screen, or later in Settings under Providers.",
+      desc: "Fast, and free with your own key.",
       where: { icon: "cloud", text: "Audio is sent to Groq." },
     },
     {
@@ -654,7 +661,6 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
   const llmRoutes = [
     {
       value: "groq", label: "Groq", icon: "bolt", brand: "groq", title: "Groq", tag: "Default",
-      desc: "Uses your Groq key.",
       where: { icon: "cloud", text: "Your transcript text is sent to Groq." },
     },
     {
@@ -673,7 +679,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
 
   return (
     <div className={`ps-flow ${pane ? "ps-flow-pane" : ""}`}>
-      <Step id="ps-stt-title" title="Transcription" lede="Turns your voice into text.">
+      <Step id="ps-stt-title" title="Transcription" lede="Turns your voice into text." compact={compact}>
         <RouteTabs label="Transcription provider" value={choice} routes={sttRoutes} onChange={d.pickChoice} />
         <RoutePanel route={sttRoute} extra={choice === "groq" ? sttGroqKey : null}>
           {choice === "self" && sttForm}
@@ -689,9 +695,16 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
         {pane && fallbackToggle}
       </Step>
 
-      <Step id="ps-clean-title" title="Cleanup" lede="Punctuation, filler words and polish. Needs a language model.">
+      <Step
+        id="ps-clean-title"
+        title="Cleanup"
+        lede="Punctuation, filler words and polish. Needs a language model."
+        info="Punctuation, filler words and polish. Needs a language model."
+        compact={compact}
+      >
         <RouteTabs label="Cleanup provider" value={llmChoice} routes={llmRoutes} onChange={d.pickLlm} />
-        <RoutePanel route={llmRoute} extra={llmChoice === "groq" ? llmGroqKey : null}>
+        {/* One Groq key serves both steps, so it shows once, under Transcription. */}
+        <RoutePanel route={llmRoute} extra={llmChoice === "groq" && choice !== "groq" ? llmGroqKey : null}>
           {llmChoice === "self" && llmForm}
           {llmChoice === "cloud" && (
             <CloudFields
@@ -704,7 +717,7 @@ function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
         {!pane && fallbackToggle}
         {noCleanup && (
           <p className="ps-note ps-note-warn">
-            No cleanup service is set, so Bulbul will type your words exactly as you said them.
+            No cleanup set. Your words are typed as you said them.
           </p>
         )}
       </Step>
@@ -825,15 +838,21 @@ function GroqKey({ groq, step = "stt" }) {
               type="button"
               className="ps-link ps-link-quiet"
               disabled={!canRemove}
-              title={canRemove ? "" : "Transcription is set to Groq. Choose another way to transcribe, save, then remove the key."}
               onClick={removeKey}
             >
               Remove
             </button>
+            {!canRemove && !IS_ANDROID && (
+              <InfoTip label="Why the key can't be removed yet">
+                {step === "llm"
+                  ? "Transcription still uses this key. Choose another way to transcribe and save, then you can remove it."
+                  : "Transcription is set to Groq. Choose another way to transcribe and save, then you can remove the key."}
+              </InfoTip>
+            )}
           </span>
         )}
       </div>
-      {hasKey && !open && !canRemove && (
+      {hasKey && !open && !canRemove && IS_ANDROID && (
         <p className="ps-groq-note">
           {step === "llm"
             ? "Transcription still uses this key. Choose another way to transcribe and save, then you can remove it."
@@ -917,7 +936,7 @@ export function ProviderSetupPane({ config, updateConfig, guardRef, groq }) {
           </button>
           <div className="ps-sheet-title">
             <h3>Models on {THIS_DEVICE}</h3>
-            <p>Download once, then dictate offline. Audio never leaves {THIS_DEVICE}.</p>
+            <p>Download once, then dictate offline.</p>
           </div>
         </header>
         <LocalModelsPane

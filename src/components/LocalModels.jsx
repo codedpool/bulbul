@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { createPortal } from "react-dom";
 import Combobox from "./Combobox.jsx";
+import { InfoTip } from "./SettingsKit.jsx";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import {
   ENGINE_ID,
@@ -212,7 +213,8 @@ function IdleSetting({ config, updateConfig }) {
     <div className="lm-cell">
       <span className="lm-cell-title">Free memory</span>
       <span className="lm-cell-text">
-        Unloads the model when you haven't dictated for a while. The next dictation takes a few seconds to load it again.
+        Unloads the model when you haven't dictated for a while.
+        <InfoTip label="More about free memory">The next dictation takes a few seconds to load it again.</InfoTip>
       </span>
       <Combobox
         value={String(value)}
@@ -278,8 +280,7 @@ function AddCustomModel({ config, onAdd, startOpen = false, onCancel }) {
     <form className="lm-custom" onSubmit={submit}>
       <h4>Add your own model</h4>
       <p className="lm-engine-text">
-        For a folder of sherpa-onnx model files you've already downloaded. Bulbul can't verify files you add yourself, so
-        only use models from sources you trust.
+        A folder of sherpa-onnx model files you've downloaded. Bulbul can't verify them, so only use sources you trust.
       </p>
       <div className="lm-custom-row">
         <label htmlFor="lm-c-name">Name</label>
@@ -576,8 +577,10 @@ export function LocalModelsPane({ config, updateConfig, embedded = false, select
         !IS_ANDROID && <AddCustomModel config={config} onAdd={addCustom} />
       )}
       <p className="lm-note">
-        Your dictionary still applies after transcription. On-device models can't be steered toward your spellings
-        while they listen, the way Groq's can, so cleanup does that part.
+        Your dictionary still applies after transcription.
+        <InfoTip label="More about the dictionary">
+          On-device models can't be steered toward your spellings while they listen, the way Groq's can, so cleanup does that part.
+        </InfoTip>
       </p>
       <ConfirmDialog
         open={!!toDelete}
