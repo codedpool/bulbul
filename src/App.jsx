@@ -19,8 +19,9 @@ import { useFocusedInsert } from "./focusedInsert.js";
 import Mascot, { MobileBird } from "./components/Mascot.jsx";
 import bulbulMark from "./assets/bulbul-mark.png";
 import {
-  QuickCorner, QuickDial, QuickDock, QuickFloat, QuickIndex, QuickMagnify, QuickShelf, QuickTab, QuickTiles, QuickTitlebar,
-  VariantPicker, readVariant, saveVariant,
+  // QuickCorner, QuickDial, QuickDock, QuickFloat, QuickIndex, QuickMagnify, QuickShelf, QuickTiles, QuickTitlebar,
+  // VariantPicker, readVariant, saveVariant,
+  QuickTab,
 } from "./components/QuickSwitches.jsx";
 import modeStripBird from "./assets/mode-strip-bird.webp";
 import OnboardingWizard from "./onboarding/OnboardingWizard.jsx";
@@ -264,10 +265,13 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   // Preview of the quick-switch layouts (v1.3.1). Only dev builds show the
   // picker and honour the saved choice; everything else stays on "current".
-  const [qsPick, setQsPick] = useState(readVariant);
-  const showQsPicker = import.meta.env.DEV && !IS_ANDROID;
-  const qsVariant = showQsPicker ? qsPick : "current";
-  const pickQsVariant = (v) => { setQsPick(v); saveVariant(v); };
+  // Edge tab is the only quick-switch layout now; the layout picker and the other
+  // layouts are commented out (see QuickSwitches.jsx).
+  // const [qsPick, setQsPick] = useState(readVariant);
+  // const showQsPicker = import.meta.env.DEV && !IS_ANDROID;
+  // const qsVariant = showQsPicker ? qsPick : "current";
+  // const pickQsVariant = (v) => { setQsPick(v); saveVariant(v); };
+  const qsVariant = IS_ANDROID ? "none" : "tab";
   // Dev only: Ctrl+Shift+O opens the setup wizard as a throwaway preview. It
   // works on a copy of the config, so nothing it does touches the real one.
   const [onbPreview, setOnbPreview] = useState(null);
@@ -816,7 +820,8 @@ function App() {
           onToggleTheme={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
           onOpenFeedback={() => setFeedbackOpen(true)}
           onOpenSponsor={goSponsor}
-          quick={qsVariant === "titlebar" ? <QuickTitlebar items={quickItems} /> : qsVariant === "tiles" ? <QuickTiles items={quickItems} /> : null}
+          // quick={qsVariant === "titlebar" ? <QuickTitlebar items={quickItems} /> : qsVariant === "tiles" ? <QuickTiles items={quickItems} /> : null}
+          quick={null}
         />
         {IS_MAC && (
           <>
@@ -911,7 +916,8 @@ function App() {
         </div>
       </aside>
 
-      <div className={`main-col ${qsVariant === "shelf" ? "has-shelf" : ""} ${qsVariant === "dock" ? "has-dock" : ""} ${qsVariant === "float" ? "has-float" : ""} ${qsVariant === "tab" ? "has-tab" : ""} ${qsVariant === "index" ? "has-index" : ""} ${qsVariant === "magnify" ? "has-magnify" : ""} ${qsVariant === "corner" ? "has-corner" : ""} ${qsVariant === "dial" ? "has-dial" : ""}`}>
+      {/* <div className={`main-col ${qsVariant === "shelf" ? "has-shelf" : ""} ${qsVariant === "dock" ? "has-dock" : ""} ${qsVariant === "float" ? "has-float" : ""} ${qsVariant === "tab" ? "has-tab" : ""} ${qsVariant === "index" ? "has-index" : ""} ${qsVariant === "magnify" ? "has-magnify" : ""} ${qsVariant === "corner" ? "has-corner" : ""} ${qsVariant === "dial" ? "has-dial" : ""}`}> */}
+      <div className={`main-col ${qsVariant === "tab" ? "has-tab" : ""}`}>
       <main className="content">
         {IS_LINUX && <LinuxSupportBanner />}
         <HotkeyHealthBanner config={config} updateConfig={updateConfig} />
@@ -935,20 +941,20 @@ function App() {
         )}
         {mainView}
       </main>
-      {qsVariant === "shelf" && <QuickShelf items={quickItems} />}
-      {qsVariant === "float" && <QuickFloat items={quickItems} />}
+      {/* {qsVariant === "shelf" && <QuickShelf items={quickItems} />}
+      {qsVariant === "float" && <QuickFloat items={quickItems} />} */}
       {qsVariant === "tab" && <QuickTab items={quickItems} />}
-      {qsVariant === "index" && <QuickIndex items={quickItems} />}
+      {/* {qsVariant === "index" && <QuickIndex items={quickItems} />}
       {qsVariant === "magnify" && <QuickMagnify items={quickItems} />}
       {qsVariant === "corner" && <QuickCorner items={quickItems} />}
-      {qsVariant === "dial" && <QuickDial items={quickItems} />}
+      {qsVariant === "dial" && <QuickDial items={quickItems} />} */}
       </div>
-      {!IS_ANDROID && qsVariant === "current" && (
+      {/* {!IS_ANDROID && qsVariant === "current" && (
         <ModeStrip config={config} updateConfig={updateConfig} toggleHideTray={toggleHideTray} />
       )}
-      {!IS_ANDROID && qsVariant === "dock" && <QuickDock items={quickItems} />}
+      {!IS_ANDROID && qsVariant === "dock" && <QuickDock items={quickItems} />} */}
     </div>
-    {showQsPicker && <VariantPicker value={qsPick} onChange={pickQsVariant} />}
+    {/* {showQsPicker && <VariantPicker value={qsPick} onChange={pickQsVariant} />} */}
     <SettingsView
       open={settingsOpen}
       onClose={() => {

@@ -68,12 +68,15 @@
   flex: 1;
   min-height: 0;
 }
+/* [commented out: layouts other than Edge tab]
 .main-col.has-shelf > .content { margin-bottom: 4px; }
 /* The dock is 10px wider than the old strip; at the default window size the
-   four stat cards only just fit across, so the page gives that back. */
+   four stat cards only just fit across, so the page gives that back. * /
 .main-col.has-dock > .content { padding-left: 30px; padding-right: 30px; }
+*/
 
-/* ── Variant picker (preview only) ──────────────────────────────── */
+/* [commented out: layouts other than Edge tab]
+/* ── Variant picker (preview only) ──────────────────────────────── * /
 
 .qs-picker {
   position: fixed;
@@ -129,13 +132,13 @@
 .qs-picker-btn:hover { background: var(--fill); color: var(--text); }
 .qs-picker-btn.on { background: var(--accent-fill); color: var(--accent-text); font-weight: 600; }
 
-/* ── 1. Dock ────────────────────────────────────────────────────── */
+/* ── 1. Dock ────────────────────────────────────────────────────── * /
 
 .qs-dock {
   position: relative;
   flex: none;
   /* No wider than the strip it replaces: at the default window size the four
-     stat cards only just fit across, and a wider dock pushes one down. */
+     stat cards only just fit across, and a wider dock pushes one down. * /
   width: 44px;
   z-index: 6;
 }
@@ -150,7 +153,7 @@
   align-items: center;
 }
 /* The one playful thing: the bird perches on top of the dock, facing the
-   page. Its feet overlap the capsule's top edge by a few pixels. */
+   page. Its feet overlap the capsule's top edge by a few pixels. * /
 .qs-dock-bird {
   position: relative;
   z-index: 2;
@@ -251,7 +254,7 @@
 .qs-dock-tip-head em.on { color: var(--accent-text); font-weight: 600; }
 .qs-dock-tip-body { font-size: 12px; line-height: 1.4; color: var(--text-muted); }
 
-/* ── 2. Shelf ───────────────────────────────────────────────────── */
+/* ── 2. Shelf ───────────────────────────────────────────────────── * /
 
 .qs-shelf {
   flex: none;
@@ -309,7 +312,7 @@
 .qs-chip.quiet:hover { background: var(--fill); }
 .qs-chip.quiet.on { color: var(--text-2); }
 /* A narrower window drops the app group to icons and keeps the three
-   dictation switches fully labelled. */
+   dictation switches fully labelled. * /
 @media (max-width: 1180px) {
   .qs-chip.quiet .qs-chip-label,
   .qs-chip.quiet .qs-knob { display: none; }
@@ -320,7 +323,7 @@
   .qs-chip:not(.quiet) .qs-knob { display: none; }
 }
 
-/* ── 3. Titlebar ────────────────────────────────────────────────── */
+/* ── 3. Titlebar ────────────────────────────────────────────────── * /
 
 .qs-tb {
   position: relative;
@@ -366,7 +369,7 @@
 .qs-tb-btn .ico-img { width: 26px; height: 26px; margin: -3px; }
 .qs-tb-more { width: 22px; }
 .qs-tb-more.open { background: var(--fill-active); color: var(--text); }
-/* A small dot says an app-level switch is on while the popover is closed. */
+/* A small dot says an app-level switch is on while the popover is closed. * /
 .qs-tb-more.has-on { position: relative; }
 .qs-tb-more.has-on::after {
   content: "";
@@ -390,6 +393,7 @@
   border: 1px solid var(--border-strong);
   box-shadow: 0 14px 36px var(--shadow);
 }
+*/
 .qs-tb-pop-title {
   padding: 8px 10px 4px;
   font-size: 11.5px;
@@ -433,10 +437,11 @@
   overflow: hidden;
 }
 
-/* ── 4. Float ───────────────────────────────────────────────────── */
+/* [commented out: layouts other than Edge tab]
+/* ── 4. Float ───────────────────────────────────────────────────── * /
 
 .main-col.has-float { position: relative; }
-/* The pill hovers over the page, so the page keeps room under its last row. */
+/* The pill hovers over the page, so the page keeps room under its last row. * /
 .main-col.has-float > .content { padding-bottom: 72px; }
 .qs-float {
   position: absolute;
@@ -499,6 +504,7 @@
 }
 
 
+*/
 /* ── 7. Edge tab ────────────────────────────────────────────────── */
 
 .main-col.has-tab { position: relative; }
@@ -567,7 +573,8 @@
   .qs-tab-card .qs-row-tip { display: none; }
 }
 
-/* ── 8. Index tabs ──────────────────────────────────────────────── */
+/* [commented out: layouts other than Edge tab]
+/* ── 8. Index tabs ──────────────────────────────────────────────── * /
 
 .qs-ix {
   position: absolute;
@@ -602,7 +609,7 @@
 }
 .qs-ix-tab:hover { background: var(--fill-active); color: var(--text); }
 /* An index tab that is on is pulled out of the edge a little, like a tab
-   sticking out of a divider, and takes the teal fill. */
+   sticking out of a divider, and takes the teal fill. * /
 .qs-ix-tab.on {
   background: var(--accent-fill);
   border-color: var(--accent-border-strong);
@@ -640,7 +647,7 @@
 }
 .main-col.has-index { position: relative; }
 
-/* ── 9. Magnify: a running-app style dock along the bottom ──────── */
+/* ── 9. Magnify: a running-app style dock along the bottom ──────── * /
 
 .main-col.has-magnify { position: relative; }
 .main-col.has-magnify > .content { padding-bottom: 76px; }
@@ -694,7 +701,7 @@
 .qs-mg-btn:has(+ .qs-mg-btn:hover) { transform: translateY(-3px) scale(1.15); }
 .qs-mg-btn.on { color: var(--accent-text); }
 .qs-mg-btn.on .qs-mg-icon { background: var(--accent-fill); }
-/* The little dot under a dock icon: an app that is running. Here: a switch that is on. */
+/* The little dot under a dock icon: an app that is running. Here: a switch that is on. * /
 .qs-mg-dot {
   width: 4px;
   height: 4px;
@@ -723,7 +730,7 @@
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  /* The button is scaled while hovered, so the tip counter-scales to stay crisp. */
+  /* The button is scaled while hovered, so the tip counter-scales to stay crisp. * /
   transform: translateX(-50%) scale(0.78);
   transform-origin: 50% 100%;
   transition: opacity 120ms ease;
@@ -738,7 +745,7 @@
   .qs-mg-btn:hover, .qs-mg-btn:hover + .qs-mg-btn, .qs-mg-btn:has(+ .qs-mg-btn:hover) { transform: none; }
 }
 
-/* ── 10. Corner perch: a small capsule in the card's bottom-right ─ */
+/* ── 10. Corner perch: a small capsule in the card's bottom-right ─ * /
 
 .main-col.has-corner { position: relative; }
 .main-col.has-corner > .content { padding-bottom: 64px; }
@@ -772,7 +779,7 @@
 }
 .qs-corner-group { display: flex; align-items: center; gap: 4px; }
 .qs-corner-rule { width: 1px; height: 16px; margin: 0 2px; background: var(--border-strong); }
-/* The dock's hover card, flipped to open upward from the corner. */
+/* The dock's hover card, flipped to open upward from the corner. * /
 .qs-corner .qs-dock-tip {
   top: auto;
   bottom: calc(100% + 12px);
@@ -785,7 +792,7 @@
   .qs-corner-bird { display: none; }
 }
 
-/* ── 13. Speed dial: the bird opens a fan of switches ───────────── */
+/* ── 13. Speed dial: the bird opens a fan of switches ───────────── * /
 
 .main-col.has-dial { position: relative; }
 .main-col.has-dial > .content { padding-bottom: 76px; }
@@ -899,7 +906,7 @@
   .qs-dial-item, .qs-dial-fab { transition: none; }
 }
 
-/* ── 15. Quick settings flyout (title bar) ──────────────────────── */
+/* ── 15. Quick settings flyout (title bar) ──────────────────────── * /
 
 .qs-tl {
   position: relative;
@@ -977,3 +984,5 @@
 .qs-tl-tile.on { background: var(--accent-fill); border-color: var(--accent-border-strong); }
 .qs-tl-tile.on .qs-tl-icon { background: #5ec8c0; color: var(--on-accent); }
 .qs-tl-tile.on .qs-tl-state { color: var(--accent-text); font-weight: 600; }
+
+*/
