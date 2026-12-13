@@ -18,6 +18,10 @@ import SponsorView from "./views/SponsorView.jsx";
 import { useFocusedInsert } from "./focusedInsert.js";
 import Mascot, { MobileBird } from "./components/Mascot.jsx";
 import bulbulMark from "./assets/bulbul-mark.png";
+import {
+  QuickCorner, QuickDial, QuickDock, QuickFloat, QuickIndex, QuickMagnify, QuickShelf, QuickTab, QuickTiles, QuickTitlebar,
+  VariantPicker, readVariant, saveVariant,
+} from "./components/QuickSwitches.jsx";
 import modeStripBird from "./assets/mode-strip-bird.webp";
 import OnboardingWizard from "./onboarding/OnboardingWizard.jsx";
 import TooltipProvider from "./components/TooltipProvider.jsx";
@@ -258,6 +262,12 @@ function App() {
   const [feedbackOpen, setFeedbackOpen] = useState(false); // "Write to me" dialog
   const [status, setStatus] = useState({ state: "idle" });
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Preview of the quick-switch layouts (v1.3.1). Only dev builds show the
+  // picker and honour the saved choice; everything else stays on "current".
+  const [qsPick, setQsPick] = useState(readVariant);
+  const showQsPicker = import.meta.env.DEV && !IS_ANDROID;
+  const qsVariant = showQsPicker ? qsPick : "current";
+  const pickQsVariant = (v) => { setQsPick(v); saveVariant(v); };
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autostart, setAutostart] = useState(false);
   const [autostartError, setAutostartError] = useState("");
@@ -549,9 +559,17 @@ function App() {
     );
   }
 
+  const quickItems = buildQuickItems(config, updateConfig, toggleHideTray);
+
   const mainView = (
     <>
-      {section === "home" && <HomeView displayName={config.display_name} config={config} updateConfig={updateConfig} />}
+      {section === "home" && (
+        <HomeView
+          displayName={config.display_name}
+          config={config}
+          updateConfig={updateConfig}
+        />
+      )}
       {section === "dictionary" && <DictionaryView />}
       {section === "insights" && <InsightsView />}
       {section === "snippets" && <SnippetsView />}
@@ -725,6 +743,7 @@ function App() {
           onToggleTheme={() => setThemePref(resolvedTheme === "dark" ? "light" : "dark")}
           onOpenFeedback={() => setFeedbackOpen(true)}
           onOpenSponsor={goSponsor}
+          quick={qsVariant === "titlebar" ? <QuickTitlebar items={quickItems} /> : qsVariant === "tiles" ? <QuickTiles items={quickItems} /> : null}
         />
         {IS_MAC && (
           <>
@@ -819,6 +838,7 @@ function App() {
         </div>
       </aside>
 
+      <div className={`main-col ${qsVariant === "shelf" ? "has-shelf" : ""} ${qsVariant === "dock" ? "has-dock" : ""} ${qsVariant === "float" ? "has-float" : ""} ${qsVariant === "tab" ? "has-tab" : ""} ${qsVariant === "index" ? "has-index" : ""} ${qsVariant === "magnify" ? "has-magnify" : ""} ${qsVariant === "corner" ? "has-corner" : ""} ${qsVariant === "dial" ? "has-dial" : ""}`}>
       <main className="content">
         {IS_LINUX && <LinuxSupportBanner />}
         <HotkeyHealthBanner config={config} updateConfig={updateConfig} />
@@ -842,10 +862,20 @@ function App() {
         )}
         {mainView}
       </main>
-      {!IS_ANDROID && (
+      {qsVariant === "shelf" && <QuickShelf items={quickItems} />}
+      {qsVariant === "float" && <QuickFloat items={quickItems} />}
+      {qsVariant === "tab" && <QuickTab items={quickItems} />}
+      {qsVariant === "index" && <QuickIndex items={quickItems} />}
+      {qsVariant === "magnify" && <QuickMagnify items={quickItems} />}
+      {qsVariant === "corner" && <QuickCorner items={quickItems} />}
+      {qsVariant === "dial" && <QuickDial items={quickItems} />}
+      </div>
+      {!IS_ANDROID && qsVariant === "current" && (
         <ModeStrip config={config} updateConfig={updateConfig} toggleHideTray={toggleHideTray} />
       )}
+      {!IS_ANDROID && qsVariant === "dock" && <QuickDock items={quickItems} />}
     </div>
+    {showQsPicker && <VariantPicker value={qsPick} onChange={pickQsVariant} />}
     <SettingsView
       open={settingsOpen}
       onClose={() => {
@@ -886,6 +916,69 @@ function App() {
 // A slim strip down the right edge with the switches that used to sit at the
 // bottom of the sidebar. It shows icons only and opens on hover or keyboard
 // focus, never by itself.
+// The six quick switches, shared by every layout in QuickSwitches.jsx and by
+// the strip below. `group` is what the switch is about: "dictate" ones change
+// how dictating behaves and are the ones people reach for; "app" ones are set
+// once. `short` is the label for tight spots.
+function buildQuickItems(config, updateConfig, toggleHideTray) {
+  return [
+    {
+      id: "tap",
+      group: "dictate",
+      label: "Tap to talk",
+      short: "Tap to talk",
+      on: !!config.tap_to_talk,
+      tip: "Tap your hotkey once to start dictating, tap again to stop, instead of holding it down.",
+      set: (v) => updateConfig({ ...config, tap_to_talk: v }),
+    },
+    {
+      id: "mouse",
+      group: "dictate",
+      label: "Mouse mode",
+      short: "Mouse mode",
+      on: !!config.mouse_mode,
+      tip: "Click your chosen mouse button to start dictating, click again to stop. Change the button in Settings, Hotkeys.",
+      set: (v) => updateConfig({ ...config, mouse_mode: v }),
+    },
+    {
+      id: "lower",
+      group: "dictate",
+      label: "All lowercase",
+      short: "Lowercase",
+      on: !!config.lowercase_mode,
+      tip: "Everything Bulbul types comes out in small letters, with no capitals.",
+      set: (v) => updateConfig({ ...config, lowercase_mode: v }),
+    },
+    {
+      id: "window",
+      group: "app",
+      label: "Open at startup",
+      short: "At startup",
+      on: !!config.open_dashboard_on_launch,
+      tip: "On: this window opens when Bulbul starts. Off: Bulbul starts quietly in the tray.",
+      set: (v) => updateConfig({ ...config, open_dashboard_on_launch: v }),
+    },
+    {
+      id: "tray",
+      group: "app",
+      label: "Hide tray icon",
+      short: "Hide tray",
+      on: !!config.hide_tray,
+      tip: `On: the tray icon disappears. Bulbul keeps running and the pill still shows while you dictate. ${RELAUNCH_HINT}`,
+      set: (v) => toggleHideTray(v),
+    },
+    {
+      id: "icons",
+      group: "app",
+      label: "Themed icons",
+      short: "Clay icons",
+      on: !!config.themed_icons,
+      tip: "On: the app uses the colourful clay icon set instead of the plain line icons.",
+      set: (v) => updateConfig({ ...config, themed_icons: v }),
+    },
+  ].map((it) => ({ ...it, icon: ICONS[it.id] }));
+}
+
 function ModeStrip({ config, updateConfig, toggleHideTray }) {
   // Open/close is state with a short delay each way, not :hover. A graze of
   // the edge no longer toggles the panel, and moving between buttons never
@@ -896,50 +989,7 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
   const closeSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 300); };
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const items = [
-    {
-      id: "tap",
-      label: "Tap to talk",
-      on: !!config.tap_to_talk,
-      tip: "Tap your hotkey once to start dictating, tap again to stop, instead of holding it down.",
-      set: (v) => updateConfig({ ...config, tap_to_talk: v }),
-    },
-    {
-      id: "mouse",
-      label: "Mouse mode",
-      on: !!config.mouse_mode,
-      tip: "Click your chosen mouse button to start dictating, click again to stop. Change the button in Settings, Hotkeys.",
-      set: (v) => updateConfig({ ...config, mouse_mode: v }),
-    },
-    {
-      id: "lower",
-      label: "All lowercase",
-      on: !!config.lowercase_mode,
-      tip: "Everything Bulbul types comes out in small letters, with no capitals.",
-      set: (v) => updateConfig({ ...config, lowercase_mode: v }),
-    },
-    {
-      id: "window",
-      label: "Open at startup",
-      on: !!config.open_dashboard_on_launch,
-      tip: "On: this window opens when Bulbul starts. Off: Bulbul starts quietly in the tray.",
-      set: (v) => updateConfig({ ...config, open_dashboard_on_launch: v }),
-    },
-    {
-      id: "tray",
-      label: "Hide tray icon",
-      on: !!config.hide_tray,
-      tip: `On: the tray icon disappears. Bulbul keeps running and the pill still shows while you dictate. ${RELAUNCH_HINT}`,
-      set: (v) => toggleHideTray(v),
-    },
-    {
-      id: "icons",
-      label: "Themed icons",
-      on: !!config.themed_icons,
-      tip: "On: the app uses the colourful clay icon set instead of the plain line icons.",
-      set: (v) => updateConfig({ ...config, themed_icons: v }),
-    },
-  ];
+  const items = buildQuickItems(config, updateConfig, toggleHideTray);
 
   return (
     <aside className={`mode-strip ${open ? "open" : ""}`} aria-label="Quick switches">
@@ -972,7 +1022,7 @@ function ModeStrip({ config, updateConfig, toggleHideTray }) {
   );
 }
 
-function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, onOpenFeedback, onOpenSponsor }) {
+function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, onOpenFeedback, onOpenSponsor, quick }) {
   const [isMaximized, setIsMaximized] = useState(false);
   const win = getCurrentWindow();
 
@@ -1013,6 +1063,7 @@ function TitleBar({ sidebarOpen, onToggleSidebar, resolvedTheme, onToggleTheme, 
       </div>
       <div className="titlebar-spacer" data-tauri-drag-region />
       <div className="titlebar-controls">
+        {quick}
         {!IS_MAC && (
           <button
             className="sponsor-pill tb-sponsor"
