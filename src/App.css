@@ -4163,6 +4163,17 @@ html.platform-android .m-settings-section-body .setting-row {
 html.platform-android .m-settings-section-body .setting-row-control {
   width: 100%;
 }
+/* A switch sits beside its words, the way a phone's own settings do, instead
+   of on a line of its own. */
+html.platform-android .m-settings-section-body .setting-row.setting-row-toggle {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+html.platform-android .m-settings-section-body .setting-row-toggle .setting-row-control {
+  width: auto;
+}
 /* Dropdowns (cleanup mode, language) fill the row so long options like
    "Auto-detect (English-leaning)" aren't clipped. !important beats the
    Combobox's inline width style. */

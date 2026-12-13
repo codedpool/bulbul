@@ -324,7 +324,7 @@ function useProviderDraft(config, updateConfig) {
 // One step of a dictation (transcription, then cleanup). In the Settings page
 // the steps hang off a rail, because the second really does follow the first.
 // On the desktop Settings page the title stands alone and any detail sits behind
-// an "i"; the setup dialog and the phone keep the one-line summary.
+// an "i"; the setup dialog keeps the one-line summary.
 function Step({ id, title, lede, info, compact, children }) {
   return (
     <section className="ps-step" aria-labelledby={id}>
@@ -493,7 +493,7 @@ function CloudFields({ idp, providers, provider, onProvider, v, onEdit, test, on
 
 function ProviderForm({ d, variant, onManage, onAddOwn, groq }) {
   const pane = variant === "pane";
-  const compact = pane && !IS_ANDROID;
+  const compact = pane;
   const { choice, stt, llmChoice, llm, fallback } = d;
   const noCleanup = llmChoice === "groq" && !d.hasGroqKey;
   const sttGroqKey = groq ? <GroqKey groq={groq} step="stt" /> : null;
@@ -842,7 +842,7 @@ function GroqKey({ groq, step = "stt" }) {
             >
               Remove
             </button>
-            {!canRemove && !IS_ANDROID && (
+            {!canRemove && (
               <InfoTip label="Why the key can't be removed yet">
                 {step === "llm"
                   ? "Transcription still uses this key. Choose another way to transcribe and save, then you can remove it."
@@ -852,13 +852,6 @@ function GroqKey({ groq, step = "stt" }) {
           </span>
         )}
       </div>
-      {hasKey && !open && !canRemove && IS_ANDROID && (
-        <p className="ps-groq-note">
-          {step === "llm"
-            ? "Transcription still uses this key. Choose another way to transcribe and save, then you can remove it."
-            : "Transcription is set to Groq. Choose another way to transcribe and save, then you can remove the key."}
-        </p>
-      )}
       {open && (
         <div className="ps-groq-edit">
           <input

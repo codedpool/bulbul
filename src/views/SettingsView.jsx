@@ -109,10 +109,10 @@ const M_BIRD = {
 
 const M_SECTIONS = [
   { id: "general", label: "General", hint: "Cleanup mode, language, appearance" },
-  { id: "providers", label: "Providers", hint: "Groq, other clouds, your own server, models on this phone" },
-  { id: "overlay", label: "Overlay", hint: "Dictation bubble opacity and size" },
-  { id: "personalization", label: "Personalization", hint: "Your name and cleanup preferences" },
-  { id: "privacy", label: "Privacy", hint: "Anonymous usage stats" },
+  { id: "providers", label: "Providers", hint: "How your voice becomes text" },
+  { id: "overlay", label: "Overlay", hint: "Bubble opacity, size and snooze" },
+  { id: "personalization", label: "Personalization", hint: "Your name and what Bulbul learns" },
+  { id: "privacy", label: "Privacy", hint: "Where your data goes" },
   { id: "about", label: "About", hint: "Updates, help, and version" },
 ];
 
@@ -814,7 +814,8 @@ function GeneralLook({ config, updateConfig }) {
       {IS_ANDROID && (
         <ToggleRow
           title="Command mode"
-          hint="Double-tap the bubble, say what you want, then tap once to run it. With text selected it rewrites the selection (“make this friendlier”, “translate to Hindi”). With nothing selected it writes what you ask at the cursor. Needs your Groq key; the selected text and your instruction go to Groq."
+          hint="Double-tap the bubble, say what you want, tap once to run it."
+          info="With text selected it rewrites the selection (“make this friendlier”, “translate to Hindi”). With nothing selected it writes what you ask at the cursor. Needs your Groq key. The selected text and your instruction go to Groq."
           checked={config.command_mode_enabled !== false}
           onChange={(v) => updateConfig({ ...config, command_mode_enabled: v })}
         />
@@ -1166,7 +1167,7 @@ function PaneOverlay({ config, updateConfig }) {
     <>
       <Row
         title="Bubble opacity"
-        hint="How see-through the floating dictation bubble is."
+        info="Changes take effect the next time the bubble appears."
         stack
       >
         <div className="settings-slider">
@@ -1184,7 +1185,7 @@ function PaneOverlay({ config, updateConfig }) {
           <span className="settings-slider-val">{opacityPct}%</span>
         </div>
       </Row>
-      <Row title="Bubble size" hint="Diameter of the floating dictation bubble." stack>
+      <Row title="Bubble size" stack>
         <div className="settings-slider">
           <input
             type="range"
@@ -1200,7 +1201,7 @@ function PaneOverlay({ config, updateConfig }) {
       </Row>
       <Row
         title="Snooze duration"
-        hint="Drag the bubble down onto the snooze circle to hide it for this long."
+        hint="Drag the bubble onto the snooze circle to hide it."
         stack
       >
         <div className="settings-segment">
@@ -1218,7 +1219,6 @@ function PaneOverlay({ config, updateConfig }) {
       </Row>
       <Row
         title="Overlay status"
-        hint="Resume the bubble immediately instead of waiting for a snooze to end."
         stack
       >
         <div className="settings-resume">
@@ -1240,9 +1240,6 @@ function PaneOverlay({ config, updateConfig }) {
           </button>
         </div>
       </Row>
-      <p className="muted small settings-note">
-        Changes take effect the next time the bubble appears.
-      </p>
     </>
   );
 }
@@ -1291,7 +1288,8 @@ function PanePersonalization({ config, updateConfig }) {
       {IS_ANDROID && (
         <ToggleRow
           title="Also copy to clipboard"
-          hint="Every dictation is copied too, so it is one paste away if it landed in the wrong place. It replaces whatever you had copied."
+          hint="Keeps a copy of every dictation, one paste away."
+          info="Handy if it landed in the wrong place. It replaces whatever you had copied."
           checked={config.copy_result_to_clipboard === true}
           onChange={(v) => updateConfig({ ...config, copy_result_to_clipboard: v })}
         />
@@ -1430,8 +1428,8 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
           <button type="button" className="m-privacy-change" onClick={onOpenProviders}>Change providers</button>
         )}
         <p className="m-privacy-keep">
-          <strong>We keep nothing.</strong> Bulbul has no servers that receive your audio or text. Recordings aren't
-          saved, and your history, dictionary and settings stay on {THIS_DEVICE}.
+          <strong>We keep nothing.</strong> Bulbul has no servers that receive your audio or text, and recordings
+          aren't saved.
         </p>
         <div className="m-privacy-stats">
           <ToggleRow
@@ -1462,6 +1460,9 @@ function PanePrivacy({ config, updateConfig, onOpenProviders }) {
             <p>
               <strong>Your own server or another provider.</strong> Your audio and text go only to the address you
               entered, and what it does with them follows its own privacy policy, not ours.
+            </p>
+            <p>
+              <strong>On {THIS_DEVICE}.</strong> Your dictation history, dictionary and settings never leave it.
             </p>
           </div>
         </details>
@@ -1590,13 +1591,13 @@ function PaneAboutAndroid({ checkUpdates, onResetSetup, onOpenFeedback, onOpenSp
     } catch {}
   };
   const rows = [
-    onOpenFeedback && { icon: "bubble", title: "Write to the developer", hint: "Ideas, problems, or just a hello", onClick: onOpenFeedback, lead: true },
+    onOpenFeedback && { icon: "bubble", title: "Write to the developer", hint: "Ideas, problems, or a hello", onClick: onOpenFeedback, lead: true },
     { icon: "heart-filled", title: "Sponsor Bulbul", hint: "Free and open source", onClick: onOpenSponsor || (() => openUrl("https://bulbultypes.xyz/sponsor")) },
-    { icon: "info", title: "Report a bug", hint: "Open an issue on GitHub", onClick: () => openUrl("https://github.com/codedpool/bulbul/issues/new") },
+    { icon: "info", title: "Report a bug", hint: "On GitHub", onClick: () => openUrl("https://github.com/codedpool/bulbul/issues/new") },
     { icon: "copy", title: copied ? "Copied" : "Copy support email", hint: "support@bulbultypes.xyz", onClick: copyEmail },
     { icon: "external", title: "Website", hint: "bulbultypes.xyz", onClick: () => openUrl("https://bulbultypes.xyz") },
-    { node: <PlayStoreIcon size={26} />, title: "Google Play", hint: "Updates and reviews live on Play", onClick: checkUpdates },
-    { icon: "refresh", title: "Run setup again", hint: "Walk through the first-run steps", onClick: onResetSetup },
+    { node: <PlayStoreIcon size={26} />, title: "Google Play", hint: "Updates and reviews", onClick: checkUpdates },
+    { icon: "refresh", title: "Run setup again", hint: "Replay the first-run steps", onClick: onResetSetup },
   ].filter(Boolean);
   return (
     <div className="m-about">
@@ -1764,16 +1765,16 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, st
 /// One row inside a pane. Title + hint on the left, the control on
 /// the right. `stack` flips it to two-row layout (control under the
 /// hint) for wider controls like the API key field.
-function Row({ title, hint, info, children, stack, field }) {
-  // `info` is the detail behind the "i" beside the title. The phone has no
-  // hover, so there it runs on after the hint instead.
-  const hintText = IS_ANDROID && info ? <>{hint}{hint ? " " : ""}{info}</> : hint;
+function Row({ title, hint, info, children, stack, field, toggle }) {
+  // `info` is the detail behind the "i" beside the title: hover on desktop,
+  // tap on the phone.
+  const hintText = hint;
   return (
-    <div className={`setting-row ${stack ? "setting-row-stack" : ""} ${field ? "setting-row-field" : ""} ${hintText ? "" : "setting-row-bare"}`}>
+    <div className={`setting-row ${stack ? "setting-row-stack" : ""} ${field ? "setting-row-field" : ""} ${toggle ? "setting-row-toggle" : ""} ${hintText ? "" : "setting-row-bare"}`}>
       <div className="setting-row-meta">
         <div className="setting-row-title">
           {title}
-          {info && !IS_ANDROID && <InfoTip label={typeof title === "string" ? `More about ${title}` : undefined}>{info}</InfoTip>}
+          {info && <InfoTip label={typeof title === "string" ? `More about ${title}` : undefined}>{info}</InfoTip>}
         </div>
         {hintText && <div className="setting-row-hint">{hintText}</div>}
       </div>
@@ -1784,7 +1785,7 @@ function Row({ title, hint, info, children, stack, field }) {
 
 function ToggleRow({ title, hint, info, checked, onChange }) {
   return (
-    <Row title={title} hint={hint} info={info}>
+    <Row title={title} hint={hint} info={info} toggle>
       <label className={`toggle ${checked ? "on" : ""}`}>
         <input
           type="checkbox"

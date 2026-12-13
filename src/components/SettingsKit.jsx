@@ -40,8 +40,8 @@ export function Group({ title, lede, children }) {
 // A small "i" beside a title. The row says what it does in one line; whoever
 // wants the detail hovers (or tabs to, or clicks) the icon and reads it in a
 // popover. Click pins it open, which is how you reach a link inside it. Esc
-// closes it, and only one is ever open. The phone has no hover, so there the
-// same words simply run on inline.
+// closes it, and only one is ever open. The phone has no hover, so there a tap
+// opens it, and a tap anywhere else closes it.
 let closeCurrentTip = null;
 
 // Settings' own Escape handler asks this first: if a tip is open, Esc closes
@@ -55,7 +55,6 @@ export function closeOpenTip() {
 }
 
 export function InfoTip({ children, label = "More about this" }) {
-  if (IS_ANDROID) return <> {children}</>;
   return <InfoTipPopover label={label}>{children}</InfoTipPopover>;
 }
 

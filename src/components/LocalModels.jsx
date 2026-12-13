@@ -481,7 +481,7 @@ export function LocalModelsPane({ config, updateConfig, embedded = false, select
       {!embedded && (
       <p className="lm-lede">
         {IS_ANDROID
-          ? "Download a speech model once and Bulbul can turn your voice into text on this phone, without the internet. Your audio never leaves the phone. Cleanup is a separate step and still uses your Groq key."
+          ? "Download a speech model once and dictate on this phone without the internet. Your audio never leaves the phone."
           : `Download a speech model once and Bulbul can turn your voice into text without the internet. Your audio never leaves ${THIS_DEVICE}. Cleanup is a separate step and still needs a language model, set under Providers.`}
       </p>
       )}
