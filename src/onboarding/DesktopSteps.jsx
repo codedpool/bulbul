@@ -18,7 +18,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { applyTheme } from "../theme.js";
 import { canTranscribe, providerSummary } from "../provider.js";
 import ProviderSetupModal from "../components/ProviderSetup.jsx";
-import { IS_LINUX, IS_MAC, IS_WINDOWS, THIS_DEVICE } from "../platform.js";
+import { IS_ANDROID, IS_LINUX, IS_MAC, IS_WINDOWS, THIS_DEVICE } from "../platform.js";
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
@@ -65,7 +65,7 @@ import "./onboarding-v2.css";
 const ICON_PACK = import.meta.glob("../assets/icons/*.webp", { eager: true, import: "default" });
 const iconUrl = (name) => ICON_PACK[`../assets/icons/${name}.webp`];
 
-function Ico3d({ name, className = "" }) {
+export function Ico3d({ name, className = "" }) {
   const src = iconUrl(name);
   if (!src) return null;
   return <img className={className} src={src} alt="" aria-hidden draggable={false} />;
@@ -75,7 +75,7 @@ function Ico3d({ name, className = "" }) {
 // three themed icons orbiting at fixed spots. The art box has one fixed size and
 // position on every step, so nothing moves or grows when the step or the
 // selection changes. `children` are overlays (bubble, keys).
-function Art({ art, variant, floats = [], children }) {
+export function Art({ art, variant, floats = [], children }) {
   return (
     <section className={`ob-art ob-art-${variant}`}>
       <span className="ob-halo" aria-hidden />
@@ -119,7 +119,7 @@ function Row({ on, onSelect, children, end }) {
   );
 }
 
-function Nav({ onBack, onNext, nextLabel = "Continue", nextDisabled = false, onSkip, note }) {
+export function Nav({ onBack, onNext, nextLabel = "Continue", nextDisabled = false, onSkip, note }) {
   return (
     <nav className="ob-nav">
       {onBack ? (
@@ -613,7 +613,7 @@ export function DesktopApiKey({ config, updateConfig, onBack, onNext }) {
       <Nav
         onBack={onBack}
         onNext={onNext}
-        nextDisabled={keyState !== "valid" && !canTranscribe(config)}
+        nextDisabled={keyState !== "valid" && !(canTranscribe(config) && (!IS_ANDROID || usingOther))}
       />
     </div>
   );
@@ -1078,18 +1078,24 @@ export function DesktopMouse({ config, updateConfig, onBack, onNext }) {
 
 /* ───────────────────────── step: done ───────────────────────── */
 
-const TIPS = [
-  {
-    icon: "transforms",
-    text: (
-      <>
-        Select text, press <b>{displayPart(IS_MAC ? "Win" : "Alt")} + 1–6</b> to rewrite it.
-      </>
-    ),
-  },
-  { icon: "monitor", text: <>Close the window and I stay in the tray.</> },
-  { icon: "settings", text: <>Everything else lives in Settings.</> },
-];
+const TIPS = IS_ANDROID
+  ? [
+      { icon: "transforms", text: <>Select text, tap <b>Bulbul</b> to rewrite it.</> },
+      { icon: "dictionary", text: <><b>Dictionary</b> and <b>Snippets</b> keep it your way.</> },
+      { icon: "settings", text: <>Bubble, cleanup and theme live in Settings.</> },
+    ]
+  : [
+      {
+        icon: "transforms",
+        text: (
+          <>
+            Select text, press <b>{displayPart(IS_MAC ? "Win" : "Alt")} + 1–6</b> to rewrite it.
+          </>
+        ),
+      },
+      { icon: "monitor", text: <>Close the window and I stay in the tray.</> },
+      { icon: "settings", text: <>Everything else lives in Settings.</> },
+    ];
 
 export function DesktopDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, onToggleTelemetry }) {
   const hotkeyText = formatComboForDisplay(hotkey);
@@ -1100,7 +1106,13 @@ export function DesktopDone({ onFinish, hotkey, language, sttSummary, telemetryE
         <div className="ob-body">
           <h2 className="ob-title">You're all set.</h2>
           <p className="ob-sub">
-            Press <b className="ob-strong">{hotkeyText}</b> anywhere and talk.
+            {IS_ANDROID ? (
+              <>Tap the floating bubble in any app and talk.</>
+            ) : (
+              <>
+                Press <b className="ob-strong">{hotkeyText}</b> anywhere and talk.
+              </>
+            )}
           </p>
 
           <dl className="ob-recap" aria-label="Your setup">

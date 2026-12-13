@@ -10,7 +10,11 @@
 // If a future Tauri version ships a webview where UA detection is
 // unreliable, swap these for `@tauri-apps/plugin-os` calls.
 
-export const IS_ANDROID = /Android/i.test(navigator.userAgent);
+// Dev only: the desktop dev build can show the Android UI inside a phone-sized
+// frame (Ctrl+Shift+P in App.jsx loads this page with ?androidPreview), so
+// Android screens can be styled without a phone.
+const FORCE_ANDROID_PREVIEW = import.meta.env.DEV && new URLSearchParams(window.location.search).has("androidPreview");
+export const IS_ANDROID = /Android/i.test(navigator.userAgent) || FORCE_ANDROID_PREVIEW;
 export const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 export const IS_MOBILE = IS_ANDROID || IS_IOS;
 

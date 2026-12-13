@@ -1,0 +1,149 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Copyright (c) 2026 Romanch Roshan Singh */
+
+/* Android setup steps after the native permission screens.
+
+   The same pieces as the desktop wizard (onboarding-v2.css), reflowed to one
+   column for a phone: the bird on a halo in one fixed art zone at the top, a
+   centred headline, then the controls, with the bottom bar pinned. The wizard
+   is always light on Android (see .onb-shell in onboarding.css), so there are no
+   dark tokens here. Scoped to .onb-shell.onb-av2 so the recap screens keep their look. */
+
+html.platform-android .onb-shell.onb-av2 .onb-page.ob-page {
+  padding: 0 22px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch;
+}
+.onb-shell.onb-av2 .ob-step { width: 100%; max-width: none; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+
+/* One column: art on top (fixed height), words below. Only the words scroll,
+   and only if the screen is short or the keyboard is up. */
+.onb-shell.onb-av2 .ob-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; flex: 1; min-height: 0; }
+.onb-shell.onb-av2 .ob-art { height: 232px; }
+.onb-shell.onb-av2 .ob-halo { width: 300px; height: 300px; margin: -150px 0 0 -150px; }
+.onb-shell.onb-av2 .ob-art-box { width: 208px; height: 208px; margin-top: 4px; }
+.onb-shell.onb-av2 .ob-float { width: 46px; height: 46px; }
+.onb-shell.onb-av2 .ob-float.f1 { left: 6%; top: 48%; }
+.onb-shell.onb-av2 .ob-float.f2 { right: 7%; bottom: 20%; }
+.onb-shell.onb-av2 .ob-float.f3 { right: 14%; top: 10%; width: 38px; height: 38px; }
+.onb-shell.onb-av2 .ob-art-welcome .ob-float.f3 { right: auto; left: 15%; top: 8%; }
+.onb-shell.onb-av2 .ob-ground { bottom: -8px; }
+
+.onb-shell.onb-av2 .ob-body {
+  padding-top: 6px; gap: 10px; align-items: stretch; text-align: center;
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y;
+}
+.onb-shell.onb-av2 .ob-body::-webkit-scrollbar { display: none; }
+.onb-shell.onb-av2 .ob-page h1.ob-title, .onb-shell.onb-av2 .ob-page h2.ob-title { font-size: 33px; line-height: 1.12; }
+.onb-shell.onb-av2 .ob-sub { max-width: none; font-size: 15px; }
+
+/* The language step's bubble is for the wide desktop layout. */
+.onb-shell.onb-av2 .ob-lands { display: none; }
+
+/* Bottom bar: clear of a 3-button navigation bar, one big pill. */
+.onb-shell.onb-av2 .ob-nav { padding: 8px 0 max(40px, calc(env(safe-area-inset-bottom) + 18px)); gap: 10px; flex-shrink: 0; }
+.onb-shell.onb-av2 .ob-nav-r { flex: 1; }
+.onb-shell.onb-av2 .ob-next { flex: 1; height: 52px; font-size: 16px; }
+.onb-shell.onb-av2 .ob-back { height: 52px; padding: 0 12px; }
+.onb-shell.onb-av2 .ob-nav-fill { display: none; }
+
+/* Left-aligned controls under a centred headline */
+.onb-shell.onb-av2 .ob-list, .onb-shell.onb-av2 .ob-keyrow, .onb-shell.onb-av2 .ob-test, .onb-shell.onb-av2 .ob-tips, .onb-shell.onb-av2 .ob-recap, .onb-shell.onb-av2 .ob-opt,
+.onb-shell.onb-av2 .ob-alt, .onb-shell.onb-av2 .ob-privacy, .onb-shell.onb-av2 .ob-beats { text-align: left; }
+.onb-shell.onb-av2 .ob-links { justify-content: center; }
+.onb-shell.onb-av2 .ob-row { height: 52px; }
+.onb-shell.onb-av2 .ob-input { height: 52px; text-align: left; font-size: 16px; }
+.onb-shell.onb-av2 .ob-keyfield, .onb-shell.onb-av2 .ob-verify { height: 52px; }
+.onb-shell.onb-av2 .ob-verify { min-width: 92px; padding: 0 14px; }
+.onb-shell.onb-av2 .ob-status-line { text-align: left; }
+.onb-shell.onb-av2 .ob-row-end .onb-combo { width: 150px; }
+
+/* Name step: three promises as hairline rows, like the desktop welcome */
+.onb-shell.onb-av2 .ob-perks { margin: 6px 0 0; text-align: left; }
+.onb-shell.onb-av2 .ob-perks li { gap: 14px; padding: 9px 0; }
+.onb-shell.onb-av2 .ob-perks img { width: 56px; height: 56px; }
+.onb-shell.onb-av2 .ob-perk-text b { font-size: 15.5px; }
+.onb-shell.onb-av2 .ob-perk-text span { font-size: 13px; }
+
+/* Key step: the video takes the bird's place (the iframe fits the art zone) */
+.onb-shell.onb-av2 .ob-video { transform: translateY(-50%); top: 50%; }
+.onb-shell.onb-av2 .ob-video iframe { border-radius: 14px; }
+.onb-shell.onb-av2 .ob-beats.ruled { padding-top: 12px; margin: 2px 0 4px; }
+.onb-shell.onb-av2 .ob-beats img { width: 38px; height: 38px; }
+.onb-shell.onb-av2 .ob-beats li.gap { margin-top: 18px; }
+.onb-shell.onb-av2 .ob-beats li { font-size: 12px; }
+.onb-shell.onb-av2 .ob-alt .ob-pill { height: 36px; }
+.onb-shell.onb-av2 .ob-alt > img { width: 42px; height: 42px; }
+.onb-shell.onb-av2 .ob-alt-text b { font-size: 14.5px; }
+.onb-shell.onb-av2 .ob-alt-text span { font-size: 12.5px; }
+
+/* Bubble step: the live tile sits by the bird at a fixed spot, so it grows in place */
+.onb-shell.onb-av2 .ob-art-bubble .ob-art-box { transform: translateX(-13%); }
+.onb-shell.onb-av2 .ob-art-bubble .ob-float.f2 { right: 6%; bottom: auto; top: 12%; width: 38px; height: 38px; }
+.onb-shell.onb-av2 .ob-live { position: absolute; z-index: 3; right: 4%; bottom: 26%; width: 100px; height: 100px; display: flex; align-items: center; justify-content: center; }
+.onb-shell.onb-av2 .ob-sliders { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.onb-shell.onb-av2 .ob-slider { display: grid; grid-template-columns: 44px 62px minmax(0, 1fr) 42px; align-items: center; gap: 8px; text-align: left; min-height: 60px; border-bottom: 1px solid var(--ob-line); }
+.onb-shell.onb-av2 .ob-slider:first-child { border-top: 1px solid var(--ob-line); }
+.onb-shell.onb-av2 .ob-slider img { width: 44px; height: 44px; filter: drop-shadow(0 5px 5px rgba(20, 70, 80, 0.18)); }
+.onb-shell.onb-av2 .ob-slider-name { font-size: 14.5px; font-weight: 650; color: var(--text); }
+.onb-shell.onb-av2 .ob-slider-val { text-align: right; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.onb-shell.onb-av2 .ob-slider input[type="range"] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 0; border-radius: 999px; outline: none;
+  background: linear-gradient(to right, var(--ob-teal) var(--p, 50%), var(--ob-wash-strong) var(--p, 50%));
+}
+.onb-shell.onb-av2 .ob-slider input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+.onb-shell.onb-av2 .ob-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--ob-teal); box-shadow: 0 3px 8px rgba(20, 70, 80, 0.3);
+}
+.onb-shell.onb-av2 .ob-foot { justify-content: center; margin-top: 4px; }
+
+/* Try step */
+.onb-shell.onb-av2 .ob-say-this { align-items: center; margin-top: 2px; }
+.onb-shell.onb-av2 .ob-say-this .ob-sample { font-size: 18px; text-align: center; }
+.onb-shell.onb-av2 .ob-try { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 4px; padding: 6px 0 6px 18px; }
+.onb-shell.onb-av2 .ob-try .onb-dictate-pill-wrap { flex: 0 0 auto; }
+.onb-shell.onb-av2 .ob-try-prompt { flex: 1; margin: 0; text-align: left; font-size: 15px; font-weight: 650; color: var(--text); }
+.onb-shell.onb-av2 .ob-try-prompt.state-listening { color: #d64545; }
+.onb-shell.onb-av2 .ob-try-prompt.state-empty, .onb-shell.onb-av2 .ob-try-prompt.state-error { color: #b4691a; }
+.onb-shell.onb-av2 .ob-try-field {
+  min-height: 62px; display: flex; align-items: center; padding: 12px 16px; text-align: left;
+  border: 1.5px solid var(--ob-line); border-radius: 14px; background: var(--surface);
+}
+.onb-shell.onb-av2 .ob-try-field.state-listening { border-color: rgba(214, 69, 69, 0.5); }
+.onb-shell.onb-av2 .ob-try-field.state-done { border-color: var(--ob-teal); }
+.onb-shell.onb-av2 .ob-try-field.state-empty, .onb-shell.onb-av2 .ob-try-field.state-error { border-color: rgba(201, 138, 29, 0.55); }
+.onb-shell.onb-av2 .ob-try-text { font-size: 15px; color: var(--text-faint); }
+.onb-shell.onb-av2 .ob-try-text.filled { color: var(--text); font-weight: 500; }
+
+/* Done step */
+.onb-shell.onb-av2 .ob-recap { margin: 2px 0; }
+.onb-shell.onb-av2 .ob-recap > div { grid-template-columns: 44px 1fr; column-gap: 10px; }
+.onb-shell.onb-av2 .ob-recap > div + div { padding-left: 14px; }
+.onb-shell.onb-av2 .ob-recap img { width: 44px; height: 44px; }
+.onb-shell.onb-av2 .ob-recap dd { font-size: 15px; }
+.onb-shell.onb-av2 .ob-tips li { font-size: 14px; padding: 4px 0; gap: 12px; }
+.onb-shell.onb-av2 .ob-tip-ic { width: 44px; height: 44px; }
+
+/* Tall phones: spend the extra height on the bird */
+@media (min-height: 820px) {
+  .onb-shell.onb-av2 .ob-art { height: 272px; }
+  .onb-shell.onb-av2 .ob-art-box { width: 240px; height: 240px; }
+  .onb-shell.onb-av2 .ob-halo { width: 340px; height: 340px; margin: -170px 0 0 -170px; }
+  .onb-shell.onb-av2 .ob-float { width: 52px; height: 52px; }
+  .onb-shell.onb-av2 .ob-body { gap: 12px; }
+}
+
+/* Short phones, or the keyboard up: tighten the art zone */
+@media (max-height: 700px) {
+  .onb-shell.onb-av2 .ob-art { height: 168px; }
+  .onb-shell.onb-av2 .ob-art-box { width: 150px; height: 150px; }
+  .onb-shell.onb-av2 .ob-halo { width: 230px; height: 230px; margin: -115px 0 0 -115px; }
+  .onb-shell.onb-av2 .ob-float { display: none; }
+  .onb-shell.onb-av2 .ob-live { bottom: 6%; width: 90px; }
+  .onb-shell.onb-av2 .ob-page h1.ob-title, .onb-shell.onb-av2 .ob-page h2.ob-title { font-size: 28px; }
+}
+
+/* Progress dots: the pack's --field colour is the same as the page here, so the
+   upcoming dots vanished. Soft grey ahead, teal behind, a teal pill for now. */
+html.platform-android .onb-shell.onb-av2 .onb-dot { width: 7px; height: 7px; background: #cfd5de; transform: none; }
+html.platform-android .onb-shell.onb-av2 .onb-dot.done { background: rgba(94, 200, 192, 0.55); }
+html.platform-android .onb-shell.onb-av2 .onb-dot.active { width: 20px; border-radius: 999px; background: #5ec8c0; }

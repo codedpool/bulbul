@@ -8,7 +8,7 @@
    pinned to the same height every time. Choices are hairline rows, not boxes.
    Scoped to .onb-v2 so Android and the Mac permissions gate keep their own look. */
 
-html:not(.platform-android) .onb-shell.onb-v2 {
+.onb-shell.onb-v2 {
   --ob-teal: #5ec8c0;
   --ob-ink: #1f8a82;
   --ob-wash: rgba(94, 200, 192, 0.12);
@@ -155,6 +155,7 @@ html:not(.platform-android) .onb-shell.onb-v2 {
 }
 .onb-v2 .ob-input::placeholder { color: var(--text-faint); }
 .onb-v2 .ob-input:focus { outline: none; border-color: var(--ob-teal); box-shadow: 0 0 0 4px rgba(94, 200, 192, 0.2); }
+.onb-v2 .ob-input:not(.flush) { flex: 0 0 auto; }
 .onb-v2 .ob-input.flush { border: 0; background: none; height: 100%; box-shadow: none; border-radius: 0; }
 .onb-v2 .ob-input.flush:focus { box-shadow: none; }
 

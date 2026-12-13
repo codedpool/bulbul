@@ -289,6 +289,29 @@ function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [config]);
+  // Dev only: Ctrl+Shift+P shows the Android UI in a phone-sized frame (an iframe
+  // of this same page with ?androidPreview); inside the frame it opens the setup
+  // wizard preview on its own.
+  const inAndroidFrame = import.meta.env.DEV && new URLSearchParams(window.location.search).has("androidPreview");
+  const [androidFrame, setAndroidFrame] = useState(false);
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!import.meta.env.DEV || inAndroidFrame) return undefined;
+    const onKey = (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        setAndroidFrame((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inAndroidFrame]);
+  useEffect(() => {
+    if (inAndroidFrame && config && !autoOpenedRef.current) {
+      autoOpenedRef.current = true;
+      setOnbPreview({ ...config, onboarding_completed: false, onboarding_ever_completed: false });
+    }
+  }, [inAndroidFrame, config]);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autostart, setAutostart] = useState(false);
   const [autostartError, setAutostartError] = useState("");
@@ -546,6 +569,18 @@ function App() {
   const themePref = config.theme || "light";
   const resolvedTheme =
     themePref === "system" ? (systemDark ? "dark" : "light") : themePref === "dark" ? "dark" : "light";
+
+  if (androidFrame) {
+    return (
+      <div style={{ position: "fixed", inset: 0, zIndex: 3000, background: "#2b2f36", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+        <iframe
+          title="Android preview"
+          src={`${window.location.pathname}?androidPreview=1`}
+          style={{ width: 412, height: 880, border: 0, borderRadius: 26, background: "#fff", transform: "scale(0.7)", transformOrigin: "center", flexShrink: 0 }}
+        />
+      </div>
+    );
+  }
 
   if (onbPreview) {
     return (

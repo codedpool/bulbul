@@ -29,6 +29,7 @@ import { useInPageChordFallback } from "../inPageHotkey.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
 import MouseButtonRecorder, { mouseButtonLabel } from "../components/MouseButtonRecorder.jsx";
+import { AndroidBubble, AndroidName, AndroidTry } from "./AndroidSteps.jsx";
 import {
   DesktopApiKey,
   DesktopDone,
@@ -186,10 +187,12 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
   const GLOBAL_STEP_OFFSET = IS_ANDROID && !isAndroidReplay ? 4 : 0;
   const GLOBAL_TOTAL_STEPS = IS_ANDROID ? 10 : null;
 
-  // Desktop gets the illustrated, low-text layout (DesktopSteps.jsx). Android
-  // keeps the original steps below; the Mac permissions gate is shared.
-  const V2 = !IS_ANDROID;
-  const DoneStep = V2 ? DesktopDone : StepDone;
+  // Both platforms get the illustrated, low-text layout: DesktopSteps.jsx, plus
+  // AndroidSteps.jsx for the phone-only steps. The recap screens, the Mac
+  // permissions gate and the native screens keep their own look.
+  const V2 = true;
+  const DoneStep = DesktopDone;
+  const RECAP_STEPS = ["heroRecap", "micRecap", "overlayRecap", "accessibilityRecap"];
 
   const [step, setStep] = useState(0);
   const totalSteps = GLOBAL_TOTAL_STEPS ?? STEP_SEQUENCE.length;
@@ -301,7 +304,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
   }, []);
 
   return (
-    <div className={`onb-shell${V2 ? " onb-v2" : ""}`}>
+    <div className={`onb-shell${V2 ? " onb-v2" : ""}${IS_ANDROID ? " onb-av2" : ""}`}>
       <header className="onb-top">
         <div className="onb-brand">
           <img src={bulbulMark} alt="" className="onb-brand-mark" aria-hidden />
@@ -327,7 +330,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
               nothing would just read as broken — dropped here, not just
               hidden. Desktop/Mac never show these images and keep the
               toggle as before. */}
-          {V2 && <ThemeSwitch config={config} updateConfig={updateConfig} />}
+          {V2 && !IS_ANDROID && <ThemeSwitch config={config} updateConfig={updateConfig} />}
           {!IS_ANDROID && !V2 && (
             <button
               className="onb-tb-btn"
@@ -366,7 +369,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
         </div>
       </header>
 
-      <main className={`onb-page${V2 && currentStepName !== "permissions" ? " ob-page" : ""}`} key={step}>
+      <main className={`onb-page${V2 && currentStepName !== "permissions" && !RECAP_STEPS.includes(currentStepName) ? " ob-page" : ""}`} key={step}>
         {currentStepName === "welcome" && (V2 ? (
           <DesktopWelcome config={config} updateConfig={updateConfig} onNext={goNext} />
         ) : (
@@ -418,7 +421,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
           />
         )}
         {currentStepName === "name" && (
-          <StepName config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
+          <AndroidName config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
         )}
         {currentStepName === "apiKey" && (V2 ? (
           <DesktopApiKey config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
@@ -461,15 +464,10 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
           />
         ))}
         {currentStepName === "overlayAdjuster" && (
-          <StepOverlayAdjuster
-            config={config}
-            updateConfig={updateConfig}
-            onBack={goBack}
-            onNext={goNext}
-          />
+          <AndroidBubble config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
         )}
         {currentStepName === "dictateTest" && (
-          <StepDictateTest onBack={goBack} onNext={goNext} />
+          <AndroidTry onBack={goBack} onNext={goNext} />
         )}
         {currentStepName === "done" && (
           <DoneStep
@@ -1851,7 +1849,7 @@ function StepOverlayAdjuster({ config, updateConfig, onBack, onNext }) {
 // the browser's own MediaRecorder only produces compressed formats, so
 // this is built by hand from the raw Float32 samples the Web Audio API
 // hands over in startListening below.
-function encodeWav(float32Chunks, sampleRate) {
+export function encodeWav(float32Chunks, sampleRate) {
   let length = 0;
   for (const c of float32Chunks) length += c.length;
   const pcm = new Int16Array(length);
