@@ -55,6 +55,7 @@ import android.widget.ImageView
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.RectF
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.widget.Toast
@@ -126,6 +127,8 @@ class SetupActivity : Activity() {
         val extra: (() -> View)? = null,
         /// Show the looping how-to animation instead of the still picture.
         val howTo: Boolean = false,
+        /// Which asset folder holds that animation (assets/<howToPage>/index.html).
+        val howToPage: String = "accessibility_howto",
     )
 
     private val steps: List<PermStep> by lazy {
@@ -154,6 +157,17 @@ class SetupActivity : Activity() {
                 isGranted = ::accessibilityGranted,
                 imageRes = R.drawable.onboard_accessibility,
                 howTo = true,
+            ),
+            PermStep(
+                title = "Keep Bulbul ready",
+                blurb = "Phones put idle apps to sleep, and the bubble disappears with them. Set Bulbul's battery to Unrestricted so it is there when you start typing.",
+                actionLabel = "Open battery settings",
+                onAction = { KeepAlive.openBatterySettings(this) },
+                isGranted = { KeepAlive.settled(this) },
+                imageRes = 0,
+                extra = ::keepAliveExtras,
+                howTo = true,
+                howToPage = "battery_howto",
             ),
         )
     }
@@ -191,7 +205,10 @@ class SetupActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        howToWeb?.apply { onResume(); resumeTimers() }
+        // Per-view only. resumeTimers()/pauseTimers() are process-wide: pausing them here
+        // froze the main app's WebView too (timers and React's scheduler stopped, so every
+        // page sat on "Loading" after setup closed).
+        howToWeb?.onResume()
         if (!showingHero) checkForAutoAdvance()
     }
 
@@ -217,6 +234,13 @@ class SetupActivity : Activity() {
     override fun onBackPressed() {
         if (showingHero) {
             super.onBackPressed()
+            return
+        }
+        // The keep-alive screen is optional: leaving it counts as "not now" and
+        // never traps anyone behind the system Back button.
+        if (allGranted() && step == steps.lastIndex) {
+            KeepAlive.markSkipped(this)
+            finish()
             return
         }
         Toast.makeText(
@@ -251,6 +275,10 @@ class SetupActivity : Activity() {
     private fun allGranted(): Boolean =
         micGranted() && overlayGranted() && accessibilityGranted()
 
+    /// True once every screen of the walker is done: the three required
+    /// permissions plus the optional keep-alive step (granted or skipped).
+    private fun journeyDone(): Boolean = steps.all { it.isGranted() }
+
     /// Re-checks the CURRENT step's permission on every resume/permission
     /// result. If it just flipped from not-granted to granted during this
     /// visit, plays a brief success beat and advances to the next step
@@ -258,7 +286,7 @@ class SetupActivity : Activity() {
     /// the user already had one from an earlier partial run — finishes
     /// immediately, same guarantee the old single-screen version made.
     private fun checkForAutoAdvance() {
-        if (allGranted()) {
+        if (journeyDone()) {
             finish()
             return
         }
@@ -593,7 +621,8 @@ class SetupActivity : Activity() {
         // scene is up, the two cross-fade. If the page never reports in, the
         // picture simply stays.
         val frame = FrameLayout(this)
-        val still = coverImage(s.imageRes)
+        // Screens without a still picture (the battery one) just fade the animation in.
+        val still: View = if (s.imageRes != 0) coverImage(s.imageRes, safe = HOWTO_STILL_SAFE) else View(this)
         val web = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             alpha = 0f
@@ -601,6 +630,8 @@ class SetupActivity : Activity() {
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             settings.javaScriptEnabled = true
+            // The animation is fixed-size art; system font scaling would make its text overflow.
+            settings.textZoom = 100
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.blockNetworkLoads = true
@@ -622,13 +653,14 @@ class SetupActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            loadUrl("file:///android_asset/accessibility_howto/index.html")
+            loadUrl("file:///android_asset/${s.howToPage}/index.html")
         }
         frame.addView(still)
         frame.addView(web)
         howToWeb?.destroy()
         howToWeb = web
         outer.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        s.extra?.let { outer.addView(it()) }
         return outer
     }
 
@@ -636,7 +668,7 @@ class SetupActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        howToWeb?.apply { onPause(); pauseTimers() }
+        howToWeb?.onPause()
     }
 
     override fun onDestroy() {
@@ -693,11 +725,47 @@ class SetupActivity : Activity() {
         return outer
     }
 
+    /// The small actions under the keep-alive picture: Xiaomi-family phones get an
+    /// extra link to their Autostart list, and everyone can say "Not now".
+    private fun keepAliveExtras(): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        fun link(label: String, onClick: () -> Unit) = TextView(this).apply {
+            text = label
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(accentColor)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+        }
+        if (KeepAlive.hasAutostartList()) {
+            box.addView(link("Also allow Autostart for Bulbul") { KeepAlive.openAutostart(this) })
+        }
+        box.addView(link("Not now") {
+            KeepAlive.markSkipped(this)
+            advanceManually()
+        })
+        return box
+    }
+
     /// A picture that fills its box edge to edge (cropping, never stretching), the
     /// way the setup screens want it on any screen shape. The artwork's blank
     /// margins sit top and bottom, so the crop leans a little towards the top,
     /// where the headline is laid over it.
-    private fun coverImage(res: Int, topBias: Float = 0.35f): ImageView =
+    ///
+    /// [safe], when given, is the part of the artwork that must never be cropped
+    /// (left, top, right, bottom as fractions of the picture). On phones the box
+    /// is tall and narrow like the artwork, so edge-to-edge cropping keeps all of
+    /// it and nothing changes. On a tablet the box is far wider, and filling its
+    /// width would cut the headline card and the chat card off; there the picture
+    /// shrinks just enough to keep [safe] whole, centred on the same pale
+    /// background the artwork fades into.
+    private fun coverImage(res: Int, topBias: Float = 0.35f, safe: RectF? = null): ImageView =
         ImageView(this).apply {
             setImageResource(res)
             scaleType = ImageView.ScaleType.MATRIX
@@ -713,10 +781,25 @@ class SetupActivity : Activity() {
                 val iw = d.intrinsicWidth.toFloat()
                 val ih = d.intrinsicHeight.toFloat()
                 if (vw <= 0f || vh <= 0f || iw <= 0f || ih <= 0f) return@addOnLayoutChangeListener
-                val sc = maxOf(vw / iw, vh / ih)
+                var sc = maxOf(vw / iw, vh / ih)
+                var tx = (vw - iw * sc) / 2f
+                var ty = -(ih * sc - vh) * topBias
+                if (safe != null) {
+                    val clipped = safe.left * iw * sc + tx < -0.5f ||
+                        safe.right * iw * sc + tx > vw + 0.5f ||
+                        safe.top * ih * sc + ty < -0.5f ||
+                        safe.bottom * ih * sc + ty > vh + 0.5f
+                    if (clipped) {
+                        val sw = (safe.right - safe.left) * iw
+                        val sh = (safe.bottom - safe.top) * ih
+                        sc = minOf(sc, vw / sw, vh / sh)
+                        tx = vw / 2f - (safe.left + safe.right) / 2f * iw * sc
+                        ty = vh / 2f - (safe.top + safe.bottom) / 2f * ih * sc
+                    }
+                }
                 val m = Matrix()
                 m.postScale(sc, sc)
-                m.postTranslate((vw - iw * sc) / 2f, -(ih * sc - vh) * topBias)
+                m.postTranslate(tx, ty)
                 iv.imageMatrix = m
             }
         }
@@ -884,6 +967,11 @@ class SetupActivity : Activity() {
     companion object {
         private const val REQ_MIC = 1001
 
+        /// The part of the Accessibility still (onboard_accessibility) that holds the
+        /// settings card, the arrow and the chat card, as fractions of the picture
+        /// (left, top, right, bottom). Everything outside is soft background.
+        private val HOWTO_STILL_SAFE = RectF(0.12f, 0.14f, 0.93f, 0.82f)
+
         /// Static read of the same "hero seen" flag [heroSeen] checks from
         /// an Activity instance — MainActivity needs this too, to decide
         /// whether to launch the walker even when all permissions already
@@ -894,13 +982,14 @@ class SetupActivity : Activity() {
                 .getBoolean("hero_seen", false)
 
         /// Total screens across the whole onboarding journey: this
-        /// activity's hero + 3 permissions, then the React wizard's name,
-        /// Groq key, language, overlay tuning, dictate test, and done — 10
+        /// activity's hero + 4 screens (3 permissions and the optional keep-alive
+        /// step), then the React wizard's name,
+        /// Groq key, language, overlay tuning, dictate test, and done — 11
         /// in all. Kept as a plain shared constant (not literally synced
         /// across the native/webview boundary) so both halves number
         /// consistently; see onboarding-motion-plan.md. Must match
         /// GLOBAL_TOTAL_STEPS in OnboardingWizard.jsx.
-        const val TOTAL_ONBOARDING_STEPS = 10
+        const val TOTAL_ONBOARDING_STEPS = 11
 
         /// Version of the disclosure wording above. Bump it when the text
         /// changes in substance so everyone sees the new version once.

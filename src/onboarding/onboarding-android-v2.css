@@ -80,8 +80,13 @@ html.platform-android .onb-shell.onb-av2 .onb-page.ob-page {
 .onb-shell.onb-av2 .ob-art-bubble .ob-float.f2 { right: 6%; bottom: auto; top: 12%; width: 38px; height: 38px; }
 .onb-shell.onb-av2 .ob-live { position: absolute; z-index: 3; right: 4%; bottom: 26%; width: 100px; height: 100px; display: flex; align-items: center; justify-content: center; }
 .onb-shell.onb-av2 .ob-sliders { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.onb-shell.onb-av2 .ob-slider { display: grid; grid-template-columns: 44px 62px minmax(0, 1fr) 42px; align-items: center; gap: 8px; text-align: left; min-height: 60px; border-bottom: 1px solid var(--ob-line); }
+.onb-shell.onb-av2 .ob-slider { display: grid; grid-template-columns: 44px minmax(62px, max-content) minmax(0, 1fr) 42px; align-items: center; gap: 8px; text-align: left; min-height: 60px; border-bottom: 1px solid var(--ob-line); }
 .onb-shell.onb-av2 .ob-slider:first-child { border-top: 1px solid var(--ob-line); }
+/* Both rows share one label column so the two tracks start at the same x, whatever the system text size. Older WebViews without subgrid keep the per-row grid above. */
+@supports (grid-template-columns: subgrid) {
+  .onb-shell.onb-av2 .ob-sliders { display: grid; grid-template-columns: 44px max-content minmax(0, 1fr) 42px; column-gap: 8px; row-gap: 6px; }
+  .onb-shell.onb-av2 .ob-slider { grid-column: 1 / -1; grid-template-columns: subgrid; }
+}
 .onb-shell.onb-av2 .ob-slider img { width: 44px; height: 44px; filter: drop-shadow(0 5px 5px rgba(20, 70, 80, 0.18)); }
 .onb-shell.onb-av2 .ob-slider-name { font-size: 14.5px; font-weight: 650; color: var(--text); }
 .onb-shell.onb-av2 .ob-slider-val { text-align: right; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }

@@ -26,7 +26,7 @@
 
   .bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #fff; z-index: 3; }
   .bar svg { flex: none; }
-  .bar .ttl { font-size: 16px; font-weight: 600; transition: opacity .2s; }
+  .bar .ttl { font-size: calc(16px * var(--tz, 1)); font-weight: 600; transition: opacity .2s; }
 
   .scr { position: absolute; left: 0; right: 0; top: 44px; bottom: 0; opacity: 0; transform: translateX(16px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
   .scr.on { opacity: 1; transform: none; }
@@ -35,8 +35,8 @@
   .row { position: absolute; left: 10px; right: 10px; height: 56px; border-radius: 14px; display: flex; align-items: center; gap: 12px; padding: 0 12px; transition: background .25s; }
   .row.hit { background: var(--mint-wash); }
   .row .tx { flex: 1; min-width: 0; }
-  .row .nm { font-size: 14px; font-weight: 600; }
-  .row .sb { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .row .nm { font-size: calc(14px * var(--tz, 1)); font-weight: 600; }
+  .row .sb { font-size: calc(11px * var(--tz, 1)); color: var(--muted); margin-top: 1px; }
   .row .chev { flex: none; opacity: .45; }
   .ico { flex: none; width: 36px; height: 36px; border-radius: 10px; background: #dfe3ea; display: grid; place-items: center; }
   .ico img { width: 36px; height: 36px; border-radius: 10px; display: block; }
@@ -45,14 +45,14 @@
 
   .hdr { position: absolute; left: 16px; top: 14px; display: flex; align-items: center; gap: 12px; }
   .hdr img { width: 48px; height: 48px; border-radius: 13px; }
-  .hdr b { font-size: 18px; }
-  .card { position: absolute; left: 14px; right: 14px; top: 82px; height: 60px; border-radius: 16px; background: #f4f6f9; display: flex; align-items: center; padding: 0 16px; justify-content: space-between; font-size: 15px; font-weight: 600; }
-  .note { position: absolute; left: 18px; right: 18px; top: 154px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+  .hdr b { font-size: calc(18px * var(--tz, 1)); }
+  .card { position: absolute; left: 14px; right: 14px; top: 82px; height: 60px; border-radius: 16px; background: #f4f6f9; display: flex; align-items: center; padding: 0 16px; justify-content: space-between; font-size: calc(15px * var(--tz, 1)); font-weight: 600; }
+  .note { position: absolute; left: 18px; right: 18px; top: 154px; font-size: calc(11.5px * var(--tz, 1)); line-height: 1.45; color: var(--muted); }
   .sw { width: 48px; height: 28px; border-radius: 14px; background: #c5cbd5; position: relative; transition: background .3s; }
   .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
   .sw.on { background: var(--teal); }
   .sw.on::after { transform: translateX(20px); }
-  .ok { position: absolute; left: 50%; top: 186px; transform: translateX(-50%) scale(.8); display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; border-radius: 999px; background: var(--mint-wash); color: var(--teal); font-size: 14px; font-weight: 700; opacity: 0; transition: opacity .3s, transform .4s cubic-bezier(.3,1.5,.5,1); }
+  .ok { position: absolute; left: 50%; top: 186px; transform: translateX(-50%) scale(.8); display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; border-radius: 999px; background: var(--mint-wash); color: var(--teal); font-size: calc(14px * var(--tz, 1)); font-weight: 700; opacity: 0; transition: opacity .3s, transform .4s cubic-bezier(.3,1.5,.5,1); }
   .ok.on { opacity: 1; transform: translateX(-50%) scale(1); }
 
   /* the confirm dialog */
@@ -60,15 +60,15 @@
   .veil.on { opacity: 1; }
   .dlg { position: absolute; left: 24px; right: 24px; top: 40px; height: 206px; border-radius: 22px; background: #fff; z-index: 5; padding: 18px 18px 0; opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .3s, transform .3s; pointer-events: none; }
   .dlg.on { opacity: 1; transform: none; }
-  .dlg h4 { font-size: 16px; margin-bottom: 6px; }
-  .dlg p { font-size: 12px; line-height: 1.45; color: var(--body); }
-  .chk { position: absolute; left: 18px; top: 104px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--body); }
+  .dlg h4 { font-size: calc(16px * var(--tz, 1)); margin-bottom: 6px; }
+  .dlg p { font-size: calc(12px * var(--tz, 1)); line-height: 1.45; color: var(--body); }
+  .chk { position: static; margin-top: 12px; display: flex; align-items: center; gap: 10px; font-size: calc(12px * var(--tz, 1)); color: var(--body); }
   .box { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #b4bcc8; display: grid; place-items: center; transition: background .2s, border-color .2s; }
   .box svg { opacity: 0; transform: scale(.4); transition: opacity .2s, transform .25s cubic-bezier(.3,1.6,.5,1); }
   .box.on { background: var(--teal); border-color: var(--teal); }
   .box.on svg { opacity: 1; transform: none; }
   .btns { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; gap: 10px; }
-  .btn { flex: 1; height: 44px; border-radius: 999px; display: grid; place-items: center; font-size: 14px; font-weight: 700; transition: background .25s, color .25s, transform .15s; }
+  .btn { flex: 1; height: 44px; border-radius: 999px; display: grid; place-items: center; font-size: calc(14px * var(--tz, 1)); font-weight: 700; transition: background .25s, color .25s, transform .15s; }
   .btn.no { background: #eef0f3; color: var(--body); }
   .btn.yes { background: #d9dee6; color: #98a1ae; }
   .btn.yes.go { background: var(--teal); color: #fff; }
@@ -148,6 +148,15 @@
 
 <script>
 (function () {
+  // WebViews scale text with the system font size. The drawing is fixed-size art, so
+  // measure that scale and undo it inside the drawing (see --tz in the CSS above).
+  (function () {
+    var p = document.createElement("div");
+    p.style.cssText = "position:absolute;visibility:hidden;font-size:100px;line-height:1;margin:0;padding:0";
+    p.textContent = "A"; document.body.appendChild(p);
+    var z = p.getBoundingClientRect().height / 100; document.body.removeChild(p);
+    if (z > 0.5 && z < 4) document.documentElement.style.setProperty("--tz", String(1 / z));
+  })();
   var $ = function (id) { return document.getElementById(id); };
   var q = new URLSearchParams(location.search);
   var freeze = q.has("freeze") ? parseInt(q.get("freeze"), 10) : 0;

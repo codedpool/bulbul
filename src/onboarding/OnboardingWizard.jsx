@@ -164,7 +164,7 @@ function androidStepSequence(config) {
   if (!IS_ANDROID) return null;
   const isReplay = !!config.onboarding_ever_completed;
   const recap = isReplay
-    ? ["heroRecap", "micRecap", "overlayRecap", "accessibilityRecap"]
+    ? ["heroRecap", "micRecap", "overlayRecap", "accessibilityRecap", "keepAliveRecap"]
     : [];
   return [...recap, "name", "apiKey", "language", "overlayAdjuster", "dictateTest", "done"];
 }
@@ -178,21 +178,21 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
       ? ["welcome", "permissions", "apiKey", "language", "hotkey", "mouseMode", "done"]
       : ["welcome", "apiKey", "language", "hotkey", "mouseMode", "done"]);
 
-  // A first run shows 4 screens natively before this wizard ever mounts,
-  // so its progress bar continues that same 10-screen count rather than
+  // A first run shows 5 screens natively before this wizard ever mounts,
+  // so its progress bar continues that same 11-screen count rather than
   // restarting at "1 of 6" (must match TOTAL_ONBOARDING_STEPS in
-  // SetupActivity.kt). A replay shows all 10 screens itself — including
+  // SetupActivity.kt). A replay shows all 11 screens itself — including
   // its own recap of the native four — so it needs no offset at all.
   const isAndroidReplay = IS_ANDROID && !!config.onboarding_ever_completed;
-  const GLOBAL_STEP_OFFSET = IS_ANDROID && !isAndroidReplay ? 4 : 0;
-  const GLOBAL_TOTAL_STEPS = IS_ANDROID ? 10 : null;
+  const GLOBAL_STEP_OFFSET = IS_ANDROID && !isAndroidReplay ? 5 : 0;
+  const GLOBAL_TOTAL_STEPS = IS_ANDROID ? 11 : null;
 
   // Both platforms get the illustrated, low-text layout: DesktopSteps.jsx, plus
   // AndroidSteps.jsx for the phone-only steps. The recap screens, the Mac
   // permissions gate and the native screens keep their own look.
   const V2 = true;
   const DoneStep = DesktopDone;
-  const RECAP_STEPS = ["heroRecap", "micRecap", "overlayRecap", "accessibilityRecap"];
+  const RECAP_STEPS = ["heroRecap", "micRecap", "overlayRecap", "accessibilityRecap", "keepAliveRecap"];
 
   const [step, setStep] = useState(0);
   const totalSteps = GLOBAL_TOTAL_STEPS ?? STEP_SEQUENCE.length;
@@ -416,6 +416,15 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
             image={recapAssets?.accessibility}
             title="Accessibility"
             blurb="Already turned on. This is how you switch it on if you ever need to again."
+            onBack={goBack}
+            onNext={goNext}
+          />
+        )}
+        {currentStepName === "keepAliveRecap" && (
+          <StepRecapHowto
+            page="battery_howto"
+            title="Keep Bulbul ready"
+            blurb="If the bubble ever stops showing, set Bulbul's battery to Unrestricted. This is how."
             onBack={goBack}
             onNext={goNext}
           />
@@ -825,7 +834,7 @@ function StepRecap({ image, title, blurb, onBack, onNext }) {
 // The Accessibility recap: the still picture for a moment, then the looping
 // step-by-step animation (the same page the native setup screen plays, served
 // from public/accessibility_howto). The page reports its own height.
-function StepRecapHowto({ image, title, blurb, onBack, onNext }) {
+function StepRecapHowto({ image, title, blurb, onBack, onNext, page = "accessibility_howto" }) {
   const [ready, setReady] = useState(false);
   const [height, setHeight] = useState(null);
   useEffect(() => {
@@ -836,7 +845,7 @@ function StepRecapHowto({ image, title, blurb, onBack, onNext }) {
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
   }, []);
-  const src = `${import.meta.env.BASE_URL || "/"}accessibility_howto/index.html`;
+  const src = `${import.meta.env.BASE_URL || "/"}${page}/index.html`;
   return (
     <div className="onb-page-inner">
       <StepBody>
@@ -848,10 +857,10 @@ function StepRecapHowto({ image, title, blurb, onBack, onNext }) {
           className={`onb-howto-frame${ready ? " ready" : ""}`}
           style={height ? { height } : undefined}
         >
-          <img src={image} alt="" className="onb-howto-still" aria-hidden draggable={false} />
+          {image && <img src={image} alt="" className="onb-howto-still" aria-hidden draggable={false} />}
           <iframe
             src={src}
-            title="How to turn on Accessibility"
+            title={title}
             tabIndex={-1}
             onLoad={() => setTimeout(() => setReady(true), 1100)}
           />

@@ -67,7 +67,10 @@ class MainActivity : TauriActivity() {
     // A person who declined the Accessibility disclosure is not sent back
     // through setup on every launch; the in-app banner still offers it.
     val a11yDeclinedOnly = SetupActivity.accessibilityDeclined(this) && hasMicAndOverlay()
-    if ((!hasAllPermissions() && !a11yDeclinedOnly) || !SetupActivity.heroSeenStatic(this)) {
+    // The optional "keep Bulbul ready" screen is asked once, including for people
+    // who set Bulbul up before it existed; "Not now" (or Back) ends the asking.
+    if ((!hasAllPermissions() && !a11yDeclinedOnly) || !SetupActivity.heroSeenStatic(this) ||
+      !KeepAlive.settled(this)) {
       startActivity(Intent(this, SetupActivity::class.java))
     }
   }
@@ -165,6 +168,9 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    // pauseTimers() is process-wide; make sure nothing (e.g. the setup screen's how-to
+    // animation) leaves this WebView's timers and React's scheduler stopped.
+    webView?.resumeTimers()
     // Catch a theme change made while we were backgrounded (or an OS
     // theme flip when the app is set to "system").
     applyBarAppearance()
@@ -174,7 +180,30 @@ class MainActivity : TauriActivity() {
     // dismissible banner offering a one-tap jump back to setup, rather than
     // auto-relaunching SetupActivity (which would trap a user just looking
     // around) or leaving the app silently non-functional.
-    if (hasAllPermissions()) hidePermissionBanner() else showPermissionBanner()
+    if (hasAllPermissions()) {
+      hidePermissionBanner()
+      scheduleServiceCheck()
+    } else {
+      showPermissionBanner()
+    }
+  }
+
+  private val serviceCheck = Runnable {
+    // Accessibility is switched on in Settings but the service is not running:
+    // the system stopped it (typically a swipe-away in Recents or a battery
+    // clean-up) and does not restart it by itself.
+    if (hasAllPermissions() && !BulbulAccessibilityService.isConnected()) {
+      showBanner("Bulbul's accessibility stopped running. Switch it off and on again.") {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+      }
+    }
+  }
+
+  /// Gives the service a moment to reconnect after the app starts before
+  /// calling it dead, so a normal cold start never shows the banner.
+  private fun scheduleServiceCheck() {
+    window.decorView.removeCallbacks(serviceCheck)
+    window.decorView.postDelayed(serviceCheck, 2500)
   }
 
   override fun onDestroy() {
@@ -221,6 +250,12 @@ class MainActivity : TauriActivity() {
   /// permission is still missing). Built in code rather than XML so it
   /// doesn't depend on a layout resource in the generated Android project.
   private fun showPermissionBanner() {
+    showBanner("Bulbul needs ${missingPermissionsLabel()} to work.") {
+      startActivity(Intent(this@MainActivity, SetupActivity::class.java))
+    }
+  }
+
+  private fun showBanner(message: String, onFix: () -> Unit) {
     if (permissionBanner != null) return
     val dark = isAppDark()
     val density = resources.displayMetrics.density
@@ -241,7 +276,7 @@ class MainActivity : TauriActivity() {
     }
 
     val label = TextView(this).apply {
-      text = "Bulbul needs ${missingPermissionsLabel()} to work."
+      text = message
       setTextColor(if (dark) 0xFFF1E9D8.toInt() else 0xFF3A2E1A.toInt())
       textSize = 14f
       layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -249,7 +284,7 @@ class MainActivity : TauriActivity() {
     val fix = Button(this).apply {
       text = "Fix"
       isAllCaps = false
-      setOnClickListener { startActivity(Intent(this@MainActivity, SetupActivity::class.java)) }
+      setOnClickListener { onFix() }
     }
     val dismiss = Button(this).apply {
       text = "✕"

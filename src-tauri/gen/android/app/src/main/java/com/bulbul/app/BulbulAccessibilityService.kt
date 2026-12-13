@@ -54,6 +54,7 @@ class BulbulAccessibilityService : AccessibilityService() {
     /// selection) doesn't take the bubble down only to put it right
     /// back up. Show requests cancel any pending hide.
     private val handler = Handler(Looper.getMainLooper())
+    private val recheckRunnable = Runnable { reevaluateBubble() }
     private val hideRunnable = Runnable {
         if (bubbleRequested) {
             Log.d(TAG, "hide grace expired — stopping foreground service")
@@ -119,6 +120,12 @@ class BulbulAccessibilityService : AccessibilityService() {
                     trackForegroundApp(event.packageName?.toString())
                 }
                 reevaluateBubble()
+                // A second look shortly after: the window list and the focus flags can
+                // lag the event that announced them (the keyboard's window is not always
+                // listed yet, a password flag can still describe the app we just left).
+                // Without it a bubble could stay hidden until some later, unrelated event.
+                handler.removeCallbacks(recheckRunnable)
+                handler.postDelayed(recheckRunnable, RECHECK_MS)
             }
             // Only delivered while CorrectionWatcher has turned it on (see
             // applyTextWatch below) — NOT part of the static config, so this
@@ -200,6 +207,7 @@ class BulbulAccessibilityService : AccessibilityService() {
     /// two seconds and never become visually obvious.
     private fun reevaluateBubble() {
         val shouldShow = shouldShowBubble()
+        logGateChange(shouldShow)
 
         if (shouldShow) {
             // Any pending hide was a flap — cancel it.
@@ -244,6 +252,20 @@ class BulbulAccessibilityService : AccessibilityService() {
     /// transcribe with) and, worse, its own overlay window could sit on
     /// top of the very field the user was trying to type into. Stays down
     /// until the wizard's own "Done" screen calls complete_onboarding.
+    /// One log line each time the show/hide inputs change, so "the bubble did not
+    /// appear" can be diagnosed from `adb logcat -s BulbulA11y` alone: it says which
+    /// of keyboard, password field, snooze or unfinished setup is holding it down.
+    private var lastGate: String? = null
+
+    private fun logGateChange(shouldShow: Boolean) {
+        val gate = "ime=${isImeVisible()} password=$passwordFocused " +
+            "snoozed=${BulbulConfig.isSnoozed(this)} setupDone=${BulbulConfig.onboardingCompleted(this)}"
+        if (gate != lastGate) {
+            lastGate = gate
+            Log.d(TAG, "bubble gate: $gate -> ${if (shouldShow) "show" else "hide"}")
+        }
+    }
+
     private fun shouldShowBubble(): Boolean {
         return isImeVisible() && !passwordFocused && !BulbulConfig.isSnoozed(this) &&
             BulbulConfig.onboardingCompleted(this)
@@ -272,6 +294,9 @@ class BulbulAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "BulbulA11y"
 
+        /// Delay of the follow-up evaluation after a focus/window event.
+        private const val RECHECK_MS = 300L
+
         /// The last real foreground-app package (not Bulbul, the IME, or
         /// system UI). Read by the foreground service at record time to tag
         /// the dictation with its target app. Volatile: written on the
@@ -282,6 +307,10 @@ class BulbulAccessibilityService : AccessibilityService() {
         /// Live instance, so the foreground service can notify us of a snooze.
         @Volatile
         private var instance: BulbulAccessibilityService? = null
+
+        /// True while the system has the service connected (it is not just
+        /// switched on in Settings). False after the process was killed.
+        fun isConnected(): Boolean = instance != null
 
         /// CorrectionWatcher → a11y service hook: bracket the live
         /// TYPE_VIEW_TEXT_CHANGED subscription around a single watch's

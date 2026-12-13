@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Allow background usage</title>
+<!-- Kept in two places: this copy is loaded by the native setup screen; public/battery_howto/ is the same file for the setup replay. Edit both. -->
+<style>
+  :root {
+    --ink: #181b21;
+    --body: #5a6371;
+    --muted: #7d8693;
+    --line: #e6e9ee;
+    --teal: #1f8c82;
+    --mint: #5ec8c0;
+    --mint-wash: #e7f6f4;
+    --card: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: transparent; font-family: system-ui, -apple-system, "Roboto", sans-serif; color: var(--ink); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .how { width: 100%; padding: 4px 2px 0; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+
+  /* The phone screen, drawn on a fixed 340x280 canvas and scaled to the width. */
+  .stage { width: 100%; max-width: 300px; aspect-ratio: 340 / 280; position: relative; border-radius: 24px; background: var(--card); box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgba(24,27,33,.06), 0 18px 34px -16px rgba(31,90,100,.35); overflow: hidden; }
+  .canvas { position: absolute; left: 0; top: 0; width: 340px; height: 280px; transform-origin: 0 0; }
+
+  .bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: #fff; z-index: 3; }
+  .bar svg { flex: none; }
+  .bar .ttl { font-size: calc(16px * var(--tz, 1)); font-weight: 600; transition: opacity .2s; }
+
+  .scr { position: absolute; left: 0; right: 0; top: 44px; bottom: 0; opacity: 0; transform: translateX(16px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
+  .scr.on { opacity: 1; transform: none; }
+  .scr.out { opacity: 0; transform: translateX(-16px); }
+
+  .row { position: absolute; left: 10px; right: 10px; border-radius: 14px; display: flex; align-items: center; gap: 12px; padding: 0 14px; transition: background .25s; }
+  .row.hit { background: var(--mint-wash); }
+  .row .tx { flex: 1; min-width: 0; }
+  .row .nm { font-size: calc(14px * var(--tz, 1)); font-weight: 600; }
+  .row .sb { font-size: calc(11px * var(--tz, 1)); color: var(--muted); margin-top: 1px; line-height: 1.3; }
+  .row .chev { flex: none; opacity: .45; }
+  .ghost .nm, .ghost .sb { color: #a3abb7; }
+  .ghost .nm { font-weight: 500; }
+  .sec { position: absolute; left: 24px; font-size: calc(11px * var(--tz, 1)); font-weight: 700; color: #8b94a8; }
+
+  /* App battery usage page */
+  .hdr { position: absolute; left: 0; right: 0; top: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .hdr img { width: 52px; height: 52px; border-radius: 14px; }
+  .hdr b { font-size: calc(16px * var(--tz, 1)); }
+  .sec { position: absolute; left: 24px; font-size: calc(11px * var(--tz, 1)); font-weight: 700; color: #8b94a8; }
+  .tg { flex: none; width: 40px; height: 24px; border-radius: 12px; background: #2f7cf6; position: relative; }
+  .tg::after { content: ""; position: absolute; right: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+
+  /* choice list: Optimised / Unrestricted */
+  .opt .tick { flex: none; width: 22px; height: 22px; display: grid; place-items: center; opacity: 0; transform: scale(.4); transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1); }
+  .opt.sel .tick { opacity: 1; transform: none; }
+  .opt.sel .nm, .opt.sel .sb { color: #2f7cf6; }
+  .ok { position: absolute; left: 50%; top: 186px; transform: translateX(-50%) scale(.8); display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; border-radius: 999px; background: var(--mint-wash); color: var(--teal); font-size: calc(14px * var(--tz, 1)); font-weight: 700; opacity: 0; transition: opacity .3s, transform .4s cubic-bezier(.3,1.5,.5,1); white-space: nowrap; }
+  .ok.on { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  /* the touch marker */
+  .dot { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgba(31,140,130,.22); border: 2px solid var(--teal); box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 3px 10px rgba(20,40,50,.28); z-index: 9; opacity: 0; transform: translate(300px, 270px); transition: transform .75s cubic-bezier(.4,.1,.2,1), opacity .3s; pointer-events: none; }
+  .dot::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 2px #fff; }
+  .dot::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--teal); opacity: 0; }
+  .dot.show { opacity: 1; }
+  .dot.tap::after { animation: rip .6s ease-out; }
+  @keyframes rip { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
+
+  /* caption and progress */
+  .cap { width: 100%; max-width: 340px; min-height: 76px; text-align: center; transition: opacity .25s; }
+  .cap.swap { opacity: 0; }
+  .cap .n { font-size: 12px; font-weight: 700; color: var(--teal); letter-spacing: .02em; }
+  .cap .t { font-size: 19px; font-weight: 700; margin-top: 2px; }
+  .cap .s { font-size: 12.5px; color: var(--body); margin-top: 3px; line-height: 1.4; }
+  .segs { width: 100%; max-width: 300px; display: flex; gap: 6px; }
+  .segs i { flex: 1; height: 4px; border-radius: 2px; background: #d9dee6; overflow: hidden; position: relative; }
+  .segs i b { position: absolute; inset: 0; background: var(--teal); transform: scaleX(0); transform-origin: 0 50%; }
+  .segs i.done b { transform: none; }
+  .segs i.cur b { transform: scaleX(1); transition: transform var(--dur, 3s) linear; }
+  .hint { width: 100%; max-width: 340px; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; padding: 0 6px; }
+</style>
+</head>
+<body>
+<div class="how">
+  <div class="stage" id="stage">
+    <div class="canvas" id="canvas">
+      <div class="bar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#181b21" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+        <span class="ttl" id="ttl">App battery usage</span>
+      </div>
+
+      <!-- 1: Bulbul's App battery usage page -->
+      <div class="scr" id="s1">
+        <div class="hdr"><img src="bulbul-mark.png" alt=""><b>Bulbul</b></div>
+        <div class="sec" style="top:92px">Manage battery usage</div>
+        <div class="row" id="r-bg" style="top:112px;height:64px"><div class="tx"><div class="nm">Allow background usage</div><div class="sb">Enable for real-time updates</div></div><div class="tg"></div><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#181b21" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></div>
+      </div>
+
+      <!-- 2 and 3: the choice -->
+      <div class="scr" id="s2">
+        <div class="row" style="top:8px;height:44px"><div class="tx"><div class="nm">Allow background usage</div></div><div class="tg"></div></div>
+        <div class="row opt sel" id="o-op" style="top:60px;height:62px"><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f7cf6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="tx"><div class="nm">Optimised</div><div class="sb">Recommended for most apps</div></div></div>
+        <div class="row opt" id="o-un" style="top:122px;height:62px"><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f7cf6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="tx"><div class="nm">Unrestricted</div><div class="sb">Allow battery usage in background</div></div></div>
+        <div class="ok" id="ok"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1f8c82"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Bulbul can run in the background</div>
+      </div>
+
+      <div class="dot" id="dot"></div>
+    </div>
+  </div>
+
+  <div class="cap" id="cap"><div class="n" id="cn"></div><div class="t" id="ct"></div><div class="s" id="cs"></div></div>
+  <div class="segs" id="segs"><i><b></b></i><i><b></b></i><i><b></b></i></div>
+  <p class="hint">Yours may look a little different. Some phones say No restrictions instead of Unrestricted.</p>
+</div>
+
+<script>
+(function () {
+  // WebViews scale text with the system font size. The drawing is fixed-size art, so
+  // measure that scale and undo it inside the drawing (see --tz in the CSS above).
+  (function () {
+    var p = document.createElement("div");
+    p.style.cssText = "position:absolute;visibility:hidden;font-size:100px;line-height:1;margin:0;padding:0";
+    p.textContent = "A"; document.body.appendChild(p);
+    var z = p.getBoundingClientRect().height / 100; document.body.removeChild(p);
+    if (z > 0.5 && z < 4) document.documentElement.style.setProperty("--tz", String(1 / z));
+  })();
+  var $ = function (id) { return document.getElementById(id); };
+  var q = new URLSearchParams(location.search);
+  var freeze = q.has("freeze") ? parseInt(q.get("freeze"), 10) : 0;
+  var freezeAt = q.has("at") ? parseInt(q.get("at"), 10) : 99999;
+
+  if (q.has("w")) document.body.style.width = q.get("w") + "px";
+  var stage = $("stage"), canvas = $("canvas"), dot = $("dot");
+  function fit() { canvas.style.transform = "scale(" + (stage.clientWidth / 340) + ")"; }
+  // Shrinks the whole page, evenly, when the box it sits in is shorter than it
+  // wants to be, so it always shows in full without scrolling. Returns the
+  // height it would like at full size.
+  function fitPage() {
+    var how = document.querySelector(".how");
+    how.style.transform = "none";
+    var natural = Math.ceil(how.getBoundingClientRect().height) + 4;
+    var avail = window.innerHeight;
+    var s = (avail > 0 && natural > avail) ? Math.max(0.5, avail / natural) : 1;
+    how.style.transformOrigin = "top center";
+    how.style.transform = s < 1 ? "scale(" + s + ")" : "none";
+    return natural;
+  }
+  // Reports its natural height to whoever embeds it: the native setup screen
+  // (JS interface) or the React setup wizard (postMessage from an iframe).
+  function report() {
+    var h = fitPage();
+    if (window.Howto && Howto.height) Howto.height(h);
+    if (window.parent !== window) parent.postMessage({ howtoHeight: h }, "*");
+  }
+  fit(); report();
+  addEventListener("resize", function () { fit(); report(); });
+  addEventListener("load", report);
+
+  var scr = [null, $("s1"), $("s2")];
+  var segs = $("segs").children;
+  var timers = [];
+  var clock = 0;            // freeze mode: schedule order, not wall time
+  function at(ms, fn) {
+    if (freeze) { if (ms <= freezeAt) fn(); return; }
+    timers.push(setTimeout(fn, ms));
+  }
+  function clearAll() { timers.forEach(clearTimeout); timers = []; }
+
+  function show(n) {           // which of the two screens is on
+    for (var i = 1; i <= 2; i++) {
+      scr[i].classList.toggle("on", i === n);
+      scr[i].classList.remove("out");
+    }
+  }
+  function move(x, y) { dot.classList.add("show"); dot.style.transform = "translate(" + x + "px," + y + "px)"; }
+  function hide() { dot.classList.remove("show"); }
+  function tap() { dot.classList.remove("tap"); void dot.offsetWidth; dot.classList.add("tap"); }
+  function title(t) { $("ttl").textContent = t; }
+
+  function caption(i, t, s, dur) {
+    var cap = $("cap");
+    cap.classList.add("swap");
+    setTimeout(function () {
+      $("cn").textContent = "Step " + i + " of 3";
+      $("ct").textContent = t;
+      $("cs").textContent = s || "";
+      cap.classList.remove("swap");
+    }, freeze ? 0 : 200);
+    for (var k = 0; k < 3; k++) {
+      segs[k].className = k < i - 1 ? "done" : (k === i - 1 ? "cur" : "");
+    }
+    segs[i - 1].style.setProperty("--dur", dur + "ms");
+    // restart the fill
+    segs[i - 1].className = "";
+    void segs[i - 1].offsetWidth;
+    segs[i - 1].className = "cur";
+  }
+
+  var scenes = [
+    { ms: 3300, run: function () {
+      show(1); title("App battery usage");
+      caption(1, "Tap Allow background usage", "Bulbul's battery page opens straight to it.", 3300);
+      $("r-bg").classList.remove("hit");
+      at(300, function () { move(250, 190); });
+      at(1300, function () { tap(); $("r-bg").classList.add("hit"); });
+    } },
+    { ms: 3300, run: function () {
+      show(2); title("Allow background usage");
+      $("o-un").classList.remove("sel", "hit"); $("o-op").classList.add("sel"); $("ok").classList.remove("on");
+      caption(2, "Choose Unrestricted", "Not Optimised.", 3300);
+      move(300, 270);
+      at(300, function () { move(250, 198); });
+      at(1400, function () { tap(); $("o-un").classList.add("hit"); });
+      at(1700, function () { $("o-op").classList.remove("sel"); $("o-un").classList.add("sel"); });
+    } },
+    { ms: 3000, run: function () {
+      show(2); title("Allow background usage");
+      $("o-op").classList.remove("sel"); $("o-un").classList.add("sel", "hit");
+      caption(3, "Done. Go back to Bulbul", "Bulbul now stays ready in the background.", 3000);
+      hide();
+      at(200, function () { $("ok").classList.add("on"); });
+      at(2700, function () { $("ok").classList.remove("on"); });
+    } }
+  ];
+
+  var idx = 0;
+  function play() {
+    clearAll();
+    var sc = scenes[idx];
+    // A new loop starts from a clean slate.
+    if (idx === 0) { hide(); }
+    sc.run();
+    if (freeze) return;
+    timers.push(setTimeout(function () {
+      idx = (idx + 1) % scenes.length;
+      play();
+    }, sc.ms));
+  }
+
+  if (freeze) {
+    idx = freeze - 1;
+    // earlier scenes' lasting effects, so a frozen later scene looks right
+    play();
+  } else {
+    play();
+  }
+  // Tell the embedder the first scene is on screen, so it can fade from its
+  // still picture to this animation.
+  setTimeout(function () {
+    if (window.Howto && Howto.ready) Howto.ready();
+  }, 900);
+  // Pause when the page isn't visible so a backgrounded setup screen costs nothing.
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) clearAll(); else play();
+  });
+})();
+</script>
+</body>
+</html>
