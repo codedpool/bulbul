@@ -5002,42 +5002,33 @@ html:not(.platform-android) .fb-bird {
    has to run a size or two above the plain icon it replaces, or the icon reads
    as tiny. Frames are sized by their `width` attribute (the zero-specificity
    rules below), and anything that needs its own size says so after them. Each
-   icon also gets a fine dark-teal edge, so the cream parts keep their shape on
-   a white page instead of washing out. */
+   icon also gets a hairline edge, so the cream parts keep their shape on a
+   white page instead of washing out. Kept faint: it should be felt, not seen. */
 html:not(.platform-android) .ico-img {
-  filter: drop-shadow(0 0 0.6px rgba(18, 96, 90, 0.6)) drop-shadow(0 1px 1.6px rgba(18, 96, 90, 0.2));
+  filter: drop-shadow(0 0 0.5px rgba(18, 96, 90, 0.38)) drop-shadow(0 1px 1.2px rgba(18, 96, 90, 0.12));
 }
 :root[data-theme="dark"]:not(.platform-android) .ico-img {
-  filter: drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.55)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+  filter: drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.45)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3));
 }
 :where(html:not(.platform-android) .ico-img[width="20"]) { width: 26px; height: 26px; margin: -3px; }
 :where(html:not(.platform-android) .ico-img[width="22"]) { width: 28px; height: 28px; margin: -3px; }
 :where(html:not(.platform-android) .ico-img[width="24"]) { width: 30px; height: 30px; margin: -3px; }
 
-/* The sidebars: each icon sits on a soft teal clay tile, which is what lifts the
-   cream-coloured ones (Providers, Snippets, Dictionary) off a white or grey page. */
+/* The sidebars: a larger icon, and a soft tile only behind the page you are on. */
 .nav-icon,
 .settings-nav-icon { width: auto; height: auto; min-width: 16px; min-height: 16px; }
 .nav-icon .ico-img,
 .settings-nav-icon .ico-img {
-  width: 30px;
-  height: 30px;
-  margin: -4px 0;
+  width: 28px;
+  height: 28px;
+  margin: -3px 0;
   box-sizing: border-box;
-  border-radius: 10px;
-  background: linear-gradient(160deg, rgba(94, 200, 192, 0.2), rgba(94, 200, 192, 0.08));
-  box-shadow: inset 0 0 0 1px rgba(94, 200, 192, 0.2);
+  border-radius: 9px;
+  transition: background 120ms ease;
 }
-.settings-nav-icon .ico-img { width: 28px; height: 28px; margin: -3px 0; border-radius: 9px; }
-.nav-item:hover .nav-icon .ico-img,
-.settings-nav-item:hover .settings-nav-icon .ico-img { background: linear-gradient(160deg, rgba(94, 200, 192, 0.28), rgba(94, 200, 192, 0.12)); }
+.settings-nav-icon .ico-img { width: 26px; height: 26px; margin: -2px 0; border-radius: 8px; }
 .nav-item.active .nav-icon .ico-img,
-.settings-nav-item.active .settings-nav-icon .ico-img {
-  background: linear-gradient(160deg, rgba(94, 200, 192, 0.34), rgba(94, 200, 192, 0.16));
-  box-shadow: inset 0 0 0 1px rgba(94, 200, 192, 0.34);
-}
-:root[data-theme="dark"] .nav-icon .ico-img,
-:root[data-theme="dark"] .settings-nav-icon .ico-img { background: linear-gradient(160deg, rgba(94, 200, 192, 0.22), rgba(94, 200, 192, 0.1)); }
+.settings-nav-item.active .settings-nav-icon .ico-img { background: rgba(94, 200, 192, 0.2); }
 
 .mode-icon .ico-img { width: 28px; height: 28px; margin: -2px; }
 .ps-where .ico-img { width: 26px; height: 26px; margin: -3px 0; }
