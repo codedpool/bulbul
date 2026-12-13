@@ -5023,13 +5023,14 @@ html:not(.platform-android) .ico-img {
   height: 28px;
   /* Drawn larger than the row it sits in: the margin cancels the extra, so the
      rows keep their original height and the menu can grow (it gains Note Taker
-     and Meeting Helper) without ever needing more room. */
-  margin: -6px 0;
+     and Meeting Helper) without ever needing more room. The side margins do the
+     same for width, so labels like "Meeting Helper" keep their one line. */
+  margin: -6px;
   box-sizing: border-box;
   border-radius: 9px;
   transition: background 120ms ease;
 }
-.settings-nav-icon .ico-img { width: 26px; height: 26px; margin: -5px 0; border-radius: 8px; }
+.settings-nav-icon .ico-img { width: 26px; height: 26px; margin: -5px; border-radius: 8px; }
 .nav-item.active .nav-icon .ico-img,
 .settings-nav-item.active .settings-nav-icon .ico-img { background: rgba(94, 200, 192, 0.2); }
 
