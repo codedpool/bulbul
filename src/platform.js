@@ -100,4 +100,5 @@ if (typeof document !== "undefined") {
 }
 
 // Bulbul's listing on Google Play (the Android build lives here).
+export const GITHUB_REPO_URL = "https://github.com/codedpool/bulbul";
 export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=xyz.bulbultypes.app";

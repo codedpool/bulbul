@@ -1083,6 +1083,8 @@ html.platform-android .sp-phone-list li {
 html.platform-android .sp-phone-ico { width: 52px; height: 50px; flex: none; object-fit: contain; }
 html.platform-android .sp-phone-text { flex: 1; min-width: 0; }
 html.platform-android .sp-phone-list .sp-btn { height: 38px; padding: 0 18px; border-radius: 19px; }
+html.platform-android .sp-phone .sp-star { padding-top: 14px; }
+html.platform-android .sp-phone .sp-star-btn { height: 38px; padding: 0 16px; border-radius: 19px; }
 
 /* ── Style (phone): pick where, pick a tone, watch a message change ── */
 html.platform-android .m-style { gap: 14px; }

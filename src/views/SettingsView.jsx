@@ -16,10 +16,11 @@ import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo, DEFAULT_POLISH_HOTKEY } from "../hotkeyDefaults.js";
 import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
 import { LocalModelsPane } from "../components/LocalModels.jsx";
-import { AUTOSTART_LABEL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THIS_DEVICE, YOUR_DEVICE, PLAY_STORE_URL } from "../platform.js";
+import { AUTOSTART_LABEL, GITHUB_REPO_URL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THIS_DEVICE, YOUR_DEVICE, PLAY_STORE_URL } from "../platform.js";
 import PlayStoreIcon from "../components/PlayStoreIcon.jsx";
 import Mascot, { MobileBird } from "../components/Mascot.jsx";
 import SponsorView from "./SponsorView.jsx";
+import StarIcon from "../components/StarIcon.jsx";
 import settingsFootBird from "../assets/mascot/privacy-keep.webp";
 
 const MODES = [
@@ -1593,6 +1594,7 @@ function PaneAboutAndroid({ checkUpdates, onResetSetup, onOpenFeedback, onOpenSp
   const rows = [
     onOpenFeedback && { icon: "bubble", title: "Write to the developer", hint: "Ideas, problems, or a hello", onClick: onOpenFeedback, lead: true },
     { icon: "heart-filled", title: "Sponsor Bulbul", hint: "Free and open source", onClick: onOpenSponsor || (() => openUrl("https://bulbultypes.xyz/sponsor")) },
+    { node: <StarIcon size={26} />, title: "Star Bulbul", hint: "Helps others find it", onClick: () => openUrl(GITHUB_REPO_URL) },
     { icon: "info", title: "Report a bug", hint: "On GitHub", onClick: () => openUrl("https://github.com/codedpool/bulbul/issues/new") },
     { icon: "copy", title: copied ? "Copied" : "Copy support email", hint: "support@bulbultypes.xyz", onClick: copyEmail },
     { icon: "external", title: "Website", hint: "bulbultypes.xyz", onClick: () => openUrl("https://bulbultypes.xyz") },
@@ -1749,6 +1751,12 @@ function PaneAbout({ checkUpdates, updateState, onResetSetup, onOpenFeedback, st
       <Row title="Report a bug">
         <button className="sk-help-btn" onClick={() => openUrl("https://github.com/codedpool/bulbul/issues/new")}>
           Open GitHub
+        </button>
+      </Row>
+      <Row title="Star Bulbul" hint="Helps other people find it.">
+        <button className="sk-help-btn sk-play-btn" onClick={() => openUrl(GITHUB_REPO_URL).catch(() => {})}>
+          <StarIcon size={16} />
+          <span>Star on GitHub</span>
         </button>
       </Row>
       </Group>

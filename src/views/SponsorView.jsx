@@ -9,7 +9,8 @@ import payUpi from "../assets/sponsor/pay-upi.webp";
 import payPaypal from "../assets/sponsor/pay-paypal.webp";
 import payGithub from "../assets/sponsor/pay-github.webp";
 import { PaneHeader } from "../components/SettingsKit.jsx";
-import { IS_ANDROID } from "../platform.js";
+import StarIcon from "../components/StarIcon.jsx";
+import { GITHUB_REPO_URL, IS_ANDROID } from "../platform.js";
 import "./Sponsor.css";
 
 // Payment details live here only, so change them in one place.
@@ -46,6 +47,20 @@ function open(url) {
   openUrl(url).catch(() => {});
 }
 
+// The last thing on the page: for anyone who can't chip in, a star is the
+// next best thing.
+function StarRow() {
+  return (
+    <div className="sp-star">
+      <StarIcon size={26} className="sp-star-ico" />
+      <p className="sp-star-text">Can't chip in? A star helps others find Bulbul.</p>
+      <button type="button" className="sp-btn sp-btn-quiet sp-star-btn" onClick={() => open(GITHUB_REPO_URL)}>
+        Star on GitHub
+      </button>
+    </div>
+  );
+}
+
 // `compact` is the version inside the Settings window: same content and the same
 // in-app page, laid out for the narrower pane.
 function PhoneSponsor() {
@@ -65,7 +80,7 @@ function PhoneSponsor() {
         <img className="sp-phone-bird" src={payUpi} alt="" aria-hidden draggable={false} />
         <div>
           <h1>Bulbul stays free.</h1>
-          <p>No subscription, no paywall. If it saves you time, here are three ways to chip in.</p>
+          <p>No subscription, no paywall. Chip in if it saves you time.</p>
         </div>
       </header>
 
@@ -76,10 +91,10 @@ function PhoneSponsor() {
         <button type="button" className="sp-phone-cta" onClick={openUpi}>
           Open UPI app
         </button>
-        <p className="sp-text">Pick GPay, PhonePe, Paytm or any UPI app on this phone. The payee is filled in for you.</p>
+        <p className="sp-text">Opens your UPI app with the payee filled in.</p>
         {upiFail && (
           <p className="sp-phone-warn" role="alert">
-            No UPI app answered. Copy the ID below and paste it into your UPI app instead.
+            No UPI app answered. Copy the ID and paste it into your UPI app.
           </p>
         )}
         <div className="sp-id">
@@ -109,7 +124,7 @@ function PhoneSponsor() {
           <img className="sp-phone-ico" src={payPaypal} alt="" aria-hidden draggable={false} />
           <div className="sp-phone-text">
             <h2 className="sp-title">PayPal</h2>
-            <p className="sp-text">From anywhere, with a card or your PayPal balance.</p>
+            <p className="sp-text">Card or balance, from anywhere.</p>
           </div>
           <button type="button" className="sp-btn sp-btn-primary" onClick={() => open(PAYPAL_URL)}>Open</button>
         </li>
@@ -117,16 +132,14 @@ function PhoneSponsor() {
           <img className="sp-phone-ico" src={payGithub} alt="" aria-hidden draggable={false} />
           <div className="sp-phone-text">
             <h2 className="sp-title">GitHub Sponsors</h2>
-            <p className="sp-text">Once or every month, from your GitHub account.</p>
+            <p className="sp-text">One-time or monthly.</p>
           </div>
           <button type="button" className="sp-btn sp-btn-primary" onClick={() => open(GITHUB_URL)}>Open</button>
         </li>
       </ul>
 
-      <p className="sp-foot">
-        Contributions go toward the website and domain, testing devices, and the time it takes to keep Bulbul free on
-        every platform. A star on GitHub helps too. Thank you for using it.
-      </p>
+      <p className="sp-foot">Your support covers the domain, test devices and the time to keep Bulbul free.</p>
+      <StarRow />
     </div>
   );
 }
@@ -141,15 +154,14 @@ export default function SponsorView({ compact = false }) {
       {compact ? (
         <PaneHeader
           title="Sponsor Bulbul"
-          lede="Bulbul stays free, with no subscription and no paywall. If it saves you time, here are three ways to chip in. A star on GitHub means a lot too."
+          lede="No subscription, no paywall. Chip in if it saves you time."
         />
       ) : (
         <header className="page-header">
           <h1>Bulbul stays free. Help keep it alive.</h1>
           <p className="muted small">
-            I'm an open-source developer from a small town in India, building free tools for everyone. Bulbul has no
-            subscription and no paywall. If it saves you time and you'd like to chip in, here are three ways. A star on
-            GitHub means a lot too.
+            I'm an open-source developer from a small town in India. Bulbul has no subscription and no paywall, so chip
+            in if it saves you time.
           </p>
         </header>
       )}
@@ -163,7 +175,7 @@ export default function SponsorView({ compact = false }) {
           <h2 id="sp-upi-title" className="sp-title">
             UPI <span className="sp-meta">India</span>
           </h2>
-          <p className="sp-text">Scan with GPay, PhonePe, Paytm, or any UPI app. It works from this screen too.</p>
+          <p className="sp-text">Scan with GPay, PhonePe, Paytm or any UPI app.</p>
           <div className="sp-id">
             <span className="sp-id-label">UPI ID</span>
             <div className="sp-id-row">
@@ -179,7 +191,7 @@ export default function SponsorView({ compact = false }) {
           <img className="sp-bird" src={payPaypal} alt="" aria-hidden draggable={false} />
           <div className="sp-card-body">
             <h2 id="sp-paypal-title" className="sp-title">PayPal</h2>
-            <p className="sp-text">From anywhere, with a card or your PayPal balance.</p>
+            <p className="sp-text">Card or balance, from anywhere.</p>
             <div className="sp-actions">
               <button type="button" className="sp-btn sp-btn-primary" onClick={() => open(PAYPAL_URL)}>
                 Open PayPal
@@ -193,7 +205,7 @@ export default function SponsorView({ compact = false }) {
           <img className="sp-bird" src={payGithub} alt="" aria-hidden draggable={false} />
           <div className="sp-card-body">
             <h2 id="sp-github-title" className="sp-title">GitHub Sponsors</h2>
-            <p className="sp-text">Sponsor once or every month, from your GitHub account.</p>
+            <p className="sp-text">One-time or monthly.</p>
             <div className="sp-actions">
               <button type="button" className="sp-btn sp-btn-primary" onClick={() => open(GITHUB_URL)}>
                 Open GitHub
@@ -204,10 +216,8 @@ export default function SponsorView({ compact = false }) {
         </section>
       </div>
 
-      <p className="sp-foot">
-        Contributions go toward the website and domain, testing devices, and the time it takes to keep Bulbul free on
-        every platform. Thank you for using it.
-      </p>
+      <p className="sp-foot">Your support covers the domain, test devices and the time to keep Bulbul free.</p>
+      <StarRow />
     </div>
   );
 }

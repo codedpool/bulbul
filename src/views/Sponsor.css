@@ -147,3 +147,16 @@
 .sp-compact .sp-card .sp-bird { width: 62px; height: 60px; }
 .sp-compact .sp-card-body .sp-text { min-height: 4.5em; }
 .sp-compact .sp-foot { margin-top: 0; }
+
+/* ── Star Bulbul: the last row, quieter than the ways to chip in ── */
+.sp-star {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.sp-star-ico { flex: none; filter: drop-shadow(0 3px 4px rgba(201, 138, 20, 0.28)); }
+.sp-star-text { flex: 1; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--text-muted); }
+.sp-star-btn { flex: none; }
