@@ -268,6 +268,27 @@ function App() {
   const showQsPicker = import.meta.env.DEV && !IS_ANDROID;
   const qsVariant = showQsPicker ? qsPick : "current";
   const pickQsVariant = (v) => { setQsPick(v); saveVariant(v); };
+  // Dev only: Ctrl+Shift+O opens the setup wizard as a throwaway preview. It
+  // works on a copy of the config, so nothing it does touches the real one.
+  const [onbPreview, setOnbPreview] = useState(null);
+  useEffect(() => {
+    if (!import.meta.env.DEV || IS_ANDROID) return undefined;
+    const onKey = (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        setOnbPreview((p) =>
+          p
+            ? null
+            : config
+              ? // Show what a fresh install sees: the platform's default talk keys, not whatever this machine has saved.
+                { ...config, onboarding_completed: false, hotkey: IS_LINUX ? "Ctrl+Alt+Space" : "Ctrl+Win", mouse_button: "middle" }
+              : null,
+        );
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [config]);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [autostart, setAutostart] = useState(false);
   const [autostartError, setAutostartError] = useState("");
@@ -525,6 +546,23 @@ function App() {
   const themePref = config.theme || "light";
   const resolvedTheme =
     themePref === "system" ? (systemDark ? "dark" : "light") : themePref === "dark" ? "dark" : "light";
+
+  if (onbPreview) {
+    return (
+      <>
+        <OnboardingWizard
+          preview
+          config={onbPreview}
+          updateConfig={async (next) => setOnbPreview(next)}
+          onComplete={() => {
+            applyTheme(config.theme || "light");
+            setOnbPreview(null);
+          }}
+        />
+        <TooltipProvider />
+      </>
+    );
+  }
 
   if (!config.onboarding_completed) {
     return (

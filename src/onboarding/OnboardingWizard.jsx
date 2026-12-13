@@ -29,6 +29,15 @@ import { useInPageChordFallback } from "../inPageHotkey.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
 import MouseButtonRecorder, { mouseButtonLabel } from "../components/MouseButtonRecorder.jsx";
+import {
+  DesktopApiKey,
+  DesktopDone,
+  DesktopHotkey,
+  DesktopLanguage,
+  DesktopMouse,
+  DesktopWelcome,
+  ThemeSwitch,
+} from "./DesktopSteps.jsx";
 import "./onboarding.css";
 import "./onboarding-desktop.css";
 
@@ -103,7 +112,7 @@ const HOTKEY_PRESETS_LINUX = [
   },
 ];
 
-const HOTKEY_PRESETS = IS_MAC
+export const HOTKEY_PRESETS = IS_MAC
   ? HOTKEY_PRESETS_MAC
   : IS_LINUX
     ? HOTKEY_PRESETS_LINUX
@@ -113,14 +122,14 @@ const HOTKEY_PRESETS = IS_MAC
 // key-paste flow differ from desktop), so Android gets its own recording while
 // desktop keeps the original.
 const VIDEO_ID = IS_ANDROID ? "DFdMRX1sPHI" : "lRo4r_b4twI";
-const VIDEO_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`;
-const VIDEO_EMBED = `https://www.youtube-nocookie.com/embed/${VIDEO_ID}`;
+export const VIDEO_URL = `https://www.youtube.com/watch?v=${VIDEO_ID}`;
+export const VIDEO_EMBED = `https://www.youtube-nocookie.com/embed/${VIDEO_ID}`;
 
 // Sample line deliberately seeded with "um", "uh", "like" so the cleanup
 // pass visibly removes them — the user sees Bulbul not just transcribe but
 // clean. If they're on Raw mode every filler stays, which is also useful
 // feedback ("ah, that's what Raw mode means").
-const SAMPLE_LINE = "Hi Bulbul, um, this is, uh, my first test, and like, it looks great.";
+export const SAMPLE_LINE = "Hi Bulbul, um, this is, uh, my first test, and like, it looks great.";
 
 // Mac inserts a one-time Permissions step between Welcome and the API
 // key entry. Non-Mac platforms skip it (Windows has no permission gate;
@@ -159,7 +168,7 @@ function androidStepSequence(config) {
   return [...recap, "name", "apiKey", "language", "overlayAdjuster", "dictateTest", "done"];
 }
 
-export default function OnboardingWizard({ config, updateConfig, onComplete, recovery = false, onRecovered }) {
+export default function OnboardingWizard({ config, updateConfig, onComplete, recovery = false, onRecovered, preview = false }) {
   const androidSequence = androidStepSequence(config);
   const STEP_SEQUENCE = recovery
     ? ["permissions"]
@@ -176,6 +185,11 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
   const isAndroidReplay = IS_ANDROID && !!config.onboarding_ever_completed;
   const GLOBAL_STEP_OFFSET = IS_ANDROID && !isAndroidReplay ? 4 : 0;
   const GLOBAL_TOTAL_STEPS = IS_ANDROID ? 10 : null;
+
+  // Desktop gets the illustrated, low-text layout (DesktopSteps.jsx). Android
+  // keeps the original steps below; the Mac permissions gate is shared.
+  const V2 = !IS_ANDROID;
+  const DoneStep = V2 ? DesktopDone : StepDone;
 
   const [step, setStep] = useState(0);
   const totalSteps = GLOBAL_TOTAL_STEPS ?? STEP_SEQUENCE.length;
@@ -246,7 +260,9 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
   }
 
   async function finish() {
-    await invoke("complete_onboarding");
+    // A dev preview must not write anything (complete_onboarding also turns
+    // launch-at-login on), so it just closes.
+    if (!preview) await invoke("complete_onboarding");
     onComplete();
   }
 
@@ -285,7 +301,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
   }, []);
 
   return (
-    <div className="onb-shell">
+    <div className={`onb-shell${V2 ? " onb-v2" : ""}`}>
       <header className="onb-top">
         <div className="onb-brand">
           <img src={bulbulMark} alt="" className="onb-brand-mark" aria-hidden />
@@ -311,7 +327,8 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
               nothing would just read as broken — dropped here, not just
               hidden. Desktop/Mac never show these images and keep the
               toggle as before. */}
-          {!IS_ANDROID && (
+          {V2 && <ThemeSwitch config={config} updateConfig={updateConfig} />}
+          {!IS_ANDROID && !V2 && (
             <button
               className="onb-tb-btn"
               onClick={toggleTheme}
@@ -349,14 +366,16 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
         </div>
       </header>
 
-      <main className="onb-page" key={step}>
-        {currentStepName === "welcome" && (
+      <main className={`onb-page${V2 && currentStepName !== "permissions" ? " ob-page" : ""}`} key={step}>
+        {currentStepName === "welcome" && (V2 ? (
+          <DesktopWelcome config={config} updateConfig={updateConfig} onNext={goNext} />
+        ) : (
           <StepWelcome
             config={config}
             updateConfig={updateConfig}
             onNext={goNext}
           />
-        )}
+        ))}
         {currentStepName === "permissions" && (
           <StepPermissions
             onBack={recovery ? undefined : goBack}
@@ -401,38 +420,46 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
         {currentStepName === "name" && (
           <StepName config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
         )}
-        {currentStepName === "apiKey" && (
+        {currentStepName === "apiKey" && (V2 ? (
+          <DesktopApiKey config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
+        ) : (
           <StepApiKey
             config={config}
             updateConfig={updateConfig}
             onBack={goBack}
             onNext={goNext}
           />
-        )}
-        {currentStepName === "language" && (
+        ))}
+        {currentStepName === "language" && (V2 ? (
+          <DesktopLanguage config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
+        ) : (
           <StepLanguage
             config={config}
             updateConfig={updateConfig}
             onBack={goBack}
             onNext={goNext}
           />
-        )}
-        {currentStepName === "hotkey" && (
+        ))}
+        {currentStepName === "hotkey" && (V2 ? (
+          <DesktopHotkey config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
+        ) : (
           <StepHotkey
             config={config}
             updateConfig={updateConfig}
             onBack={goBack}
             onNext={goNext}
           />
-        )}
-        {currentStepName === "mouseMode" && (
+        ))}
+        {currentStepName === "mouseMode" && (V2 ? (
+          <DesktopMouse config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
+        ) : (
           <StepMouseMode
             config={config}
             updateConfig={updateConfig}
             onBack={goBack}
             onNext={goNext}
           />
-        )}
+        ))}
         {currentStepName === "overlayAdjuster" && (
           <StepOverlayAdjuster
             config={config}
@@ -445,7 +472,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
           <StepDictateTest onBack={goBack} onNext={goNext} />
         )}
         {currentStepName === "done" && (
-          <StepDone
+          <DoneStep
             onFinish={finish}
             hotkey={config.hotkey}
             language={languageLabel(config.language)}
@@ -569,7 +596,7 @@ function PageChick({ src }) {
   );
 }
 
-function ArrowIcon({ dir = "right" }) {
+export function ArrowIcon({ dir = "right" }) {
   return (
     <svg className="onb-arrow" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {dir === "left" ? <path d="M13 8H3M7 4L3 8l4 4" /> : <path d="M3 8h10M9 4l4 4-4 4" />}
@@ -1076,7 +1103,7 @@ function StepPermissions({ onBack, onNext, recovery = false }) {
   );
 }
 
-const THEME_OPTIONS = [
+export const THEME_OPTIONS = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
   { value: "system", label: "System" },
@@ -1323,7 +1350,7 @@ function StepApiKey({ config, updateConfig, onBack, onNext }) {
 // dropdown minus the buckets we already surface as primary radios (English,
 // Hindi, Hinglish) and minus "auto" (its own radio). Alphabetised by display
 // label so users can scan to the one they want.
-const OTHER_LANGUAGES = [
+export const OTHER_LANGUAGES = [
   { code: "ar", label: "Arabic" },
   { code: "zh", label: "Chinese" },
   { code: "nl", label: "Dutch" },
@@ -1353,7 +1380,7 @@ const OTHER_LANGUAGE_CODES = OTHER_LANGUAGES.map((l) => l.code);
 // in practice they want Devanagari output for code-switched Hindustani, and
 // can pick Hinglish instead if they'd rather have it romanized. There is no
 // Urdu/Arabic-script option. English-locale users get English.
-function detectDefaultLanguage() {
+export function detectDefaultLanguage() {
   const tag = (navigator.language || "en").toLowerCase();
   const primary = tag.split("-")[0];
   if (primary === "hi" || primary === "ur") return { bucket: "hindi", otherCode: "" };
@@ -1362,7 +1389,7 @@ function detectDefaultLanguage() {
   return { bucket: "auto", otherCode: "" };
 }
 
-function codeFromPick(bucket, otherCode) {
+export function codeFromPick(bucket, otherCode) {
   if (bucket === "english") return "en";
   if (bucket === "hindi") return "hi";
   if (bucket === "hinglish") return "hi-Latn";
@@ -1370,7 +1397,7 @@ function codeFromPick(bucket, otherCode) {
   return "auto";
 }
 
-function bucketFromCode(code) {
+export function bucketFromCode(code) {
   if (code === "en") return "english";
   if (code === "hi") return "hindi";
   if (code === "hi-Latn") return "hinglish";
@@ -1379,7 +1406,7 @@ function bucketFromCode(code) {
 }
 
 // Display name for the language stored in config, for the finish recap.
-function languageLabel(code) {
+export function languageLabel(code) {
   const bucket = bucketFromCode(code);
   if (bucket === "other") return OTHER_LANGUAGES.find((l) => l.code === code)?.label || code;
   return LANG_BADGE[bucket || "auto"];
@@ -1510,7 +1537,7 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
   );
 }
 
-const LANG_BADGE = {
+export const LANG_BADGE = {
   english: "English",
   hindi: "Hindi",
   hinglish: "Hinglish",
@@ -1520,7 +1547,7 @@ const LANG_BADGE = {
 // What the sample dictation looks like once cleaned up. Illustrative only:
 // "another language" and auto-detect show the English line, since the shape
 // (fillers dropped, punctuation added) is the same in every language.
-const LANG_SAMPLES = {
+export const LANG_SAMPLES = {
   hindi: {
     said: "हाय बुलबुल, उम, ये मेरा, उह, पहला टेस्ट है, और, मतलब, ये बढ़िया लग रहा है।",
     lands: "हाय बुलबुल, ये मेरा पहला टेस्ट है, और ये बढ़िया लग रहा है।",
@@ -1537,7 +1564,7 @@ const LANG_SAMPLES = {
 
 // Same sentence as the English sample, in each language on the "Another
 // language" list: what you'd say (with fillers) and what lands.
-const OTHER_SAMPLES = {
+export const OTHER_SAMPLES = {
   ar: { dir: "rtl", said: "مرحباً بلبل، أممم، هذا، يعني، اختباري الأول، وكأنه، يبدو رائعاً.", lands: "مرحباً بلبل، هذا اختباري الأول، ويبدو رائعاً." },
   zh: { said: "你好 Bulbul，嗯，这是，呃，我的第一次测试，然后，就是，看起来很棒。", lands: "你好 Bulbul，这是我的第一次测试，看起来很棒。" },
   nl: { said: "Hoi Bulbul, eh, dit is, uhm, mijn eerste test, en, zeg maar, het ziet er geweldig uit.", lands: "Hoi Bulbul, dit is mijn eerste test, en het ziet er geweldig uit." },
@@ -1592,7 +1619,7 @@ function LangSide({ pick, code, label }) {
 // theme tokens (background, border, text colour), and on Windows it pops up
 // stretched across the whole viewport with no scroll cap — both jarring next
 // to the rest of the wizard.
-function LanguageCombo({ value, options, onChange }) {
+export function LanguageCombo({ value, options, onChange }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   // Flip the list above the trigger when it wouldn't fit below (the sticky
@@ -2978,7 +3005,7 @@ function HoldIndicator({ state, hotkey, errorMsg, requiredParts, pressedKeys }) 
   );
 }
 
-function MicIcon({ active }) {
+export function MicIcon({ active }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -2999,7 +3026,7 @@ function MicIcon({ active }) {
   );
 }
 
-function EyeIcon() {
+export function EyeIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M2.5 12C4.4 8 7.9 5.75 12 5.75S19.6 8 21.5 12C19.6 16 16.1 18.25 12 18.25S4.4 16 2.5 12z" />
@@ -3008,7 +3035,7 @@ function EyeIcon() {
   );
 }
 
-function EyeOffIcon() {
+export function EyeOffIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M2.5 12C4.4 8 7.9 5.75 12 5.75S19.6 8 21.5 12C19.6 16 16.1 18.25 12 18.25S4.4 16 2.5 12z" />
@@ -3044,7 +3071,7 @@ function InfoIcon() {
   );
 }
 
-function matchPreset(hotkey) {
+export function matchPreset(hotkey) {
   const preset = HOTKEY_PRESETS.find((p) => p.value === hotkey && p.value !== "custom");
   return preset ? { ...preset, match: true } : { ...HOTKEY_PRESETS.find((p) => p.value === "custom"), match: false };
 }
@@ -3057,7 +3084,7 @@ const MOD_ORDER = ["Ctrl", "Shift", "Alt", "Win"];
 // modifier parts are rendered as their canonical glyphs (⌃ ⌥ ⇧ ⌘) so
 // every surface showing the active hotkey matches what the rest of the
 // OS uses to describe key combinations.
-function formatComboForDisplay(combo) {
+export function formatComboForDisplay(combo) {
   if (!combo) return "—";
   return parseChordParts(combo).map(displayPart).join(" + ");
 }
@@ -3065,7 +3092,7 @@ function formatComboForDisplay(combo) {
 // Split a combo string into its ordered parts (modifiers first in
 // canonical order, then the trigger key). Returns [] for empty / invalid
 // strings so callers can render an empty state cleanly.
-function parseChordParts(combo) {
+export function parseChordParts(combo) {
   if (!combo) return [];
   const parts = combo.split("+").map((p) => p.trim()).filter(Boolean);
   const mods = parts
@@ -3078,7 +3105,7 @@ function parseChordParts(combo) {
 // Map a browser keydown / keyup event to the canonical key name we use
 // in combo strings ("Ctrl", "Win", "Space", "P"…). Returns null if the
 // key isn't one we represent in any combo we'd accept.
-function keyEventToName(e) {
+export function keyEventToName(e) {
   if (e.key === "Control") return "Ctrl";
   if (e.key === "Shift") return "Shift";
   if (e.key === "Alt") return "Alt";
@@ -3098,7 +3125,7 @@ function keyEventToName(e) {
 // "Win" → platform-appropriate name (Windows / Command / Super) in
 // coaching text where "Now also hold Win" reads awkwardly.
 // Everything else stays as-is.
-function prettyKeyName(part) {
+export function prettyKeyName(part) {
   return part === "Win" ? META_KEY_NAME : part;
 }
 
@@ -3198,7 +3225,7 @@ const MAC_MOD_GLYPH = {
   Super: "⌘",
 };
 
-function displayPart(part) {
+export function displayPart(part) {
   if (IS_MAC && MAC_MOD_GLYPH[part]) {
     return MAC_MOD_GLYPH[part];
   }
@@ -3227,7 +3254,7 @@ function KeyCap({ part, pressed }) {
 // onboarding wizard records hotkeys before the user has access to the
 // Settings UI. Any name returned here must round-trip through the
 // backend's normalize_key_name in hotkey.rs.
-function domKeyToName(code) {
+export function domKeyToName(code) {
   if (!code) return null;
   if (code.startsWith("Key")) return code.slice(3);
   if (code.startsWith("Digit")) return code.slice(5);
