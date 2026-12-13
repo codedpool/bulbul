@@ -335,9 +335,9 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  margin: -6px 0 -6px 5px;
+  margin: -10px 0 -10px 5px;
   padding: 0;
-  vertical-align: -4px;
+  vertical-align: middle;
   color: var(--text-faint);
   background: transparent;
   border: 0;
@@ -379,7 +379,7 @@
 
 /* On a phone there is no hover: a tap opens it, so give the finger room. */
 @media (pointer: coarse) {
-  .sk-info { width: 22px; height: 22px; margin: -8px 0 -8px 6px; vertical-align: -6px; }
+  .sk-info { width: 22px; height: 22px; margin: -12px 0 -12px 6px; }
   .sk-info::after { inset: -10px; }
   .sk-info-pop { max-width: min(310px, calc(100vw - 32px)); font-size: 13.5px; line-height: 1.5; }
 }
