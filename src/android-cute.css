@@ -1032,7 +1032,7 @@ html.platform-android .m-streak .heatmap-cell {
 html.platform-android .m-streak .heatmap-legend { justify-content: flex-end; margin-top: 2px; }
 
 /* ── Sponsor (phone): one big action, the rest as plain rows ── */
-html.platform-android .sp-phone { gap: 18px; max-width: none; margin: 0; }
+html.platform-android .sp-phone { gap: 12px; max-width: none; margin: 0; }
 html.platform-android .sp-phone-head { display: flex; align-items: center; gap: 12px; }
 html.platform-android .sp-phone-bird {
   width: 84px; height: 80px; flex: none; object-fit: contain;
@@ -1077,13 +1077,14 @@ html.platform-android .sp-phone-qr { align-self: center; width: 200px; height: 2
 
 html.platform-android .sp-phone-list { list-style: none; margin: 0; padding: 0; }
 html.platform-android .sp-phone-list li {
-  display: flex; align-items: center; gap: 12px; padding: 14px 0;
+  display: flex; align-items: center; gap: 12px; padding: 8px 0;
   border-top: 1px solid var(--border);
 }
 html.platform-android .sp-phone-ico { width: 52px; height: 50px; flex: none; object-fit: contain; }
 html.platform-android .sp-phone-text { flex: 1; min-width: 0; }
 html.platform-android .sp-phone-list .sp-btn { height: 38px; padding: 0 18px; border-radius: 19px; }
-html.platform-android .sp-phone .sp-star { padding-top: 14px; }
+html.platform-android .sp-phone .sp-star { padding-top: 10px; }
+html.platform-android .sp-phone .sp-foot { margin: 0; }
 html.platform-android .sp-phone .sp-star-btn { height: 38px; padding: 0 16px; border-radius: 19px; }
 
 /* ── Style (phone): pick where, pick a tone, watch a message change ── */
@@ -1147,7 +1148,7 @@ html.platform-android .m-style .style-override-add .primary { margin-left: auto;
 html.platform-android .m-style .style-overrides { background: none; border: none; box-shadow: none; padding: 0; border-radius: 0; }
 html.platform-android .m-style .style-overrides-header { margin: 0 0 10px; padding: 0 4px; }
 html.platform-android .m-style .style-overrides-list { margin: 0 0 10px; }
-html.platform-android .sp-phone { gap: 14px; }
+html.platform-android .sp-phone { gap: 10px; }
 
 /* Settings list: the chick fills the empty space under the last row. */
 html.platform-android .m-settings-foot {

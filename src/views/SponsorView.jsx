@@ -91,7 +91,6 @@ function PhoneSponsor() {
         <button type="button" className="sp-phone-cta" onClick={openUpi}>
           Open UPI app
         </button>
-        <p className="sp-text">Opens your UPI app with the payee filled in.</p>
         {upiFail && (
           <p className="sp-phone-warn" role="alert">
             No UPI app answered. Copy the ID and paste it into your UPI app.
@@ -138,7 +137,7 @@ function PhoneSponsor() {
         </li>
       </ul>
 
-      <p className="sp-foot">Your support covers the domain, test devices and the time to keep Bulbul free.</p>
+      <p className="sp-foot">Covers the domain, test devices and my time.</p>
       <StarRow />
     </div>
   );
