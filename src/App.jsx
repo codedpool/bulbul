@@ -55,11 +55,11 @@ function NoteIconPlain({ size = 14 }) {
 }
 
 function HeartIcon({ size = 14 }) {
-  return <Ico name="heart-filled" size={Math.round(size * 1.6)} fallback={<HeartIconPlain size={size} />} />;
+  return <Ico name="heart-filled" size={Math.round(size * 1.9)} fallback={<HeartIconPlain size={size} />} />;
 }
 
 function NoteIcon({ size = 14 }) {
-  return <Ico name="bubble" size={Math.round(size * 1.6)} fallback={<NoteIconPlain size={size} />} />;
+  return <Ico name="bubble" size={Math.round(size * 1.9)} fallback={<NoteIconPlain size={size} />} />;
 }
 
 const PLAIN_ICONS = {

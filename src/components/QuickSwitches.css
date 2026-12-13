@@ -34,7 +34,7 @@
 /* Icons arrive from App.jsx as inline SVG (plain) or an <img> (themed pack). */
 [class^="qs-"] svg { width: 16px; height: 16px; }
 [class^="qs-"] svg.ico-lower { width: 22px; height: 22px; }
-[class^="qs-"] .ico-img { width: 22px; height: 22px; }
+[class^="qs-"] .ico-img { width: 28px; height: 28px; margin: -3px; }
 
 .qs-dock-btn:focus-visible,
 .qs-chip:focus-visible,
@@ -363,7 +363,7 @@
 .qs-tb-icon { display: grid; place-items: center; }
 .qs-tb-btn svg { width: 14px; height: 14px; }
 .qs-tb-btn svg.ico-lower { width: 20px; height: 20px; }
-.qs-tb-btn .ico-img { width: 20px; height: 20px; }
+.qs-tb-btn .ico-img { width: 26px; height: 26px; margin: -3px; }
 .qs-tb-more { width: 22px; }
 .qs-tb-more.open { background: var(--fill-active); color: var(--text); }
 /* A small dot says an app-level switch is on while the popover is closed. */
