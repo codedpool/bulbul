@@ -450,8 +450,8 @@ pub struct Config {
     #[serde(default = "default_theme")]
     pub theme: String,
 
-    /// Draw the themed (clay) icon pack instead of the plain line icons. Off by default.
-    #[serde(default)]
+    /// Draw the themed (clay) icon pack instead of the plain line icons. On by default.
+    #[serde(default = "default_themed_icons")]
     pub themed_icons: bool,
 
     /// Android only: draw the plain line icons instead of the themed (clay)
@@ -628,6 +628,10 @@ fn default_personalize_cleanup() -> bool { false }
 fn default_learn_corrections() -> bool { true }
 fn default_true() -> bool { true }
 fn default_copy_result_to_clipboard() -> bool { false }
+fn default_themed_icons() -> bool {
+    true
+}
+
 fn default_theme() -> String { "light".to_string() }
 fn default_telemetry_enabled() -> bool { true }
 fn default_overlay_opacity() -> f32 { 0.65 }
@@ -873,7 +877,7 @@ impl Default for Config {
             learn_corrections: default_learn_corrections(),
             copy_result_to_clipboard: default_copy_result_to_clipboard(),
             theme: default_theme(),
-            themed_icons: false,
+            themed_icons: default_themed_icons(),
             plain_icons: false,
             onboarding_completed: false,
             onboarding_ever_completed: false,
