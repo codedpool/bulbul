@@ -119,6 +119,8 @@ version = "0.38"
 version = "0.61"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Read the transport type of CPAL input devices on macOS.
+coreaudio-sys = "0.2.17"
 # CGEvent-driven keystroke synthesis for inject/macos.rs. Replaces the
 # osascript+System Events path that needed the AppleEvents TCC prompt;
 # enigo posts events directly through CGEventPost which only needs the

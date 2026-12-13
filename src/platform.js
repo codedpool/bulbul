@@ -77,6 +77,28 @@ export const META_KEY_NAME = IS_MAC
     ? "Super"
     : "Windows";
 
+// Match the backend's modifier aliases while keeping saved shortcuts intact.
+export function macShortcutKeyName(key) {
+  if (!IS_MAC) return key;
+  switch (key.toLowerCase()) {
+    case "ctrl":
+    case "control":
+      return "Control";
+    case "alt":
+    case "option":
+      return "Option";
+    case "win":
+    case "meta":
+    case "super":
+    case "cmd":
+      return "Command";
+    case "shift":
+      return "Shift";
+    default:
+      return key;
+  }
+}
+
 // rules. Mac and Linux want a transparent body + rounded shell corners
 // (Mac: borderless window; Linux: GTK draws borderless windows as sharp
 // rectangles, so the window is created transparent and the radius is

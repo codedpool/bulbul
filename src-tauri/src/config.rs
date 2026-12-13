@@ -203,6 +203,10 @@ pub struct Config {
     )]
     pub polish_hotkey: String,
 
+    #[cfg(target_os = "macos")]
+    #[serde(default)]
+    mac_polish_hotkey_migrated: bool,
+
     #[serde(default = "default_stt_model")]
     pub stt_model: String,
 
@@ -412,6 +416,10 @@ pub struct Config {
     #[serde(default = "default_language")]
     pub language: String,
 
+    #[cfg(target_os = "macos")]
+    #[serde(default = "default_input_device")]
+    pub input_device: String,
+
     #[serde(default = "default_style_enabled")]
     pub style_enabled: bool,
     #[serde(default = "default_style_personal")]
@@ -508,20 +516,17 @@ pub struct Config {
     pub overlay_snooze_minutes: u32,
 }
 
+#[cfg(target_os = "macos")]
+const MAC_POLISH_HOTKEYS: [&str; 3] = ["Alt+X", "Alt+P", "Alt+J"];
+
 fn default_polish_hotkey() -> String {
-    // Linux: Shift+Alt+Z. It needs a real key (same reasons as dictation's
-    // default below), and avoids Ctrl+Shift+Z (redo in most apps).
     #[cfg(target_os = "linux")]
-    {
-        "Shift+Alt+Z".to_string()
-    }
-    // Windows + macOS: the same short modifier-only shape as dictation
-    // (Ctrl+Win) and command mode (Alt+Win): Shift+Win, hold to talk. Handled
-    // by the keyboard hook / modifier watcher, see hotkey::pick_chord.
-    #[cfg(not(target_os = "linux"))]
-    {
-        "Shift+Win".to_string()
-    }
+    let combo = "Shift+Alt+Z";
+    #[cfg(target_os = "macos")]
+    let combo = MAC_POLISH_HOTKEYS[0];
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    let combo = "Shift+Win";
+    combo.to_string()
 }
 
 fn default_hotkey() -> String {
@@ -569,6 +574,14 @@ fn default_open_dashboard() -> bool {
 fn default_display_name() -> String {
     String::new()
 }
+#[cfg(target_os = "macos")]
+pub const BUILTIN_INPUT_DEVICE: &str = "@builtin";
+
+#[cfg(target_os = "macos")]
+fn default_input_device() -> String {
+    BUILTIN_INPUT_DEVICE.to_owned()
+}
+
 fn default_hide_tray() -> bool {
     false
 }
@@ -826,6 +839,8 @@ impl Default for Config {
             mode: CleanupMode::default(),
             hotkey: default_hotkey(),
             polish_hotkey: default_polish_hotkey(),
+            #[cfg(target_os = "macos")]
+            mac_polish_hotkey_migrated: true,
             stt_model: default_stt_model(),
             stt_provider: SttProvider::default(),
             stt_endpoint_url: String::new(),
@@ -862,6 +877,8 @@ impl Default for Config {
             overlay_show_hide: true,
             lowercase_mode: false,
             language: default_language(),
+            #[cfg(target_os = "macos")]
+            input_device: default_input_device(),
             style_enabled: default_style_enabled(),
             style_personal: default_style_personal(),
             style_work: default_style_work(),
@@ -1026,7 +1043,20 @@ pub fn load() -> Config {
         },
         Err(_) => Config::default(),
     };
-    migrate(cfg)
+    #[cfg(not(target_os = "macos"))]
+    return migrate(cfg);
+
+    #[cfg(target_os = "macos")]
+    {
+        let needs_migration = !cfg.mac_polish_hotkey_migrated;
+        let cfg = migrate(cfg);
+        if needs_migration {
+            if let Err(e) = save(&cfg) {
+                tracing::warn!("could not persist the macOS Polish Dictation shortcut migration: {e:#}");
+            }
+        }
+        cfg
+    }
 }
 
 /// Cleanup models we still support (keep in sync with groq.rs CLEANUP_FALLBACK).
@@ -1086,6 +1116,30 @@ pub(crate) fn migrate(cfg: Config) -> Config {
         cfg.command_hotkey = moved;
     }
 
+    #[cfg(target_os = "macos")]
+    if !cfg.mac_polish_hotkey_migrated {
+        use crate::hotkey::ParsedHotkey;
+
+        let polish = ParsedHotkey::parse(&cfg.polish_hotkey);
+        let dictation = ParsedHotkey::parse(&cfg.hotkey);
+        let command = ParsedHotkey::parse(&cfg.command_hotkey);
+        let old_default = ParsedHotkey::parse("Shift+Win");
+        let default = ParsedHotkey::parse(MAC_POLISH_HOTKEYS[0]);
+
+        // The old chord starts recording before the final screenshot key.
+        // Existing configs do not distinguish an explicitly chosen default
+        // from an inherited one. Apply the change once so future picks stick.
+        if polish == old_default || (polish == default && (polish == dictation || polish == command)) {
+            if let Some(combo) = MAC_POLISH_HOTKEYS.iter().find(|combo| {
+                let parsed = ParsedHotkey::parse(combo);
+                parsed != dictation && parsed != command
+            }) {
+                cfg.polish_hotkey = combo.to_string();
+            }
+        }
+        cfg.mac_polish_hotkey_migrated = true;
+    }
+
     // The cleanup-model picker was removed in 1.2.0, so a saved `chat_model` is
     // only ever a stale default. Any model we no longer support (e.g. the
     // llama-3.1-8b-instant an updated install carries over, which Groq retires
@@ -1112,6 +1166,41 @@ pub fn save(cfg: &Config) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{friendly_app_name, mapped_app_name, CleanupMode, Config, LlmProvider, SttProvider};
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mic_defaults_to_builtin_and_preserves_explicit_choices() {
+        let default: Config = serde_json::from_str("{}").unwrap();
+        assert_eq!(default.input_device, super::BUILTIN_INPUT_DEVICE);
+        assert_eq!(Config::default().input_device, super::BUILTIN_INPUT_DEVICE);
+        for name in ["", "USB Mic"] {
+            let cfg: Config = serde_json::from_value(serde_json::json!({"input_device": name})).unwrap();
+            assert_eq!(cfg.input_device, name);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn polish_hotkey_moves_off_screenshot_modifiers_once() {
+        assert_eq!(Config::default().polish_hotkey, "Alt+X");
+        let load = |value| super::migrate(serde_json::from_value::<Config>(value).unwrap());
+        let mut migrated = load(serde_json::json!({"polish_hotkey": "Cmd+Shift"}));
+        assert_eq!(migrated.polish_hotkey, "Alt+X");
+        migrated.polish_hotkey = "Shift+Win".to_string();
+        assert_eq!(super::migrate(migrated).polish_hotkey, "Shift+Win");
+        assert_eq!(
+            load(serde_json::json!({"polish_hotkey": "Ctrl+J"})).polish_hotkey,
+            "Ctrl+J"
+        );
+        assert_eq!(
+            load(serde_json::json!({
+                "hotkey": "Option+X",
+                "command_hotkey": "Alt+P",
+                "polish_hotkey": "Shift+Win"
+            })).polish_hotkey,
+            "Alt+J"
+        );
+    }
 
     #[test]
     fn config_from_before_command_mode_gets_the_defaults() {

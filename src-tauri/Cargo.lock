@@ -474,6 +474,7 @@ dependencies = [
  "bulbul-local-stt",
  "core-foundation",
  "core-graphics",
+ "coreaudio-sys",
  "cpal",
  "dirs 5.0.1",
  "enigo",

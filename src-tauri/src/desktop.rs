@@ -35,11 +35,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
+#[cfg(not(target_os = "macos"))]
+use tauri::LogicalPosition;
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem},
     tray::{TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, LogicalPosition, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 #[cfg(target_os = "macos")]
 use tauri::TitleBarStyle;
@@ -382,7 +384,7 @@ fn apply_overlay_visibility_for_state(app: &AppHandle, state: &str) {
     let hide_tray = app.state::<AppState>().config.lock().hide_tray;
     let Some(overlay) = app.get_webview_window("overlay") else { return; };
     let should_show = !hide_tray || state != "idle";
-    let result = if should_show { overlay.show() } else { overlay.hide() };
+    let result = if should_show { show_overlay(&overlay) } else { hide_overlay(&overlay) };
     if let Err(e) = result {
         tracing::warn!("overlay visibility toggle failed (state={state}): {e}");
     }
@@ -399,6 +401,28 @@ fn apply_overlay_visibility_for_state(app: &AppHandle, state: &str) {
     if should_show {
         position_overlay(app);
     }
+}
+
+fn show_overlay(overlay: &tauri::WebviewWindow) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    return overlay.run_on_main_thread(|| {
+        if let Some(panel) = mac_overlay_panel() {
+            panel.orderFrontRegardless();
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    overlay.show()
+}
+
+fn hide_overlay(overlay: &tauri::WebviewWindow) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    return overlay.run_on_main_thread(|| {
+        if let Some(panel) = mac_overlay_panel() {
+            panel.orderOut(None);
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    overlay.hide()
 }
 
 /// Ask WebView2 to trim a window's memory footprint while it's hidden or
@@ -560,84 +584,136 @@ fn nearest_overlay_zone(cx: f64, cy: f64, logical_w: f64, logical_h: f64) -> &'s
         .unwrap_or("bottom-center")
 }
 
-/// The monitor the pill belongs on, and that monitor's top-left corner in
-/// logical points. On macOS it follows the cursor, so the pill shows up on
-/// the screen the user is dictating on; with `prefer_current` it stays on
-/// whichever screen it is already on (used while the pill resizes itself).
-/// Elsewhere it is the primary monitor, as before.
-fn overlay_monitor(
-    app: &AppHandle,
-    window: &tauri::WebviewWindow,
-    prefer_current: bool,
-) -> Option<(tauri::Monitor, f64, f64)> {
-    // primary_monitor() can legitimately return None (seen on X11 inside a
-    // VM). We used to bail out silently here, which left the pill wherever
-    // the compositor happened to drop it — mid-screen, looking broken. Fall
-    // back to the window's current monitor, then to any monitor at all,
-    // before giving up.
-    let fallback = || match window.primary_monitor() {
-        Ok(Some(m)) => Some(m),
-        _ => match window.current_monitor() {
-            Ok(Some(m)) => Some(m),
-            _ => window
-                .available_monitors()
-                .ok()
-                .and_then(|ms| ms.into_iter().next()),
-        },
+#[cfg(not(target_os = "macos"))]
+fn overlay_monitor(window: &tauri::WebviewWindow) -> Option<tauri::Monitor> {
+    window.primary_monitor().ok().flatten()
+        .or_else(|| window.current_monitor().ok().flatten())
+        .or_else(|| window.available_monitors().ok()?.into_iter().next())
+}
+
+#[cfg(target_os = "macos")]
+fn position_overlay(app: &AppHandle) {
+    place_mac_overlay(app, MacOverlayPlacement::Pointer, None, true);
+    let anchor = app.state::<AppState>().config.lock().overlay_position.clone();
+    let _ = app.emit("overlay-position-changed", anchor);
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy)]
+enum MacOverlayPlacement {
+    Startup,
+    FollowPointer,
+    Current,
+    Pointer,
+}
+
+#[cfg(target_os = "macos")]
+fn place_mac_overlay(app: &AppHandle, placement: MacOverlayPlacement, height: Option<f64>, reset_size: bool) {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSEvent, NSScreen, NSWindow};
+    let Some(mtm) = MainThreadMarker::new() else {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            place_mac_overlay(&handle, placement, height, reset_size);
+        });
+        return;
     };
-    #[cfg(target_os = "macos")]
-    let monitor = {
-        let current = || window.current_monitor().ok().flatten();
-        let under_cursor = || {
-            app.cursor_position()
-                .ok()
-                .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
-        };
-        if prefer_current {
-            current().or_else(under_cursor).or_else(fallback)
-        } else {
-            under_cursor().or_else(current).or_else(fallback)
+    let Some(overlay) = app.get_webview_window("overlay") else { return };
+    let Ok(ptr) = overlay.ns_window() else { return };
+    let Some(window) = mac_overlay_panel() else { return };
+    // Mirror geometry on Tauri's hidden window for its monitor and drag APIs.
+    let tauri_window = unsafe { &*ptr.cast::<NSWindow>() };
+    if !reset_size && height.is_none()
+        && (!window.isVisible()
+            || RECORDING_ACTIVE.load(std::sync::atomic::Ordering::Relaxed)
+            || app.state::<AppState>().overlay_drag.lock().is_some())
+    {
+        return;
+    }
+    let screens = NSScreen::screens(mtm);
+    let mouse = NSEvent::mouseLocation();
+    let pointer_screen = screens.iter().find(|screen| {
+        let frame = screen.frame();
+        (frame.origin.x..frame.origin.x + frame.size.width).contains(&mouse.x)
+            && (frame.origin.y..frame.origin.y + frame.size.height).contains(&mouse.y)
+    });
+    // Remember the pointer's display at launch so a pointer already on an
+    // external display doesn't pull the pill away from the main screen.
+    thread_local! {
+        static LAST_POINTER_SCREEN: std::cell::Cell<Option<objc2_foundation::NSRect>> =
+            const { std::cell::Cell::new(None) };
+    }
+    let pointer_frame = pointer_screen.as_ref().map(|screen| screen.frame());
+    let target = match placement {
+        MacOverlayPlacement::Startup => {
+            LAST_POINTER_SCREEN.set(pointer_frame);
+            screens.iter().next()
         }
-    };
-    #[cfg(not(target_os = "macos"))]
-    let monitor = {
-        let _ = (app, prefer_current);
-        fallback()
-    };
-    let monitor = monitor?;
-    #[cfg(target_os = "macos")]
-    let origin = {
-        let scale = monitor.scale_factor();
-        let pos = monitor.position();
-        (pos.x as f64 / scale, pos.y as f64 / scale)
-    };
-    #[cfg(not(target_os = "macos"))]
-    let origin = (0.0, 0.0);
-    Some((monitor, origin.0, origin.1))
-}
-
-/// Logical y of the bottom of the usable area, measured from the top of the
-/// monitor the pill sits on. macOS asks for that specific screen, because
-/// the "main" screen it used to read is wherever the focused window is, not
-/// necessarily where the pill is.
-fn overlay_anchor_bottom(scale: f64, origin: (f64, f64), logical: (f64, f64)) -> f64 {
-    #[cfg(target_os = "macos")]
-    {
-        let _ = scale;
-        work_area_bottom_for_screen(origin, logical).unwrap_or(logical.1)
+        MacOverlayPlacement::FollowPointer if LAST_POINTER_SCREEN.replace(pointer_frame) == pointer_frame => {
+            window.screen().or(pointer_screen)
+        }
+        MacOverlayPlacement::Current => window.screen().or(pointer_screen),
+        MacOverlayPlacement::FollowPointer | MacOverlayPlacement::Pointer => pointer_screen,
+    }.or_else(|| screens.iter().next());
+    let Some(screen) = target else { return };
+    // visibleFrame excludes the Dock and menu bar on this particular display.
+    let area = screen.visibleFrame();
+    let anchor = app.state::<AppState>().config.lock().overlay_position.clone();
+    let current = window.frame();
+    let height = height.or_else(|| (!reset_size).then_some(current.size.height));
+    let frame = mac_overlay_frame(&anchor, area, height);
+    if current != frame {
+        window.setFrame_display(frame, true);
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = origin;
-        work_area_bottom_logical(scale).unwrap_or(logical.1)
+    if tauri_window.frame() != frame {
+        tauri_window.setFrame_display(frame, false);
     }
 }
 
+#[cfg(target_os = "macos")]
+fn mac_overlay_frame(
+    anchor: &str,
+    area: objc2_foundation::NSRect,
+    height: Option<f64>,
+) -> objc2_foundation::NSRect {
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+
+    let (x, y, width, default_height) =
+        overlay_geometry(anchor, area.size.width, area.size.height, area.size.height);
+    let height = height.unwrap_or(default_height);
+    let bottom = if is_vertical_anchor(anchor) {
+        area.size.height - y - height
+    } else {
+        OVERLAY_BOTTOM_MARGIN
+    };
+    NSRect::new(
+        NSPoint::new(area.origin.x + x, area.origin.y + bottom),
+        NSSize::new(width, height),
+    )
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn mac_overlay_respects_secondary_display_work_area() {
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+
+    let area = NSRect::new(NSPoint::new(-1600.0, 85.0), NSSize::new(1600.0, 950.0));
+    let resting = mac_overlay_frame("bottom-center", area, None);
+    let expanded = mac_overlay_frame("bottom-center", area, Some(220.0));
+    assert_eq!(resting.origin.x + resting.size.width / 2.0, -800.0);
+    assert_eq!(resting.origin.y, 85.0 + OVERLAY_BOTTOM_MARGIN);
+    assert_eq!(expanded.origin, resting.origin);
+    assert_eq!(expanded.size.height, 220.0);
+    let left = mac_overlay_frame("left", area, None);
+    assert_eq!(left.origin.x, -1600.0 + OVERLAY_SIDE_MARGIN);
+}
+
+#[cfg(not(target_os = "macos"))]
 fn position_overlay(app: &AppHandle) {
     let Some(window) = app.get_webview_window("overlay") else {
         return;
     };
-    let Some((monitor, origin_x, origin_y)) = overlay_monitor(app, &window, false) else {
+    let Some(monitor) = overlay_monitor(&window) else {
         tracing::warn!("overlay: no monitor resolved — leaving the pill where the compositor put it");
         return;
     };
@@ -649,13 +725,10 @@ fn position_overlay(app: &AppHandle) {
     // Anchor to the bottom of the monitor's work area (i.e. just above the
     // taskbar or dock) when we can resolve it, otherwise fall back to the
     // full monitor bottom.
-    let anchor_bottom = overlay_anchor_bottom(scale, (origin_x, origin_y), (logical_w, logical_h));
+    let anchor_bottom = work_area_bottom_logical(scale).unwrap_or(logical_h);
 
     let anchor = app.state::<AppState>().config.lock().overlay_position.clone();
     let (x, y, w, h) = overlay_geometry(&anchor, logical_w, logical_h, anchor_bottom);
-    // The geometry above is relative to the monitor's own top-left corner;
-    // a monitor that is not the primary one starts somewhere else.
-    let (x, y) = (x + origin_x, y + origin_y);
     let _ = window.set_size(tauri::LogicalSize::new(w, h));
     if let Err(e) = window.set_position(LogicalPosition::new(x, y)) {
         tracing::warn!("overlay: set_position({x}, {y}) failed: {e}");
@@ -820,11 +893,20 @@ fn spawn_hover_watcher(app: AppHandle) {
     thread::spawn(move || {
         let mut last_hovered = false;
         let mut last_drag_zone: Option<&'static str> = None;
+        let mut last_placement_check = Instant::now();
         loop {
             thread::sleep(Duration::from_millis(50));
             let Some(overlay) = app.get_webview_window("overlay") else {
                 continue;
             };
+            if !last_hovered
+                && !RECORDING_ACTIVE.load(std::sync::atomic::Ordering::Relaxed)
+                && app.state::<AppState>().overlay_drag.lock().is_none()
+                && last_placement_check.elapsed() >= Duration::from_millis(250)
+            {
+                last_placement_check = Instant::now();
+                place_mac_overlay(&app, MacOverlayPlacement::FollowPointer, None, false);
+            }
             let Ok(pos) = overlay.outer_position() else { continue; };
             let Ok(size) = overlay.outer_size() else { continue; };
             let scale = overlay.scale_factor().unwrap_or(1.0);
@@ -863,6 +945,16 @@ fn spawn_hover_watcher(app: AppHandle) {
                 let new_x = cursor_x - offset_x;
                 let new_y = cursor_y - offset_y;
                 let _ = overlay.set_position(tauri::LogicalPosition::new(new_x, new_y));
+                let _ = app.run_on_main_thread(move || {
+                    use objc2_app_kit::NSScreen;
+                    use objc2_foundation::NSPoint;
+
+                    let Some(mtm) = objc2::MainThreadMarker::new() else { return };
+                    let Some(screen) = NSScreen::screens(mtm).iter().next() else { return };
+                    if let Some(panel) = mac_overlay_panel() {
+                        panel.setFrameTopLeftPoint(NSPoint::new(new_x, screen.frame().size.height - new_y));
+                    }
+                });
 
                 // Judge the drop against the screen the pill is on now, with
                 // coordinates relative to that screen's own top-left.
@@ -920,7 +1012,11 @@ fn spawn_hover_watcher(app: AppHandle) {
             let new_hovered = if last_hovered { in_exit } else { in_entry };
             if new_hovered != last_hovered {
                 last_hovered = new_hovered;
-                let _ = overlay.set_ignore_cursor_events(!new_hovered);
+                let _ = app.run_on_main_thread(move || {
+                    if let Some(panel) = mac_overlay_panel() {
+                        panel.setIgnoresMouseEvents(!new_hovered);
+                    }
+                });
                 let _ = app.emit("overlay-hover", new_hovered);
             }
         }
@@ -1126,7 +1222,7 @@ fn reveal_interface_after_pending_update(app: &AppHandle) {
     };
     if hide_tray {
         if let Some(overlay) = app.get_webview_window("overlay") {
-            let _ = overlay.show();
+            let _ = show_overlay(&overlay);
             set_webview_memory_level(&overlay, true);
         }
     }
@@ -1159,41 +1255,6 @@ fn work_area_bottom_logical(scale: f64) -> Option<f64> {
     };
     res.ok()?;
     Some(rect.bottom as f64 / scale)
-}
-
-/// Mac: NSScreen.visibleFrame gives the work area minus menu bar and dock.
-/// Returns the distance from the top of the screen at `origin` (top-left,
-/// logical points, as Tauri reports monitors) with size `logical` down to
-/// the bottom of that screen's usable area. Screens are matched by
-/// geometry; if none matches, the main screen is used.
-///
-/// MainThreadMarker::new() returns None off the main thread, in which case
-/// the caller falls back to the full monitor bottom (the pill sits flush
-/// with the screen edge instead of above the dock).
-#[cfg(target_os = "macos")]
-fn work_area_bottom_for_screen(origin: (f64, f64), logical: (f64, f64)) -> Option<f64> {
-    use objc2::MainThreadMarker;
-    use objc2_app_kit::NSScreen;
-    let mtm = MainThreadMarker::new()?;
-    let screens = NSScreen::screens(mtm);
-    // NSScreen frames are bottom-left based and relative to the primary
-    // screen (the first one listed); Tauri's origins are top-left based.
-    let primary_h = screens.iter().next()?.frame().size.height;
-    let matched = screens.iter().find(|s| {
-        let f = s.frame();
-        let top = primary_h - (f.origin.y + f.size.height);
-        (f.origin.x - origin.0).abs() < 1.0
-            && (top - origin.1).abs() < 1.0
-            && (f.size.width - logical.0).abs() < 1.0
-            && (f.size.height - logical.1).abs() < 1.0
-    });
-    let screen = match matched {
-        Some(s) => s,
-        None => NSScreen::mainScreen(mtm)?,
-    };
-    let frame = screen.frame();
-    let visible = screen.visibleFrame();
-    Some((frame.origin.y + frame.size.height) - visible.origin.y)
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -1358,7 +1419,12 @@ fn save_config(
     let next_mode = new_cfg.mode.as_str().to_string();
     let next_telemetry = new_cfg.telemetry_enabled;
     let next_style = new_cfg.style_enabled;
-    *state.config.lock() = new_cfg;
+    {
+        let mut cfg = state.config.lock();
+        #[cfg(target_os = "macos")]
+        audio::select_input(&new_cfg.input_device);
+        *cfg = new_cfg;
+    }
 
     // Telemetry: emit one event per actual change so dashboards can count
     // which knobs people actually turn. We never send the value (e.g. the
@@ -2195,21 +2261,23 @@ fn set_overlay_height(height: f64, app: AppHandle) {
         // the window — nothing to resize here.
         return;
     }
-    let Some(window) = app.get_webview_window("overlay") else {
-        return;
-    };
-    let _ = window.set_size(tauri::LogicalSize::new(OVERLAY_WIDTH, height));
-    if let Some((monitor, origin_x, origin_y)) = overlay_monitor(&app, &window, true) {
-        let scale = monitor.scale_factor();
-        let size = monitor.size();
-        let logical_w = size.width as f64 / scale;
-        let logical_h = size.height as f64 / scale;
-        let anchor_bottom = overlay_anchor_bottom(scale, (origin_x, origin_y), (logical_w, logical_h));
-        // Bottom-center is the only anchor that reaches here (guarded
-        // above), so this always matches position_overlay's own X for it.
-        let x = origin_x + (logical_w - OVERLAY_WIDTH) / 2.0;
-        let y = origin_y + anchor_bottom - height - OVERLAY_BOTTOM_MARGIN;
-        let _ = window.set_position(LogicalPosition::new(x, y));
+    #[cfg(target_os = "macos")]
+    place_mac_overlay(&app, MacOverlayPlacement::Current, Some(height), false);
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let Some(window) = app.get_webview_window("overlay") else { return };
+        let _ = window.set_size(tauri::LogicalSize::new(OVERLAY_WIDTH, height));
+        if let Some(monitor) = overlay_monitor(&window) {
+            let scale = monitor.scale_factor();
+            let size = monitor.size();
+            let logical_w = size.width as f64 / scale;
+            let logical_h = size.height as f64 / scale;
+            let bottom = work_area_bottom_logical(scale).unwrap_or(logical_h);
+            let x = (logical_w - OVERLAY_WIDTH) / 2.0;
+            let y = bottom - height - OVERLAY_BOTTOM_MARGIN;
+            let _ = window.set_position(LogicalPosition::new(x, y));
+        }
     }
 }
 
@@ -2440,13 +2508,13 @@ fn set_tray_visible(
     // overlay correctly.
     if !visible {
         if let Some(overlay) = app.get_webview_window("overlay") {
-            let _ = overlay.hide();
+            let _ = hide_overlay(&overlay);
             set_webview_memory_level(&overlay, true);
         }
     } else if let Some(overlay) = app.get_webview_window("overlay") {
         // Restore the always-visible behaviour when revealing the tray
         // again — even in idle, the pill should be back on screen.
-        let _ = overlay.show();
+        let _ = show_overlay(&overlay);
         set_webview_memory_level(&overlay, false);
         // Re-assert the position: X11 window managers run their own
         // placement every time a window is mapped, so a plain show() drops
@@ -2822,6 +2890,8 @@ pub fn run() {
         .try_init();
 
     let initial_config = config::load();
+    #[cfg(target_os = "macos")]
+    audio::select_input(&initial_config.input_device);
     let has_key_on_boot = initial_config.can_transcribe();
     let initial_set = HotkeySet {
         dictation: ParsedHotkey::parse(&initial_config.hotkey),
@@ -2910,6 +2980,12 @@ pub fn run() {
             prime_accessibility_mac,
             check_microphone_status_mac,
             request_microphone_access_mac,
+            #[cfg(target_os = "macos")]
+            mac_audio_inputs,
+            #[cfg(target_os = "macos")]
+            mac_audio_status,
+            #[cfg(target_os = "macos")]
+            mac_audio_test,
             open_mac_settings_pane,
             relaunch_app,
             reset_accessibility_mac,
@@ -3111,7 +3187,9 @@ pub fn run() {
             if hide_tray_on_boot {
                 hide_tray_after_grace(&handle);
             }
-            setup_overlay_window(&handle, !defer_interface_for_pending_update)?;
+            let show_overlay_on_boot = !defer_interface_for_pending_update
+                && (!cfg!(target_os = "macos") || !hide_tray_on_boot);
+            setup_overlay_window(&handle, show_overlay_on_boot)?;
             setup_scratchpad_window(&handle)?;
             reconcile_autostart(&handle);
 
@@ -3362,6 +3440,81 @@ fn hide_tray_after_grace(app: &AppHandle) {
     });
 }
 
+#[cfg(target_os = "macos")]
+thread_local! {
+    static MAC_OVERLAY_PANEL: std::cell::RefCell<Option<objc2::rc::Retained<objc2_app_kit::NSPanel>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(target_os = "macos")]
+fn mac_overlay_panel() -> Option<objc2::rc::Retained<objc2_app_kit::NSPanel>> {
+    MAC_OVERLAY_PANEL.with(|panel| panel.borrow().clone())
+}
+
+#[cfg(target_os = "macos")]
+fn create_mac_overlay_panel(overlay: &tauri::WebviewWindow, mtm: objc2::MainThreadMarker) -> tauri::Result<()> {
+    use objc2_app_kit::{
+        NSBackingStoreType, NSColor, NSPanel, NSStatusWindowLevel, NSView, NSWindow,
+        NSWindowCollectionBehavior as Behavior, NSWindowStyleMask,
+    };
+    use objc2_foundation::{NSProcessInfo, NSString};
+
+    // Retain the Tauri webview as-is. AppKit presents its view inside a real
+    // nonactivating panel, while Tauri still owns its webview and IPC.
+    let window = unsafe { &*overlay.ns_window()?.cast::<NSWindow>() };
+    let panel = NSPanel::initWithContentRect_styleMask_backing_defer(
+        mtm.alloc(),
+        window.frame(),
+        NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel,
+        NSBackingStoreType::Buffered,
+        false,
+    );
+    unsafe { panel.setReleasedWhenClosed(false) };
+    panel.setTitle(&NSString::from_str("Bulbul Overlay"));
+    panel.setOpaque(false);
+    panel.setBackgroundColor(Some(&NSColor::clearColor()));
+    panel.setHasShadow(false);
+    panel.setFloatingPanel(true);
+    panel.setBecomesKeyOnlyIfNeeded(true);
+    panel.setHidesOnDeactivate(false);
+    panel.setIgnoresMouseEvents(true);
+    panel.setLevel(NSStatusWindowLevel);
+
+    let mut behavior = Behavior::CanJoinAllSpaces
+        | Behavior::FullScreenAuxiliary
+        | Behavior::FullScreenDisallowsTiling
+        | Behavior::IgnoresCycle;
+    if NSProcessInfo::processInfo().operatingSystemVersion().majorVersion >= 13 {
+        behavior.insert(Behavior::CanJoinAllApplications);
+    }
+    panel.setCollectionBehavior(behavior);
+    if let Some(content) = window.contentView() {
+        // Tao still reads the host's contentView when moving or resizing it.
+        window.setContentView(Some(&NSView::new(mtm)));
+        panel.setContentView(Some(&content));
+    }
+    MAC_OVERLAY_PANEL.with(|state| *state.borrow_mut() = Some(panel));
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn mac_audio_inputs() -> Result<Vec<audio::InputDevice>, String> {
+    audio::input_devices().map_err(|error| format!("{error:#}"))
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn mac_audio_status() -> audio::InputStatus {
+    audio::input_status()
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn mac_audio_test(enabled: bool) -> Result<(), String> {
+    audio::set_input_test(enabled).map_err(|error| format!("{error:#}"))
+}
+
 fn setup_overlay_window(app: &AppHandle, visible: bool) -> tauri::Result<()> {
     // Wayland has no global window positioning — set_position is a
     // no-op and the compositor drops new windows wherever it likes
@@ -3391,10 +3544,20 @@ fn setup_overlay_window(app: &AppHandle, visible: bool) -> tauri::Result<()> {
     .resizable(false)
     .transparent(true)
     .shadow(false)
-    .visible(visible)
+    .visible(visible && !cfg!(target_os = "macos"))
     .focused(false)
     .build()?;
     let _ = overlay.set_ignore_cursor_events(true);
+    #[cfg(target_os = "macos")]
+    {
+        let mtm = objc2::MainThreadMarker::new().expect("overlay setup runs on the main thread");
+        create_mac_overlay_panel(&overlay, mtm)?;
+        place_mac_overlay(app, MacOverlayPlacement::Startup, None, true);
+        if visible {
+            show_overlay(&overlay)?;
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
     position_overlay(app);
     // Starts visible-but-idle (no dictation yet at boot) — trim right away
     // instead of waiting for the first state transition.
@@ -3659,12 +3822,17 @@ fn spawn_orchestrator(handle: AppHandle, rx: std::sync::mpsc::Receiver<HotkeyEve
                             captured,
                             cfg.min_recording_seconds
                         );
+                        #[cfg(target_os = "macos")]
+                        rec.discard();
                         emit_status(&handle, "idle", Some("Too short, ignored.".into()));
                         continue;
                     }
                     let result = match rec.finish() {
                         Ok(r) => r,
                         Err(e) => {
+                            #[cfg(target_os = "macos")]
+                            tracing::error!("audio: finishing the recording failed: {e:#}");
+                            #[cfg(not(target_os = "macos"))]
                             tracing::error!("encoding WAV failed: {e:#}");
                             emit_status(&handle, "error", Some(format!("{e:#}")));
                             notify(&handle, "Bulbul audio error", &format!("{e:#}"));

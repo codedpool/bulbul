@@ -1301,6 +1301,146 @@ kbd {
   gap: 6px;
 }
 
+.mic-chooser {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 30%);
+}
+
+.mic-chooser::backdrop {
+  background: rgb(0 0 0 / 38%);
+}
+
+.mic-chooser-header,
+.mic-chooser-preview-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mic-chooser-header {
+  margin-bottom: 14px;
+}
+
+.mic-chooser-header h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--text-heading);
+}
+
+.mic-chooser-header button {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.mic-chooser-header button:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.mic-chooser-options {
+  display: grid;
+  gap: 6px;
+  max-height: min(265px, 42vh);
+  overflow-y: auto;
+  min-width: 0;
+  padding: 2px;
+  margin: 0 -2px;
+  border: 0;
+}
+
+.mic-chooser-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+  cursor: pointer;
+}
+
+.mic-chooser-option:has(input:checked) {
+  background: var(--accent-surface);
+  border-color: var(--accent-border-strong);
+}
+
+.mic-chooser-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.mic-chooser-option input {
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--accent-text);
+}
+
+.mic-chooser-option-text {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.mic-chooser-option small,
+.mic-chooser-preview-info {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mic-chooser-other summary {
+  padding: 6px 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mic-chooser-other .mic-chooser-option {
+  margin-top: 5px;
+}
+
+.mic-chooser-preview {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.mic-chooser-preview-info button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: inherit;
+}
+
+.mic-chooser-meter {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mic-chooser-meter span {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.mic-chooser-meter span.lit {
+  background: var(--accent-text);
+}
+
 /* API key field + Save button row inside the Account pane. */
 .settings-key-row {
   display: flex;

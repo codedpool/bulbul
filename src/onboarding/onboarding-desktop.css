@@ -37,6 +37,18 @@ html:not(.platform-android) .onb-shell .onb-dot.done { background: var(--text-fa
 html:not(.platform-android) .onb-shell .onb-dot.active { width: 20px; border-radius: 3px; background: var(--onb-teal); opacity: 1; transform: none; }
 html:not(.platform-android) .onb-shell .onb-tb-btn { width: 40px; }
 
+/* Keep equal outer insets so the progress dots stay centered. Reserve
+   the traffic lights' space inside the left column only. */
+html.platform-mac .onb-shell .onb-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  padding: 0 22px 18px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html.platform-mac .onb-shell .onb-brand { padding-left: 74px; }
+html.platform-mac .onb-shell .onb-top-right { height: 32px; }
+
 /* ── Page frame ── */
 html:not(.platform-android) .onb-shell .onb-page { padding: 18px 50px 0; }
 html:not(.platform-android) .onb-shell .onb-page-inner { position: relative; gap: 12px; padding-bottom: 0; }
@@ -174,6 +186,17 @@ html:not(.platform-android) .onb-shell .onb-name-input:focus { border-color: var
 html:not(.platform-android) .onb-shell .onb-name-hint { font-size: 11px; color: var(--text-faint); margin: 0; }
 
 /* ── Groq key ── */
+html.platform-mac .onb-char-groq + .onb-step-body > .onb-step-head {
+  padding-right: 134px;
+  min-height: 92px;
+}
+html.platform-mac .onb-key-input-wrap .onb-input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+
 html:not(.platform-android) .onb-shell .onb-step-body { display: flex; flex-direction: column; gap: 12px; }
 
 html:not(.platform-android) .onb-shell .onb-key-row { gap: 10px; margin-top: 4px; }

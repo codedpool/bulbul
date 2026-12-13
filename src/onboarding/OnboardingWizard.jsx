@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Romanch Roshan Singh
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Combobox from "../components/Combobox.jsx";
+import { microphoneOptions, MicrophoneMeter, setMicTest } from "../components/MacMicrophone.jsx";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -16,6 +18,7 @@ import charLanguage from "../assets/onboarding/language.webp";
 import charHotkey from "../assets/onboarding/hotkey.webp";
 import charMouse from "../assets/onboarding/mouse.webp";
 import charDone from "../assets/onboarding/done.webp";
+import chickVoice from "../assets/mascot/insights-voice.webp";
 import chickLook from "../assets/mascot/general-look.webp";
 import vcPrivacy from "../assets/onboarding/vc-privacy.webp";
 import vcOpen from "../assets/onboarding/vc-open.webp";
@@ -24,7 +27,7 @@ import recapAssets from "@recap-assets";
 import { applyTheme } from "../theme.js";
 import { canTranscribe, providerSummary } from "../provider.js";
 import ProviderSetupModal from "../components/ProviderSetup.jsx";
-import { IS_ANDROID, IS_LINUX, IS_MAC, IS_WINDOWS, META_KEY_NAME, THIS_DEVICE, YOUR_DEVICE } from "../platform.js";
+import { IS_ANDROID, IS_LINUX, IS_MAC, IS_WINDOWS, macShortcutKeyName, META_KEY_NAME, THIS_DEVICE, YOUR_DEVICE } from "../platform.js";
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
@@ -165,7 +168,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
     ? ["permissions"]
     : androidSequence
     ?? (IS_MAC
-      ? ["welcome", "permissions", "apiKey", "language", "hotkey", "mouseMode", "done"]
+      ? ["welcome", "permissions", "microphone", "apiKey", "language", "hotkey", "mouseMode", "done"]
       : ["welcome", "apiKey", "language", "hotkey", "mouseMode", "done"]);
 
   // A first run shows 4 screens natively before this wizard ever mounts,
@@ -286,9 +289,9 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
 
   return (
     <div className="onb-shell">
-      <header className="onb-top">
+      <header className="onb-top" data-tauri-drag-region={IS_MAC ? "deep" : undefined}>
         <div className="onb-brand">
-          <img src={bulbulMark} alt="" className="onb-brand-mark" aria-hidden />
+          <img src={bulbulMark} alt="" draggable={IS_MAC ? false : undefined} className="onb-brand-mark" aria-hidden />
           <span className="onb-brand-text">bulbul</span>
         </div>
         <div
@@ -363,6 +366,9 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
             onNext={recovery ? onRecovered : goNext}
             recovery={recovery}
           />
+        )}
+        {currentStepName === "microphone" && (
+          <StepMicrophone config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
         )}
         {currentStepName === "heroRecap" && (
           <StepRecap
@@ -1071,6 +1077,141 @@ function StepPermissions({ onBack, onNext, recovery = false }) {
         <button className="onb-btn primary" onClick={onNext} disabled={!ready}>
           {recovery ? "Continue to Bulbul →" : "Continue →"}
         </button>
+      </div>
+    </div>
+  );
+}
+
+function StepMicrophone({ config, updateConfig, onBack, onNext }) {
+  const [devices, setDevices] = useState(null);
+  const [focused, setFocused] = useState(document.hasFocus());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [sample, setSample] = useState(null);
+  const { visibleSelection, available, inputs, otherInputs } = microphoneOptions(devices, config);
+  const options = [
+    ...inputs.map(({ code, label, detail }) => ({
+      code, label: detail === "Recommended" ? label + " (recommended)" : label,
+    })),
+    ...otherInputs.map(({ name }) => ({ code: name, label: name })),
+  ];
+
+  useEffect(() => {
+    const focus = () => setFocused(true);
+    const blur = () => setFocused(false);
+    window.addEventListener("focus", focus);
+    window.addEventListener("blur", blur);
+    let disposed = false;
+    let timer;
+    async function refresh() {
+      try {
+        const list = await invoke("mac_audio_inputs");
+        if (!disposed) setDevices(list);
+      } catch {
+        // The default input can still work if enumeration fails.
+      }
+      if (!disposed) timer = setTimeout(refresh, 2000);
+    }
+    refresh();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
+
+  useEffect(() => {
+    setSample(null);
+    if (!focused || saving || error) return;
+    let disposed = false;
+    let timer;
+    let active;
+    let peaks = 0;
+    async function poll() {
+      try {
+        const status = await invoke("mac_audio_status");
+        if (disposed) return;
+        if (!status.testing || !status.active_device) {
+          setError("The microphone test stopped. Reconnect your mic or choose another input.");
+          return;
+        }
+        if (active !== status.active_device) {
+          active = status.active_device;
+          peaks = 0;
+        }
+        // Require two consecutive peaks above -46 dBFS to ignore a single click.
+        if (peaks < 2) peaks = status.level >= 0.005 ? peaks + 1 : 0;
+        setSample({ active, level: status.level, passed: peaks >= 2 });
+        timer = setTimeout(poll, 100);
+      } catch (e) {
+        if (!disposed) setError(String(e));
+      }
+    }
+    setMicTest(true).then(() => {
+      if (!disposed) poll();
+    }, (e) => {
+      if (!disposed) setError(String(e));
+    });
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      setMicTest(false).catch(() => {});
+    };
+  }, [focused, saving, error, config.input_device]);
+
+  async function changeInput(input) {
+    setSample(null);
+    setSaving(true);
+    setError("");
+    try {
+      await updateConfig({ ...config, input_device: input });
+    } catch {
+      setError("Couldn’t save that microphone. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const passed = focused && !saving && !error && sample?.passed;
+  return (
+    <div className="onb-page-inner">
+      <header className="onb-step-head onb-mic-head">
+        <img src={chickVoice} alt="" />
+        <h2>Test your microphone</h2>
+        <p className="onb-sub">Say a few words and watch the bars move. For clearer dictation, try a built-in or wired mic.</p>
+      </header>
+      <section className="onb-perm-card onb-mic-card" aria-label="Microphone test">
+        <div className="onb-mic-source">
+          <span className="onb-mic-label"><MicIcon /> Microphone</span>
+          <Combobox ariaLabel="Microphone for dictation" width="min(100%, 320px)"
+            options={options} value={visibleSelection} onChange={changeInput} disabled={saving} />
+        </div>
+        <div className="onb-mic-preview">
+          <div className="onb-mic-caption">
+            <span>Input level</span>
+            <span role="status" className={passed ? "heard" : ""}>
+              {error ? "Test stopped" : !focused ? "Paused" : passed ? "✓ Sound detected"
+                : sample ? "Listening…" : "Starting…"}
+            </span>
+          </div>
+          <MicrophoneMeter level={sample?.level ?? 0} />
+        </div>
+        {error ? (
+          <div className="onb-mic-source">
+            <span role="alert">{error}</span>
+            <button className="onb-btn" onClick={() => setError("")}>Retry</button>
+          </div>
+        ) : sample && (
+          <p className="onb-sub">
+            {available ? "Using " : "Selected mic unavailable. Using the system default, "}
+            {sample.active}
+          </p>
+        )}
+      </section>
+      <div className="onb-actions">
+        <button className="onb-btn ghost" onClick={onBack} disabled={saving}><BackLabel /></button>
+        <button className="onb-btn primary" onClick={onNext} disabled={!passed}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
   );
@@ -2391,7 +2532,7 @@ function StepHotkey({ config, updateConfig, onBack, onNext }) {
                 <div className="onb-hotkey-detail">{p.detail}</div>
                 {p.value === "custom" && selected.value === "custom" && (
                   <div className="onb-hotkey-custom">
-                    <code>{customCombo || config.hotkey || "—"}</code>
+                    <code>{IS_MAC ? formatComboForDisplay(customCombo || config.hotkey) : customCombo || config.hotkey || "—"}</code>
                     <button
                       className="onb-btn ghost small"
                       type="button"
@@ -2410,7 +2551,9 @@ function StepHotkey({ config, updateConfig, onBack, onNext }) {
                       <div className="onb-hotkey-hint">
                         {IS_LINUX
                           ? "Include a regular key (letter, Space, F-key) — modifier-only chords can't be bound on Wayland."
-                          : "Modifier-only chords (Ctrl+Win, Alt+Win) work too — release to confirm."}
+                          : IS_MAC
+                            ? "Modifier-only shortcuts work too. Try Control + Command or Option + Command, then release to confirm."
+                            : "Modifier-only chords (Ctrl+Win, Alt+Win) work too — release to confirm."}
                       </div>
                     )}
                   </div>
@@ -2819,7 +2962,7 @@ function StepDone({ onFinish, hotkey, language, sttSummary, telemetryEnabled, on
           <p>
             {IS_ANDROID
               ? "Select text in any app and tap Bulbul in the toolbar to polish or rephrase it."
-              : <>Select text anywhere and press <code>{displayPart(IS_MAC ? "Win" : "Alt")} + 1…6</code> to polish, formalize, or rephrase it in place.</>}
+              : <>Select text anywhere and press <code>{macShortcutKeyName(IS_MAC ? "Win" : "Alt")} + 1…6</code> to polish, formalize, or rephrase it in place.</>}
           </p>
         </div>
         <div className="onb-tour-card">
@@ -3052,14 +3195,10 @@ function matchPreset(hotkey) {
 const MOD_ORDER = ["Ctrl", "Shift", "Alt", "Win"];
 
 // Canonicalise modifier order for display (Ctrl → Shift → Alt → Win → key).
-// Same string the backend would have produced via hotkey.rs::format_combo,
-// independent of how the combo happens to be stored in config. On Mac,
-// modifier parts are rendered as their canonical glyphs (⌃ ⌥ ⇧ ⌘) so
-// every surface showing the active hotkey matches what the rest of the
-// OS uses to describe key combinations.
+// Show macOS modifier names without changing the stored shortcut.
 function formatComboForDisplay(combo) {
   if (!combo) return "—";
-  return parseChordParts(combo).map(displayPart).join(" + ");
+  return parseChordParts(combo).map(macShortcutKeyName).join(" + ");
 }
 
 // Split a combo string into its ordered parts (modifiers first in
@@ -3099,7 +3238,7 @@ function keyEventToName(e) {
 // coaching text where "Now also hold Win" reads awkwardly.
 // Everything else stays as-is.
 function prettyKeyName(part) {
-  return part === "Win" ? META_KEY_NAME : part;
+  return IS_MAC ? macShortcutKeyName(part) : part === "Win" ? META_KEY_NAME : part;
 }
 
 // Renders the active combo as a row of pressable keycaps. Each cap lights
@@ -3181,42 +3320,15 @@ function KeyMap({ parts }) {
   );
 }
 
-// On macOS, render modifier names as their canonical glyphs so the
-// hotkey display matches what users see everywhere else on the OS
-// (⌃ ⌥ ⇧ ⌘). Trigger keys (letters, digits, Space, F-keys) keep their
-// text form on every platform. The underlying combo string stored in
-// config is unchanged — only the visual representation differs.
-const MAC_MOD_GLYPH = {
-  Ctrl: "⌃",
-  Control: "⌃",
-  Shift: "⇧",
-  Alt: "⌥",
-  Option: "⌥",
-  Win: "⌘",
-  Cmd: "⌘",
-  Meta: "⌘",
-  Super: "⌘",
-};
-
-function displayPart(part) {
-  if (IS_MAC && MAC_MOD_GLYPH[part]) {
-    return MAC_MOD_GLYPH[part];
-  }
-  return part;
-}
-
 function KeyCap({ part, pressed }) {
-  const display = displayPart(part);
-  const isGlyph = display !== part && display.length === 1;
-  // Glyphs are single-char and look better as the narrow keycap; long
-  // text labels ("Ctrl") get the wide cap.
-  const wide = !isGlyph && display.length > 1;
+  const display = macShortcutKeyName(part);
+  const wide = display.length > 1;
   const extraWide = display === "Space";
   return (
     <kbd
       className={`onb-keycap ${pressed ? "pressed" : ""} ${wide ? "wide" : ""} ${extraWide ? "extra-wide" : ""}`}
       aria-pressed={pressed}
-      aria-label={part}
+      aria-label={display}
     >
       {display}
     </kbd>
