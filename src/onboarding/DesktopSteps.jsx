@@ -22,12 +22,14 @@ import { IS_ANDROID, IS_LINUX, IS_MAC, IS_WINDOWS, THIS_DEVICE } from "../platfo
 import { useInPageChordFallback } from "../inPageHotkey.js";
 import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo } from "../hotkeyDefaults.js";
+import { microphoneOptions, MicrophoneMeter, setMicTest } from "../components/MacMicrophone.jsx";
 import MouseButtonRecorder, { mouseButtonLabel } from "../components/MouseButtonRecorder.jsx";
 import charWelcome from "../assets/onboarding/welcome.webp";
 import charGroq from "../assets/onboarding/groq.webp";
 import charLanguage from "../assets/onboarding/language.webp";
 import charHotkey from "../assets/onboarding/hotkey.webp";
 import charMouse from "../assets/onboarding/mouse.webp";
+import charVoice from "../assets/mascot/insights-voice.webp";
 import charDone from "../assets/onboarding/done.webp";
 import vcPrivacy from "../assets/onboarding/vc-privacy.webp";
 import vcOpen from "../assets/onboarding/vc-open.webp";
@@ -699,6 +701,180 @@ export function DesktopLanguage({ config, updateConfig, onBack, onNext }) {
         </div>
       </div>
       <Nav onBack={onBack} onNext={onNext} />
+    </div>
+  );
+}
+
+/* ───────────────────────── step: microphone (macOS) ───────────────────────── */
+
+export function DesktopMicrophone({ config, updateConfig, onBack, onNext }) {
+  const [devices, setDevices] = useState(null);
+  const [focused, setFocused] = useState(document.hasFocus());
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [sample, setSample] = useState(null);
+  const { visibleSelection, available, inputs, otherInputs } = microphoneOptions(devices, config);
+  const rows = [
+    ...inputs.map(({ code, label, detail }) => ({ code, label, hint: detail === "Recommended" ? "Recommended" : detail })),
+    ...otherInputs.map(({ name }) => ({ code: name, label: name, hint: "Virtual input" })),
+  ];
+
+  useEffect(() => {
+    const focus = () => setFocused(true);
+    const blur = () => setFocused(false);
+    window.addEventListener("focus", focus);
+    window.addEventListener("blur", blur);
+    let disposed = false;
+    let timer;
+    async function refresh() {
+      try {
+        const list = await invoke("mac_audio_inputs");
+        if (!disposed) setDevices(list);
+      } catch {
+        // The default input can still work if enumeration fails.
+      }
+      if (!disposed) timer = setTimeout(refresh, 2000);
+    }
+    refresh();
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
+
+  // Listen while this window is in front. Two clear peaks (not one click) count as "heard".
+  useEffect(() => {
+    setSample(null);
+    if (!focused || saving || error) return;
+    let disposed = false;
+    let timer;
+    let active;
+    let peaks = 0;
+    async function poll() {
+      try {
+        const status = await invoke("mac_audio_status");
+        if (disposed) return;
+        if (!status.testing || !status.active_device) {
+          setError("The microphone test stopped. Reconnect your mic or choose another input.");
+          return;
+        }
+        if (active !== status.active_device) {
+          active = status.active_device;
+          peaks = 0;
+        }
+        // Two consecutive peaks above -46 dBFS, so a single click doesn't pass.
+        if (peaks < 2) peaks = status.level >= 0.005 ? peaks + 1 : 0;
+        setSample({ active, level: status.level, passed: peaks >= 2 });
+        timer = setTimeout(poll, 100);
+      } catch (e) {
+        if (!disposed) setError(String(e));
+      }
+    }
+    setMicTest(true).then(() => {
+      if (!disposed) poll();
+    }, (e) => {
+      if (!disposed) setError(String(e));
+    });
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      setMicTest(false).catch(() => {});
+    };
+  }, [focused, saving, error, config.input_device]);
+
+  async function changeInput(input) {
+    if (saving || input === visibleSelection) return;
+    setSample(null);
+    setSaving(true);
+    setError("");
+    try {
+      await updateConfig({ ...config, input_device: input });
+    } catch {
+      setError("Couldn’t save that microphone. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const passed = focused && !saving && !error && !!sample?.passed;
+  let icon;
+  let title;
+  let sub;
+  if (error) {
+    icon = <span className="ob-st bad" aria-hidden>✕</span>;
+    title = "Test stopped";
+    sub = error;
+  } else if (!focused) {
+    icon = <span className="ob-st warn" aria-hidden>!</span>;
+    title = "Paused";
+    sub = "Come back to this window to keep testing.";
+  } else if (passed) {
+    icon = <span className="ob-st ico" aria-hidden><Ico3d name="check-circle" /></span>;
+    title = "Sound detected";
+    sub = `${available ? "Using" : "Selected mic unavailable. Using the system default,"} ${sample.active}`;
+  } else if (sample) {
+    icon = <span className="ob-st live" aria-hidden><span className="ob-bars"><i /><i /><i /><i /><i /></span></span>;
+    title = "Listening…";
+    sub = "Say a few words.";
+  } else {
+    icon = <span className="ob-st"><span className="ob-spin" aria-hidden /></span>;
+    title = "Starting…";
+  }
+
+  return (
+    <div className="ob-step">
+      <div className="ob-grid">
+        <Art art={charVoice} variant="mic" floats={["sliders", "record", "sparkle"]}>
+          <div className={`ob-meter${passed ? " heard" : ""}`}>
+            <Ico3d name="mic" />
+            <MicrophoneMeter level={sample?.level ?? 0} />
+          </div>
+        </Art>
+
+        <div className="ob-body">
+          <h2 className="ob-title">Test your microphone</h2>
+          <p className="ob-sub">Say a few words and watch the bars move.</p>
+
+          <div className="ob-list tight mics" role="radiogroup" aria-label="Microphone for dictation" aria-busy={saving}>
+            {rows.map((r) => (
+              <Row
+                key={r.code || "system-default"}
+                on={visibleSelection === r.code}
+                onSelect={() => changeInput(r.code)}
+                end={r.hint ? <span className="ob-hint-inline">{r.hint}</span> : null}
+              >
+                {r.label}
+              </Row>
+            ))}
+          </div>
+
+          <div className={`ob-test state-${error ? "error" : passed ? "done" : "listening"}`}>
+            <div className="ob-test-row" role="status" aria-live="polite">
+              {icon}
+              <div className="ob-test-text">
+                <b>{title}</b>
+                {sub && <span>{sub}</span>}
+              </div>
+              {error && (
+                <button type="button" className="ob-pill sm ob-test-clear" onClick={() => setError("")}>Try again</button>
+              )}
+            </div>
+          </div>
+
+          <p className="ob-foot">
+            <Ico3d name="settings" />
+            <span>Change this anytime in Settings.</span>
+          </p>
+        </div>
+      </div>
+      <Nav
+        onBack={onBack}
+        onNext={onNext}
+        nextDisabled={!passed || saving}
+        note={passed ? null : "Continue unlocks once Bulbul hears you."}
+      />
     </div>
   );
 }

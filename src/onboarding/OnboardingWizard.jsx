@@ -2,8 +2,6 @@
 // Copyright (c) 2026 Romanch Roshan Singh
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import Combobox from "../components/Combobox.jsx";
-import { microphoneOptions, MicrophoneMeter, setMicTest } from "../components/MacMicrophone.jsx";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -18,7 +16,6 @@ import charLanguage from "../assets/onboarding/language.webp";
 import charHotkey from "../assets/onboarding/hotkey.webp";
 import charMouse from "../assets/onboarding/mouse.webp";
 import charDone from "../assets/onboarding/done.webp";
-import chickVoice from "../assets/mascot/insights-voice.webp";
 import chickLook from "../assets/mascot/general-look.webp";
 import vcPrivacy from "../assets/onboarding/vc-privacy.webp";
 import vcOpen from "../assets/onboarding/vc-open.webp";
@@ -38,6 +35,7 @@ import {
   DesktopDone,
   DesktopHotkey,
   DesktopLanguage,
+  DesktopMicrophone,
   DesktopMouse,
   DesktopWelcome,
   ThemeSwitch,
@@ -390,7 +388,7 @@ export default function OnboardingWizard({ config, updateConfig, onComplete, rec
           />
         )}
         {currentStepName === "microphone" && (
-          <StepMicrophone config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
+          <DesktopMicrophone config={config} updateConfig={updateConfig} onBack={goBack} onNext={goNext} />
         )}
         {currentStepName === "heroRecap" && (
           <StepRecap
@@ -1111,141 +1109,6 @@ function StepPermissions({ onBack, onNext, recovery = false }) {
         <button className="onb-btn primary" onClick={onNext} disabled={!ready}>
           {recovery ? "Continue to Bulbul →" : "Continue →"}
         </button>
-      </div>
-    </div>
-  );
-}
-
-function StepMicrophone({ config, updateConfig, onBack, onNext }) {
-  const [devices, setDevices] = useState(null);
-  const [focused, setFocused] = useState(document.hasFocus());
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [sample, setSample] = useState(null);
-  const { visibleSelection, available, inputs, otherInputs } = microphoneOptions(devices, config);
-  const options = [
-    ...inputs.map(({ code, label, detail }) => ({
-      code, label: detail === "Recommended" ? label + " (recommended)" : label,
-    })),
-    ...otherInputs.map(({ name }) => ({ code: name, label: name })),
-  ];
-
-  useEffect(() => {
-    const focus = () => setFocused(true);
-    const blur = () => setFocused(false);
-    window.addEventListener("focus", focus);
-    window.addEventListener("blur", blur);
-    let disposed = false;
-    let timer;
-    async function refresh() {
-      try {
-        const list = await invoke("mac_audio_inputs");
-        if (!disposed) setDevices(list);
-      } catch {
-        // The default input can still work if enumeration fails.
-      }
-      if (!disposed) timer = setTimeout(refresh, 2000);
-    }
-    refresh();
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      window.removeEventListener("focus", focus);
-      window.removeEventListener("blur", blur);
-    };
-  }, []);
-
-  useEffect(() => {
-    setSample(null);
-    if (!focused || saving || error) return;
-    let disposed = false;
-    let timer;
-    let active;
-    let peaks = 0;
-    async function poll() {
-      try {
-        const status = await invoke("mac_audio_status");
-        if (disposed) return;
-        if (!status.testing || !status.active_device) {
-          setError("The microphone test stopped. Reconnect your mic or choose another input.");
-          return;
-        }
-        if (active !== status.active_device) {
-          active = status.active_device;
-          peaks = 0;
-        }
-        // Require two consecutive peaks above -46 dBFS to ignore a single click.
-        if (peaks < 2) peaks = status.level >= 0.005 ? peaks + 1 : 0;
-        setSample({ active, level: status.level, passed: peaks >= 2 });
-        timer = setTimeout(poll, 100);
-      } catch (e) {
-        if (!disposed) setError(String(e));
-      }
-    }
-    setMicTest(true).then(() => {
-      if (!disposed) poll();
-    }, (e) => {
-      if (!disposed) setError(String(e));
-    });
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-      setMicTest(false).catch(() => {});
-    };
-  }, [focused, saving, error, config.input_device]);
-
-  async function changeInput(input) {
-    setSample(null);
-    setSaving(true);
-    setError("");
-    try {
-      await updateConfig({ ...config, input_device: input });
-    } catch {
-      setError("Couldn’t save that microphone. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const passed = focused && !saving && !error && sample?.passed;
-  return (
-    <div className="onb-page-inner">
-      <header className="onb-step-head onb-mic-head">
-        <img src={chickVoice} alt="" />
-        <h2>Test your microphone</h2>
-        <p className="onb-sub">Say a few words and watch the bars move. For clearer dictation, try a built-in or wired mic.</p>
-      </header>
-      <section className="onb-perm-card onb-mic-card" aria-label="Microphone test">
-        <div className="onb-mic-source">
-          <span className="onb-mic-label"><MicIcon /> Microphone</span>
-          <Combobox ariaLabel="Microphone for dictation" width="min(100%, 320px)"
-            options={options} value={visibleSelection} onChange={changeInput} disabled={saving} />
-        </div>
-        <div className="onb-mic-preview">
-          <div className="onb-mic-caption">
-            <span>Input level</span>
-            <span role="status" className={passed ? "heard" : ""}>
-              {error ? "Test stopped" : !focused ? "Paused" : passed ? "✓ Sound detected"
-                : sample ? "Listening…" : "Starting…"}
-            </span>
-          </div>
-          <MicrophoneMeter level={sample?.level ?? 0} />
-        </div>
-        {error ? (
-          <div className="onb-mic-source">
-            <span role="alert">{error}</span>
-            <button className="onb-btn" onClick={() => setError("")}>Retry</button>
-          </div>
-        ) : sample && (
-          <p className="onb-sub">
-            {available ? "Using " : "Selected mic unavailable. Using the system default, "}
-            {sample.active}
-          </p>
-        )}
-      </section>
-      <div className="onb-actions">
-        <button className="onb-btn ghost" onClick={onBack} disabled={saving}><BackLabel /></button>
-        <button className="onb-btn primary" onClick={onNext} disabled={!passed}><NextLabel>Continue</NextLabel></button>
       </div>
     </div>
   );

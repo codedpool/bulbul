@@ -348,6 +348,28 @@
 .onb-v2 .ob-note { font-size: 11.5px; line-height: 1.5; color: var(--text-faint); }
 .onb-v2 .hotkey-conflict { margin: 0; }
 
+/* ── Microphone test (macOS): the level meter is the picture's one live moment ── */
+/* The voice-box bird is a smaller file than the other characters, so it keeps its
+   own size (no upscaling) and lifts off the floor to leave room for the meter. */
+.onb-v2 .ob-art-mic .ob-bird { margin-bottom: 76px; }
+.onb-v2 .ob-art-mic .ob-ground { bottom: 56px; width: 52%; }
+.onb-v2 .ob-art-mic .ob-float.f1 { left: 4%; top: 30%; }
+.onb-v2 .ob-art-mic .ob-float.f2 { right: 4%; bottom: 40%; }
+.onb-v2 .ob-meter {
+  position: absolute; z-index: 3; left: 50%; top: calc(50% + 118px); transform: translateX(-50%);
+  width: 300px; display: flex; align-items: center; gap: 14px; padding: 12px 20px 12px 14px;
+  border-radius: 999px; background: var(--surface); box-shadow: var(--ob-lift);
+}
+.onb-v2 .ob-meter > img { flex: 0 0 auto; width: 32px; height: 32px; filter: drop-shadow(0 4px 5px rgba(20, 70, 80, 0.2)); }
+.onb-v2 .ob-meter .mic-chooser-meter { flex: 1; min-width: 0; align-items: center; gap: 4px; }
+.onb-v2 .ob-meter .mic-chooser-meter span {
+  height: 14px; border-radius: 999px; background: var(--ob-wash-strong); transition: background-color 80ms ease, transform 80ms ease;
+}
+.onb-v2 .ob-meter .mic-chooser-meter span.lit { background: var(--ob-teal); transform: scaleY(1.18); }
+.onb-v2 .ob-meter.heard .mic-chooser-meter span.lit { background: var(--ob-ink); }
+.onb-v2 .ob-list.mics { max-height: 232px; overflow-y: auto; }
+.onb-v2 .ob-test.state-error .ob-test-row { min-height: 40px; }
+
 /* ── Done ── */
 .onb-v2 .ob-recap { display: grid; grid-template-columns: 1fr 1fr; margin: 4px 0 2px; }
 .onb-v2 .ob-recap > div {
@@ -394,4 +416,5 @@
   .onb-v2 .ob-say .f { transition: none; }
   .onb-v2 .ob-bars i, .onb-v2 .ob-spin { animation-duration: 0s; }
   .onb-v2 .ob-next { transition: none; }
+  .onb-v2 .ob-meter .mic-chooser-meter span { transition: none; }
 }
