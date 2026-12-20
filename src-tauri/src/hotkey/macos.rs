@@ -216,8 +216,7 @@ pub fn spawn_command_chord_watcher(tx: Sender<HotkeyEvent>, hotkey: ParsedHotkey
     watch_chord(tx, hotkey, ChordKind::Command, command_chord_alive_slot());
 }
 
-/// Long-running watcher for polish dictation's modifier-only chord (⇧⌘ by
-/// default). See [`watch_chord`].
+/// Long-running watcher for a custom modifier-only Polish Dictation chord. See [`watch_chord`].
 pub fn spawn_polish_chord_watcher(tx: Sender<HotkeyEvent>, hotkey: ParsedHotkey) {
     POLISH_MASK.store(hotkey.modifier_mask(), Ordering::Relaxed);
     watch_chord(tx, hotkey, ChordKind::Polish, polish_chord_alive_slot());

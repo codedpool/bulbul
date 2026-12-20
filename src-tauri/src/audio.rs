@@ -23,6 +23,15 @@ struct SessionState {
     /// compare frames received against the wall clock without counting
     /// device start-up time, which on Bluetooth headsets can be a second.
     first_callback_ns: AtomicU64,
+    #[cfg(target_os = "macos")]
+    mac: MacCaptureState,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct MacCaptureState {
+    level: std::sync::atomic::AtomicU32,
+    interrupted: AtomicBool,
 }
 
 impl SessionState {
@@ -32,6 +41,24 @@ impl SessionState {
             let _ = self
                 .first_callback_ns
                 .compare_exchange(0, ns, Ordering::Relaxed, Ordering::Relaxed);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn capture<T: Copy>(&self, data: &[T], to_pcm: impl Fn(T) -> i16) {
+        let pcm = data.iter().copied().map(to_pcm);
+        if data.is_empty() {
+            return;
+        }
+        if !self.recording.load(Ordering::Acquire) {
+            let peak = pcm.map(i16::unsigned_abs).max().unwrap_or(0);
+            self.mac.level.fetch_max(u32::from(peak), Ordering::Relaxed);
+            return;
+        }
+        let mut samples = self.samples.lock();
+        if self.recording.load(Ordering::Acquire) {
+            self.note_callback();
+            samples.extend(pcm);
         }
     }
 }
@@ -55,12 +82,17 @@ struct PersistentAudio {
     /// Whether the OS had granted microphone access when the stream was
     /// opened. macOS delivers silence, not an error, to a stream opened
     /// before the grant, so such a stream is reopened once access arrives.
+    #[cfg(target_os = "macos")]
     mic_access: bool,
+    #[cfg(target_os = "macos")]
+    testing: bool,
 }
 
 /// What identifies an input setup: device name, sample rate, channel count.
+#[cfg(target_os = "macos")]
 type InputSig = (String, u32, u16);
 
+#[cfg(target_os = "macos")]
 impl PersistentAudio {
     fn signature(&self) -> InputSig {
         (self.device_name.clone(), self.sample_rate, self.channels)
@@ -108,59 +140,218 @@ fn ensure_built() -> Result<()> {
 }
 
 /// Throw the persistent stream away so the next press builds a new one.
-fn invalidate_stream(reason: &str) {
-    if slot().lock().take().is_some() {
+fn invalidate_stream(_state: &Arc<SessionState>, reason: &str) {
+    let mut stream = slot().lock();
+    #[cfg(target_os = "macos")]
+    if !stream.as_ref().is_some_and(|pa| Arc::ptr_eq(&pa.state, _state)) {
+        return;
+    }
+    if stream.take().is_some() {
         tracing::warn!("audio: dropping the input stream ({reason}); the next dictation reopens it");
     }
 }
 
 /// `ensure_built`, but on macOS first checks that the stream still matches
 /// the machine. The stream is opened once at launch and bound to whatever
-/// was default then; CoreAudio keeps feeding it from that device (or from
+/// was selected then; CoreAudio keeps feeding it from that device (or from
 /// nothing) after a headset connects, a USB mic is plugged in, a headset
 /// switches profile and changes rate, or the user changes Sound settings,
 /// so recordings come out silent or from the wrong source until the app
 /// restarts. A denied microphone permission is reported outright because
 /// macOS answers it with silence rather than an error.
-fn ensure_fresh() -> Result<()> {
-    if cfg!(target_os = "macos") {
+fn ensure_fresh(slot: &mut Option<PersistentAudio>) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    {
         let status = microphone_status();
         if status == "denied" || status == "restricted" {
-            invalidate_stream("microphone access is not granted");
+            slot.take();
             return Err(anyhow!(
                 "Microphone access is {status} for Bulbul. Open System Settings > Privacy & Security > Microphone and turn Bulbul on."
             ));
         }
-        let stale = {
-            let g = slot().lock();
-            g.as_ref().and_then(|pa| {
-                if status == "granted" && !pa.mic_access {
-                    return Some("microphone access was granted after it opened".to_string());
-                }
-                match input_signature() {
-                    Some(now) if now != pa.signature() => Some(format!(
-                        "input changed from {:?} to {:?}",
-                        pa.signature(),
-                        now
-                    )),
-                    _ => None,
-                }
-            })
-        };
-        if let Some(reason) = stale {
-            invalidate_stream(&reason);
+        let requested = input_signature();
+        if slot.as_ref().is_some_and(|pa| {
+            requested.as_ref() != Some(&pa.signature())
+                || (status == "granted" && !pa.mic_access)
+                || pa.state.mac.interrupted.load(Ordering::Acquire)
+        }) {
+            tracing::info!("audio: reopening input for {:?}", requested);
+            slot.take();
         }
     }
-    ensure_built()
+    if slot.is_none() {
+        *slot = Some(PersistentAudio::build()?);
+    }
+    Ok(())
 }
 
-/// The default input device's name, rate and channel count, or `None` while
-/// there is no device or it is mid-switch and cannot be queried.
+#[cfg(target_os = "macos")]
+static INPUT_DEVICE: Mutex<String> = Mutex::new(String::new());
+
+#[cfg(target_os = "macos")]
+pub fn select_input(name: &str) {
+    *INPUT_DEVICE.lock() = name.to_string();
+}
+
+#[cfg(target_os = "macos")]
+fn selected_input(host: &cpal::Host) -> Option<cpal::Device> {
+    let selected = INPUT_DEVICE.lock().clone();
+    if !selected.is_empty() {
+        let builtin = (selected == crate::config::BUILTIN_INPUT_DEVICE).then(mac_audio_transports);
+        if let Ok(mut devices) = host.input_devices() {
+            if let Some(device) = devices.find(|device| {
+                device.name().is_ok_and(|name| match &builtin {
+                    Some(transports) => transports.get(&name) == Some(&coreaudio_sys::kAudioDeviceTransportTypeBuiltIn),
+                    None => name == selected,
+                })
+            }) {
+                return Some(device);
+            }
+        }
+    }
+    host.default_input_device()
+}
+
+#[cfg(target_os = "macos")]
+fn mac_audio_transports() -> std::collections::HashMap<String, u32> {
+    use core_foundation::base::TCFType;
+    use core_foundation::string::{CFString, CFStringRef};
+    use coreaudio_sys::*;
+    use std::mem::{size_of, size_of_val};
+    use std::ptr::null;
+
+    fn address(selector: u32) -> AudioObjectPropertyAddress {
+        AudioObjectPropertyAddress {
+            mSelector: selector,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMaster,
+        }
+    }
+
+    let list = address(kAudioHardwarePropertyDevices);
+    let mut size = 0;
+    // CoreAudio fills only the initialized storage and updates the byte count.
+    unsafe {
+        if AudioObjectGetPropertyDataSize(kAudioObjectSystemObject, &list, 0, null(), &mut size) != 0 {
+            return Default::default();
+        }
+        let mut ids = vec![0u32; size as usize / size_of::<u32>()];
+        size = size_of_val(ids.as_slice()) as u32;
+        if AudioObjectGetPropertyData(kAudioObjectSystemObject, &list, 0, null(), &mut size, ids.as_mut_ptr().cast()) != 0 {
+            return Default::default();
+        }
+        ids.truncate(size as usize / size_of::<u32>());
+        ids.into_iter().filter_map(|id| {
+            let mut transport = 0u32;
+            let mut size = size_of::<u32>() as u32;
+            if AudioObjectGetPropertyData(id, &address(kAudioDevicePropertyTransportType), 0, null(), &mut size, (&mut transport as *mut u32).cast()) != 0
+            {
+                return None;
+            }
+            let mut name: CFStringRef = null();
+            let mut size = size_of::<CFStringRef>() as u32;
+            if AudioObjectGetPropertyData(id, &address(kAudioObjectPropertyName), 0, null(), &mut size, (&mut name as *mut CFStringRef).cast()) != 0
+                || name.is_null()
+            {
+                return None;
+            }
+            Some((CFString::wrap_under_create_rule(name).to_string(), transport))
+        }).collect()
+    }
+}
+
+#[cfg(target_os = "macos")]
 fn input_signature() -> Option<InputSig> {
-    let device = cpal::default_host().default_input_device()?;
+    let device = selected_input(&cpal::default_host())?;
     let name = device.name().ok()?;
     let config = device.default_input_config().ok()?;
     Some((name, config.sample_rate().0, config.channels()))
+}
+
+#[cfg(target_os = "macos")]
+fn input_connected(name: &str) -> bool {
+    // A failed enumeration says nothing about the bound stream.
+    name == "<unknown>" || cpal::default_host().input_devices().map_or(true, |mut devices| {
+        devices.any(|device| device.name().ok().as_deref() == Some(name))
+    })
+}
+
+#[cfg(target_os = "macos")]
+#[derive(serde::Serialize)]
+pub struct InputDevice {
+    name: String,
+    built_in: bool,
+    virtual_device: bool,
+}
+
+#[cfg(target_os = "macos")]
+pub fn input_devices() -> Result<Vec<InputDevice>> {
+    use coreaudio_sys::{
+        kAudioDeviceTransportTypeAggregate as AGGREGATE, kAudioDeviceTransportTypeBuiltIn as BUILT_IN,
+        kAudioDeviceTransportTypeVirtual as VIRTUAL,
+    };
+    let mut names: Vec<_> = cpal::default_host().input_devices()?.filter_map(|d| d.name().ok()).collect();
+    names.sort();
+    names.dedup();
+    let transports = mac_audio_transports();
+    Ok(names.into_iter().map(|name| {
+        let transport = transports.get(&name).copied();
+        InputDevice {
+            name,
+            built_in: transport == Some(BUILT_IN),
+            virtual_device: matches!(transport, Some(VIRTUAL | AGGREGATE)),
+        }
+    }).collect())
+}
+
+#[cfg(target_os = "macos")]
+#[derive(serde::Serialize)]
+pub struct InputStatus {
+    active_device: Option<String>,
+    testing: bool,
+    level: f32,
+}
+
+#[cfg(target_os = "macos")]
+pub fn input_status() -> InputStatus {
+    let stream = slot().lock();
+    let stream = stream.as_ref().filter(|pa| !pa.state.mac.interrupted.load(Ordering::Acquire));
+    InputStatus {
+        active_device: stream.map(|pa| pa.device_name.clone()),
+        testing: stream.is_some_and(|pa| pa.testing),
+        level: stream.map_or(0.0, |pa| {
+            if pa.testing {
+                pa.state.mac.level.swap(0, Ordering::Relaxed) as f32 / 32768.0
+            } else {
+                0.0
+            }
+        }),
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn set_input_test(enabled: bool) -> Result<()> {
+    let mut stream = slot().lock();
+    if enabled {
+        if stream.as_ref().is_some_and(|pa| pa.state.recording.load(Ordering::Acquire)) {
+            return Err(anyhow!("Finish the current dictation before testing the microphone."));
+        }
+        ensure_fresh(&mut stream)?;
+        let pa = stream.as_mut().expect("stream initialized by ensure_fresh");
+        pa.state.mac.level.store(0, Ordering::Relaxed);
+        if let Err(error) = pa.stream.play() {
+            stream.take();
+            return Err(error).context("starting the microphone test");
+        }
+        pa.testing = true;
+    } else if let Some(pa) = stream.as_mut().filter(|pa| pa.testing) {
+        pa.testing = false;
+        if let Err(error) = pa.stream.pause() {
+            stream.take();
+            return Err(error).context("stopping the microphone test");
+        }
+    }
+    Ok(())
 }
 
 /// The OS's microphone authorization: "granted", "denied", "restricted",
@@ -202,7 +393,7 @@ pub fn microphone_status() -> &'static str {
 /// Keeps the idle input stream matched to the machine on macOS. CoreAudio
 /// can be listened to for device changes, but a Bluetooth connect fires a
 /// burst of them while the device is half-switched; polling the
-/// default input once a second and acting only on a change seen twice in a
+/// selected input once a second and acting only on a change seen twice in a
 /// row gives the same debounce with plain property reads. Never touches a
 /// stream that is recording (the next dictation's `ensure_fresh` and the
 /// post-recording rate check cover that case), and waits at least
@@ -225,14 +416,10 @@ fn spawn_input_watch() {
 fn input_watch_loop() {
     const POLL: Duration = Duration::from_secs(1);
     const MIN_REBUILD_GAP: Duration = Duration::from_secs(10);
-    let mut pending: Option<InputSig> = None;
+    let mut pending: Option<Option<InputSig>> = None;
     let mut last_rebuild: Option<Instant> = None;
     loop {
         std::thread::sleep(POLL);
-        let Some(now) = input_signature() else {
-            pending = None;
-            continue;
-        };
         let mut g = slot().lock();
         let Some(pa) = g.as_ref() else {
             // Nothing open (the launch-time build failed). Try again once
@@ -247,10 +434,15 @@ fn input_watch_loop() {
             continue;
         };
         if pa.state.recording.load(Ordering::Acquire) {
+            if !input_connected(&pa.device_name) {
+                pa.state.mac.interrupted.store(true, Ordering::Release);
+            }
             continue;
         }
-        let changed = now != pa.signature()
-            || (microphone_status() == "granted" && !pa.mic_access);
+        let now = input_signature();
+        let changed = now.as_ref() != Some(&pa.signature())
+            || (microphone_status() == "granted" && !pa.mic_access)
+            || pa.state.mac.interrupted.load(Ordering::Acquire);
         if !changed {
             pending = None;
             continue;
@@ -267,6 +459,9 @@ fn input_watch_loop() {
         last_rebuild = Some(Instant::now());
         tracing::warn!("audio: input changed from {was:?} to {now:?} while idle; reopening");
         *g = None;
+        if now.is_none() {
+            continue;
+        }
         match PersistentAudio::build() {
             Ok(fresh) => *g = Some(fresh),
             Err(e) => tracing::warn!("audio: reopening the input failed (will retry): {e:#}"),
@@ -277,6 +472,9 @@ fn input_watch_loop() {
 impl PersistentAudio {
     fn build() -> Result<Self> {
         let host = cpal::default_host();
+        #[cfg(target_os = "macos")]
+        let device = selected_input(&host).context("no microphone available — check macOS Sound settings")?;
+        #[cfg(not(target_os = "macos"))]
         let device = host
             .default_input_device()
             .context("no default input device — check Windows sound settings")?;
@@ -294,6 +492,7 @@ impl PersistentAudio {
 
         let sample_rate = config.sample_rate().0;
         let channels = config.channels();
+        #[cfg(target_os = "macos")]
         let mic_access = microphone_status() == "granted";
         let stream_config: StreamConfig = config.clone().into();
         epoch();
@@ -301,8 +500,19 @@ impl PersistentAudio {
             recording: AtomicBool::new(false),
             samples: Mutex::new(Vec::with_capacity((sample_rate as usize) * 4)),
             first_callback_ns: AtomicU64::new(0),
+            #[cfg(target_os = "macos")]
+            mac: MacCaptureState::default(),
         });
 
+        #[cfg(target_os = "macos")]
+        let err_fn = {
+            let state = state.clone();
+            move |err| {
+                state.mac.interrupted.store(true, Ordering::Release);
+                tracing::error!("audio stream error: {err}");
+            }
+        };
+        #[cfg(not(target_os = "macos"))]
         let err_fn = |err| tracing::error!("audio stream error: {err}");
         let stream = match config.sample_format() {
             SampleFormat::F32 => {
@@ -310,15 +520,17 @@ impl PersistentAudio {
                 device.build_input_stream(
                     &stream_config,
                     move |data: &[f32], _| {
-                        if !st.recording.load(Ordering::Acquire) {
-                            return;
-                        }
-                        st.note_callback();
-                        let mut g = st.samples.lock();
-                        g.reserve(data.len());
-                        for &s in data {
-                            let clamped = s.clamp(-1.0, 1.0);
-                            g.push((clamped * i16::MAX as f32) as i16);
+                        #[cfg(target_os = "macos")]
+                        st.capture(data, |s| (s.clamp(-1.0, 1.0) * i16::MAX as f32) as i16);
+                        #[cfg(not(target_os = "macos"))]
+                        if st.recording.load(Ordering::Acquire) {
+                            st.note_callback();
+                            let mut g = st.samples.lock();
+                            g.reserve(data.len());
+                            for &s in data {
+                                let clamped = s.clamp(-1.0, 1.0);
+                                g.push((clamped * i16::MAX as f32) as i16);
+                            }
                         }
                     },
                     err_fn,
@@ -330,11 +542,13 @@ impl PersistentAudio {
                 device.build_input_stream(
                     &stream_config,
                     move |data: &[i16], _| {
-                        if !st.recording.load(Ordering::Acquire) {
-                            return;
+                        #[cfg(target_os = "macos")]
+                        st.capture(data, |s| s);
+                        #[cfg(not(target_os = "macos"))]
+                        if st.recording.load(Ordering::Acquire) {
+                            st.note_callback();
+                            st.samples.lock().extend_from_slice(data);
                         }
-                        st.note_callback();
-                        st.samples.lock().extend_from_slice(data);
                     },
                     err_fn,
                     None,
@@ -345,15 +559,17 @@ impl PersistentAudio {
                 device.build_input_stream(
                     &stream_config,
                     move |data: &[u16], _| {
-                        if !st.recording.load(Ordering::Acquire) {
-                            return;
-                        }
-                        st.note_callback();
-                        let mut g = st.samples.lock();
-                        g.reserve(data.len());
-                        for &s in data {
-                            // u16 silence sits at 32768, not i16::MAX (32767).
-                            g.push((s as i32 - 32768) as i16);
+                        #[cfg(target_os = "macos")]
+                        st.capture(data, |s| (s as i32 - 32768) as i16);
+                        #[cfg(not(target_os = "macos"))]
+                        if st.recording.load(Ordering::Acquire) {
+                            st.note_callback();
+                            let mut g = st.samples.lock();
+                            g.reserve(data.len());
+                            for &s in data {
+                                // u16 silence sits at 32768, not i16::MAX (32767).
+                                g.push((s as i32 - 32768) as i16);
+                            }
                         }
                     },
                     err_fn,
@@ -378,7 +594,10 @@ impl PersistentAudio {
             device_name: name,
             sample_rate,
             channels,
+            #[cfg(target_os = "macos")]
             mic_access,
+            #[cfg(target_os = "macos")]
+            testing: false,
         })
     }
 }
@@ -396,16 +615,26 @@ pub struct Recorder {
 impl Recorder {
     pub fn start() -> Result<Self> {
         let t0 = Instant::now();
-        ensure_fresh()?;
-        let g = slot().lock();
-        let pa = g.as_ref().expect("persistent audio present after ensure_fresh");
+        let mut g = slot().lock();
+        ensure_fresh(&mut g)?;
+        let pa = g.as_mut().expect("persistent audio present after ensure_fresh");
         // Reset session state before unpausing so the callback never sees
         // a stale buffer on its first invocation of the new session.
         pa.state.samples.lock().clear();
         pa.state.first_callback_ns.store(0, Ordering::Release);
         pa.state.recording.store(true, Ordering::Release);
         let play_started = Instant::now();
-        pa.stream.play().context("stream.play")?;
+        #[cfg(target_os = "macos")]
+        {
+            pa.testing = false;
+        }
+        if let Err(error) = pa.stream.play() {
+            #[cfg(target_os = "macos")]
+            pa.state.recording.store(false, Ordering::Release);
+            #[cfg(target_os = "macos")]
+            g.take();
+            return Err(error).context("stream.play");
+        }
         tracing::debug!(
             "audio: session start — ensure_built+lock={}µs stream.play={}µs",
             play_started.duration_since(t0).as_micros(),
@@ -419,6 +648,26 @@ impl Recorder {
         })
     }
 
+    #[cfg(target_os = "macos")]
+    fn stop_capture(&self) {
+        let mut stream = slot().lock();
+        self.state.recording.store(false, Ordering::Release);
+        // A replacement input must never be paused by the previous session.
+        if let Some(pa) = stream.as_ref().filter(|pa| Arc::ptr_eq(&pa.state, &self.state)) {
+            if let Err(e) = pa.stream.pause() {
+                tracing::warn!("audio: stream.pause failed: {e}");
+                stream.take();
+            }
+        }
+    }
+
+    /// Release the mic without encoding a discarded clip.
+    #[cfg(target_os = "macos")]
+    pub fn discard(self) {
+        self.stop_capture();
+        self.state.samples.lock().clear();
+    }
+
     /// Stop recording and return WAV bytes plus signal metrics.
     pub fn finish(self) -> Result<RecordingResult> {
         let stop_ns = epoch().elapsed().as_nanos() as u64;
@@ -427,6 +676,9 @@ impl Recorder {
         // between dictations. We drain the session buffer afterwards
         // because the callback may still be mid-write when we flip the
         // recording flag.
+        #[cfg(target_os = "macos")]
+        self.stop_capture();
+        #[cfg(not(target_os = "macos"))]
         {
             let g = slot().lock();
             if let Some(pa) = g.as_ref() {
@@ -448,6 +700,12 @@ impl Recorder {
         let first_ns = self.state.first_callback_ns.load(Ordering::Acquire);
         let live_for = (first_ns != 0)
             .then(|| Duration::from_nanos(stop_ns.saturating_sub(first_ns - 1)));
+        #[cfg(target_os = "macos")]
+        if self.state.mac.interrupted.load(Ordering::Acquire) || !input_connected(&self.device_name) {
+            let message = format!("Recording interrupted: {} became unavailable. Start another dictation to reconnect.", self.device_name);
+            invalidate_stream(&self.state, &message);
+            return Err(anyhow!("{message}"));
+        }
         let mut rate = self.sample_rate;
         let mut drop_reason: Option<String> = None;
         if let Some(wall) = live_for.filter(|w| !w.is_zero()) {
@@ -517,7 +775,7 @@ impl Recorder {
             drop_reason.get_or_insert_with(|| "it recorded pure digital silence".to_string());
         }
         if let Some(reason) = drop_reason {
-            invalidate_stream(&reason);
+            invalidate_stream(&self.state, &reason);
         }
 
         // Strip sub-speech rumble and DC before AGC + upload. Windows'
@@ -935,6 +1193,27 @@ fn lp_coefficients_48_to_16() -> &'static [f32; 33] {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn discarded_clip_releases_recording_and_ignores_late_samples() {
+        let state = Arc::new(SessionState {
+            recording: AtomicBool::new(true),
+            samples: Mutex::new(vec![123]),
+            first_callback_ns: AtomicU64::new(0),
+            mac: MacCaptureState::default(),
+        });
+        Recorder {
+            state: state.clone(),
+            device_name: "test".into(),
+            sample_rate: 16_000,
+            channels: 1,
+        }
+        .discard();
+        assert!(!state.recording.load(Ordering::Acquire));
+        state.capture(&[456i16], |s| s);
+        assert!(state.samples.lock().is_empty());
+    }
+
     fn secs(s: f64) -> Duration {
         Duration::from_secs_f64(s)
     }
@@ -1003,6 +1282,8 @@ mod tests {
             recording: AtomicBool::new(true),
             samples: Mutex::new(Vec::new()),
             first_callback_ns: AtomicU64::new(0),
+            #[cfg(target_os = "macos")]
+            mac: MacCaptureState::default(),
         };
         st.note_callback();
         let first = st.first_callback_ns.load(Ordering::Relaxed);

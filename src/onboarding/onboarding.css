@@ -56,13 +56,6 @@ html.platform-android .onb-shell {
   border-radius: 10px;
   overflow: hidden;
 }
-/* Push the brand mark + dots clear of the OS traffic lights that
-   float at the top-left of the window in TitleBarStyle::Overlay mode.
-   96px matches the main app titlebar so all three windows feel aligned. */
-.platform-mac .onb-top {
-  padding-left: 96px;
-}
-
 .onb-shell * { box-sizing: border-box; }
 .onb-shell button,
 .onb-shell input,
@@ -2090,3 +2083,77 @@ html.platform-android .onb-actions {
 }
 .onb-alt-link:hover { color: var(--text); }
 .onb-alt-link:focus-visible { outline: 2px solid #5ec8c0; outline-offset: 2px; border-radius: 2px; }
+
+.onb-mic-card {
+  display: grid;
+  gap: 18px;
+  margin: 16px 0;
+  padding: 22px;
+}
+
+.onb-mic-source,
+.onb-mic-label,
+.onb-mic-caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.onb-mic-source,
+.onb-mic-caption {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.onb-mic-label {
+  font-weight: 600;
+}
+
+.onb-mic-label svg,
+.onb-mic-caption .heard {
+  color: var(--accent-text);
+}
+
+.onb-mic-preview {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.onb-mic-caption {
+  font-size: 13px;
+  color: var(--text-2);
+  margin-bottom: 14px;
+}
+
+.onb-mic-preview .mic-chooser-meter {
+  gap: 6px;
+}
+
+.onb-mic-preview .mic-chooser-meter span {
+  height: 10px;
+  border-radius: 3px;
+  transition: background-color 80ms ease;
+}
+
+.onb-mic-head {
+  padding-right: 120px;
+  min-height: 88px;
+}
+
+.onb-mic-head img {
+  position: absolute;
+  right: 4px;
+  bottom: -8px;
+  width: 102px;
+}
+
+.onb-mic-preview .mic-chooser-meter span.lit {
+  background: var(--onb-teal);
+}
+
+@media (max-width: 600px) {
+  .onb-mic-head { padding-right: 0; }
+  .onb-mic-head img { display: none; }
+}

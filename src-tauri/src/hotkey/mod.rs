@@ -844,7 +844,7 @@ fn re_register(
     if evdev_driving || wayland_portal {
         // Handled by evdev / portal above.
     } else if snapshot.polish_dictation.is_modifier_chord() {
-        // A modifier-only polish hotkey (the Windows/macOS default, Shift+Win)
+        // A modifier-only polish hotkey (the Windows default, Shift+Win)
         // can't go through the global-shortcut plugin; the same native
         // watcher that owns the dictation and command chords handles it.
         native::spawn_polish_chord_watcher(tx.clone(), snapshot.polish_dictation.clone());

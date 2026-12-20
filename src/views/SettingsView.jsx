@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (c) 2026 Romanch Roshan Singh
 
-import { useEffect, useRef, useState } from "react";
+import { microphoneOptions, MicrophoneMeter, setMicTest } from "../components/MacMicrophone.jsx";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -16,7 +17,7 @@ import HotkeyConflict from "../components/HotkeyConflict.jsx";
 import { commandHotkeyOf, commandModeOn, sameCombo, DEFAULT_POLISH_HOTKEY } from "../hotkeyDefaults.js";
 import { ProviderSetupPane } from "../components/ProviderSetup.jsx";
 import { LocalModelsPane } from "../components/LocalModels.jsx";
-import { AUTOSTART_LABEL, GITHUB_REPO_URL, IS_ANDROID, IS_LINUX, IS_MAC, RELAUNCH_HINT, THIS_DEVICE, YOUR_DEVICE, PLAY_STORE_URL } from "../platform.js";
+import { AUTOSTART_LABEL, GITHUB_REPO_URL, IS_ANDROID, IS_LINUX, IS_MAC, macShortcutKeyName, RELAUNCH_HINT, THIS_DEVICE, YOUR_DEVICE, PLAY_STORE_URL } from "../platform.js";
 import PlayStoreIcon from "../components/PlayStoreIcon.jsx";
 import Mascot, { MobileBird } from "../components/Mascot.jsx";
 import SponsorView from "./SponsorView.jsx";
@@ -223,6 +224,11 @@ export default function SettingsView({
       e.preventDefault();
       // An open info popover takes the Escape first.
       if (closeOpenTip()) return;
+      const microphone = document.querySelector(".mic-chooser[open]");
+      if (microphone) {
+        microphone.close();
+        return;
+      }
       // With the unsaved-changes prompt open, Escape means "keep editing".
       if (leavingRef.current) setLeaving(null);
       else requestLeaveRef.current(onClose);
@@ -802,7 +808,176 @@ function GeneralDictation({ config, updateConfig }) {
         onChange={(v) => updateConfig({ ...config, lowercase_mode: v })}
       />
       </Group>
+      {IS_MAC && <MacAudioSettings config={config} updateConfig={updateConfig} />}
     </>
+  );
+}
+
+function MacAudioSettings({ config, updateConfig }) {
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [devices, setDevices] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [testPending, setTestPending] = useState(false);
+  const testRequested = useRef(false);
+  const chooserRef = useRef(null);
+  const mounted = useRef(false);
+  const { visibleSelection, available, inputs, otherInputs } = microphoneOptions(devices, config);
+  const activeInput = status?.active_device;
+  const testing = status?.testing === true;
+  const level = status?.level ?? 0;
+  const selectedLabel = inputs.find((input) => input.code === visibleSelection)?.label;
+
+  const stopTest = useCallback(() => {
+    if (!testRequested.current) return;
+    testRequested.current = false;
+    setMicTest(false).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    let stopped = false;
+    const timers = [];
+    function poll(command, update, delay, index) {
+      async function refresh() {
+        try {
+          const value = await invoke(command);
+          if (!stopped) update(value);
+        } catch (e) {
+          if (!stopped) setError(String(e));
+        } finally {
+          if (!stopped) timers[index] = setTimeout(refresh, delay);
+        }
+      }
+      refresh();
+    }
+    if (chooserOpen) {
+      poll("mac_audio_status", setStatus, 300, 0);
+      poll("mac_audio_inputs", setDevices, 2000, 1);
+    } else {
+      invoke("mac_audio_inputs").then(devices => {
+        if (!stopped) setDevices(devices);
+      }).catch(() => {});
+    }
+    window.addEventListener("blur", stopTest);
+    return () => {
+      stopped = true;
+      mounted.current = false;
+      timers.forEach(clearTimeout);
+      window.removeEventListener("blur", stopTest);
+      stopTest();
+    };
+  }, [chooserOpen, stopTest]);
+
+  async function run(action) {
+    setError("");
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      if (mounted.current) setError(String(e));
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
+
+  function selectInput(input) {
+    run(async () => {
+      if (testRequested.current || testing) {
+        await setMicTest(false);
+        testRequested.current = false;
+      }
+      await updateConfig({ ...config, input_device: input });
+    });
+  }
+
+  async function toggleTest() {
+    const enabled = !testing;
+    testRequested.current = enabled;
+    setError("");
+    setTestPending(true);
+    try {
+      await setMicTest(enabled);
+      if (mounted.current) setStatus(await invoke("mac_audio_status"));
+    } catch (e) {
+      if (mounted.current) setError(String(e));
+    } finally {
+      if (mounted.current) setTestPending(false);
+    }
+  }
+
+  function renderInput({ code, label, detail }) {
+    return (
+      <label className="mic-chooser-option" key={code}>
+        <input
+          type="radio"
+          name="mac-microphone"
+          checked={code === visibleSelection}
+          onChange={() => selectInput(code)}
+        />
+        <span className="mic-chooser-option-text">
+          <span>{label}</span>
+          {detail && <small>{detail}</small>}
+        </span>
+      </label>
+    );
+  }
+
+  return (
+    <Group title="Microphone">
+      <Row title="Input device" hint={selectedLabel}>
+        <button
+          type="button"
+          disabled={busy}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setError("");
+            chooserRef.current.showModal();
+            setChooserOpen(true);
+          }}
+        >
+          Change…
+        </button>
+      </Row>
+      <dialog
+        ref={chooserRef}
+        className="mic-chooser"
+        aria-labelledby="mic-chooser-title"
+        onClose={() => {
+          stopTest();
+          setChooserOpen(false);
+          setStatus(null);
+        }}
+      >
+        <header className="mic-chooser-header">
+          <h2 id="mic-chooser-title">Microphone</h2>
+          <button type="button" aria-label="Close microphone chooser" onClick={() => chooserRef.current?.close()}>
+            <CloseIcon />
+          </button>
+        </header>
+        <fieldset className="mic-chooser-options" aria-label="Microphone for dictation" disabled={busy || testPending}>
+          {inputs.map(renderInput)}
+          {otherInputs.length > 0 && (
+            <details className="mic-chooser-other">
+              <summary>Other devices ({otherInputs.length})</summary>
+              {otherInputs.map(({ name }) => renderInput({ code: name, label: name, detail: "Virtual input" }))}
+            </details>
+          )}
+        </fieldset>
+        <div className="mic-chooser-preview">
+          <div className="mic-chooser-preview-info">
+            <span>{activeInput ? `Active input: ${activeInput}` : "Input level"}</span>
+            <button type="button" disabled={busy || testPending} aria-pressed={testing} onClick={toggleTest}>
+              {testing ? "Stop test" : "Test mic"}
+            </button>
+          </div>
+          <MicrophoneMeter level={level} />
+          {!available && activeInput && <p className="small">Using the system input while the selected microphone is unavailable.</p>}
+          {error && <p className="err small" role="alert">{error}</p>}
+        </div>
+      </dialog>
+    </Group>
   );
 }
 
@@ -1817,7 +1992,9 @@ function HotkeyControl({ combo, isRecording, error, onStart, onCancel }) {
             <span className="muted">
               {IS_LINUX
                 ? "Press a combo that includes a regular key, like Ctrl+Alt+Space. Esc cancels."
-                : "Press your combo, then let go. Esc cancels."}
+                : IS_MAC
+                  ? "Press a shortcut, like Control + Command, then let go. Esc cancels."
+                  : "Press your combo, then let go. Esc cancels."}
             </span>
           )
         ) : (
@@ -1984,7 +2161,7 @@ function formatHotkey(s) {
     .filter((p) => MOD_ORDER.includes(p))
     .sort((a, b) => MOD_ORDER.indexOf(a) - MOD_ORDER.indexOf(b));
   const keys = parts.filter((p) => !MOD_ORDER.includes(p));
-  return [...mods, ...keys];
+  return [...mods, ...keys].map(macShortcutKeyName);
 }
 
 // Map a DOM `KeyboardEvent.code` to the canonical key name that the Rust
