@@ -24,22 +24,23 @@
     types, and per-app gating would mean maintaining a hand-curated
     allowlist that's wrong on day one.
 
-  isAccessibilityTool is deliberately NOT set. Google Play reserves it for
-    apps primarily built to help people with disabilities; Bulbul is a
-    general-purpose dictation app, so declaring it would misstate what the
-    app is. The service is declared to Play as a general (non-tool) use of
-    the AccessibilityService API, with a prominent in-app disclosure and
-    consent step before the user is sent to Settings (SetupActivity).
+  isAccessibilityTool: Bulbul on Android is a voice input tool for people
+    who find typing painful or difficult (RSI, arthritis, limited hand
+    movement). Google Play only allows this flag when that is the app's
+    primary purpose, so the Play listing, the Play declaration and the app
+    itself must all keep saying so. The prominent in-app disclosure and
+    consent step stays (SetupActivity) even though tools are exempt from it.
 
-  Separately, UPI apps (Paytm, BHIM) block "sideloaded app + enabled
-    accessibility service" by INSTALLER PROVENANCE, not by this attribute
-    (verified on-device 2026-07-12). Play distribution is the fix; sideload
-    users can pause Bulbul with the system accessibility shortcut.
+  Payment apps: Paytm and BHIM blocked sideloaded builds but accepted
+    Play-attributed ones (tested 2026-07-12). Google Pay India also blocks
+    Play installs of services it does not recognise (tested 2026-12-23), and
+    does not publish how a service becomes recognised.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeViewFocused|typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
+    android:isAccessibilityTool="true"
     android:notificationTimeout="100"
     android:description="@string/accessibility_service_description" />

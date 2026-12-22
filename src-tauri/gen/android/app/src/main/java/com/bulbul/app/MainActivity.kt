@@ -67,10 +67,11 @@ class MainActivity : TauriActivity() {
     // A person who declined the Accessibility disclosure is not sent back
     // through setup on every launch; the in-app banner still offers it.
     val a11yDeclinedOnly = SetupActivity.accessibilityDeclined(this) && hasMicAndOverlay()
-    // The optional "keep Bulbul ready" screen is asked once, including for people
-    // who set Bulbul up before it existed; "Not now" (or Back) ends the asking.
-    if ((!hasAllPermissions() && !a11yDeclinedOnly) || !SetupActivity.heroSeenStatic(this) ||
-      !KeepAlive.settled(this)) {
+    // The keep-awake settings are required too, including for people who set Bulbul
+    // up before those screens existed. Not for someone who declined Accessibility:
+    // there is no background service to keep alive.
+    if (!SetupActivity.heroSeenStatic(this) ||
+      (!a11yDeclinedOnly && (!hasAllPermissions() || !KeepAlive.settled(this)))) {
       startActivity(Intent(this, SetupActivity::class.java))
     }
   }

@@ -38,8 +38,9 @@ html.platform-android .onb-shell.onb-av2 .onb-page.ob-page {
 /* The language step's bubble is for the wide desktop layout. */
 .onb-shell.onb-av2 .ob-lands { display: none; }
 
-/* Bottom bar: clear of a 3-button navigation bar, one big pill. */
-.onb-shell.onb-av2 .ob-nav { padding: 8px 0 max(40px, calc(env(safe-area-inset-bottom) + 18px)); gap: 10px; flex-shrink: 0; }
+/* Bottom bar: clear of a 3-button navigation bar, one big pill. The bar height
+   comes from the native side; env(safe-area-inset-bottom) is 0 in this WebView. */
+.onb-shell.onb-av2 .ob-nav { padding: 8px 0 max(40px, calc(var(--android-nav-inset, 24px) + 16px)); gap: 10px; flex-shrink: 0; }
 .onb-shell.onb-av2 .ob-nav-r { flex: 1; }
 .onb-shell.onb-av2 .ob-next { flex: 1; height: 52px; font-size: 16px; }
 .onb-shell.onb-av2 .ob-back { height: 52px; padding: 0 12px; }

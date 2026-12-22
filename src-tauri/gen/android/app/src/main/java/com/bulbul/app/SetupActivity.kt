@@ -62,6 +62,7 @@ import android.widget.Toast
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.TypedValue
@@ -112,6 +113,14 @@ class SetupActivity : Activity() {
     /// screen. Reset once the in-flight advance's step++ actually runs.
     private var advancing = false
 
+    /// True while the person is away on a settings page opened from a keep-awake
+    /// screen, and how many times they have come back from it on this screen.
+    private var awayOnSettings = false
+    private var settingsVisits = 0
+    private var keepAwakeNote: TextView? = null
+    private var resumed = false
+    private var resumedAt = 0L
+
     private lateinit var progressContainer: LinearLayout
     private lateinit var scrollContent: FrameLayout
     private lateinit var footerBack: TextView
@@ -129,10 +138,24 @@ class SetupActivity : Activity() {
         val howTo: Boolean = false,
         /// Which asset folder holds that animation (assets/<howToPage>/index.html).
         val howToPage: String = "accessibility_howto",
+        /// Which of that page's animations to play (its #hash); empty for the default.
+        val howToVariant: String = "",
+        /// Set on the keep-awake screens (battery, Autostart). They are required like
+        /// the permissions, but phones differ in how well they report them.
+        val keepAwake: KeepAwake? = null,
+    )
+
+    /// [stillOff] is shown when the person returns without the setting changed.
+    /// [canTell] is false when this phone does not say whether it is on, and
+    /// [confirm] records the person's own word that it is.
+    private class KeepAwake(
+        val stillOff: String,
+        val canTell: () -> Boolean,
+        val confirm: () -> Unit,
     )
 
     private val steps: List<PermStep> by lazy {
-        listOf(
+        listOfNotNull(
             PermStep(
                 title = "Allow microphone access",
                 blurb = "Used only while you hold or tap the floating bubble.",
@@ -158,16 +181,48 @@ class SetupActivity : Activity() {
                 imageRes = R.drawable.onboard_accessibility,
                 howTo = true,
             ),
+            // Keeping Bulbul awake: one setting per screen, never two at once.
             PermStep(
-                title = "Keep Bulbul ready",
-                blurb = "Phones put idle apps to sleep, and the bubble disappears with them. Set Bulbul's battery to Unrestricted so it is there when you start typing.",
-                actionLabel = "Open battery settings",
-                onAction = { KeepAlive.openBatterySettings(this) },
-                isGranted = { KeepAlive.settled(this) },
+                title = "Stop your phone closing Bulbul",
+                blurb = if (KeepAlive.hasAutostartList()) {
+                    "To save battery, your phone closes apps you aren\u2019t using, and the bubble goes too. One tap on No restrictions fixes that."
+                } else {
+                    "To save battery, your phone closes apps you aren\u2019t using, and the bubble goes too. Choosing Unrestricted fixes that."
+                },
+                actionLabel = "Open battery page",
+                onAction = { openKeepAwakeSettings { KeepAlive.openBatterySettings(this) } },
+                isGranted = { KeepAlive.batterySettled(this) },
                 imageRes = 0,
-                extra = ::keepAliveExtras,
+                extra = ::keepAwakeNoteView,
                 howTo = true,
                 howToPage = "battery_howto",
+                howToVariant = if (KeepAlive.hasAutostartList()) "norestrictions" else "",
+                keepAwake = KeepAwake(
+                    stillOff = if (KeepAlive.hasAutostartList()) {
+                        "Not on yet. Choose No restrictions on that page."
+                    } else {
+                        "Not on yet. Choose Unrestricted on that page."
+                    },
+                    canTell = { true },
+                    confirm = { KeepAlive.markBatteryDone(this) },
+                ),
+            ),
+            if (!KeepAlive.hasAutostartList()) null else PermStep(
+                title = "Let Bulbul start by itself",
+                blurb = "Turn on Bulbul\u2019s switch in the Autostart list, so the bubble can come back after your phone closes it or restarts.",
+                actionLabel = "Open Autostart list",
+                onAction = { openKeepAwakeSettings { KeepAlive.openAutostart(this) } },
+                isGranted = { KeepAlive.autostartSettled(this) },
+                imageRes = 0,
+                extra = ::keepAwakeNoteView,
+                howTo = true,
+                howToPage = "battery_howto",
+                howToVariant = "autostart",
+                keepAwake = KeepAwake(
+                    stillOff = "Not on yet. Turn on Bulbul\u2019s switch in that list.",
+                    canTell = { KeepAlive.autostartAllowed(this) != null },
+                    confirm = { KeepAlive.markAutostartDone(this) },
+                ),
             ),
         )
     }
@@ -209,7 +264,24 @@ class SetupActivity : Activity() {
         // froze the main app's WebView too (timers and React's scheduler stopped, so every
         // page sat on "Loading" after setup closed).
         howToWeb?.onResume()
-        if (!showingHero) checkForAutoAdvance()
+        resumed = true
+        resumedAt = SystemClock.uptimeMillis()
+        SettingsGuide.hide()
+        if (showingHero) return
+        checkForAutoAdvance()
+        // Xiaomi's settings app saves the choice a moment after the page closes, so
+        // look again before telling anyone it is still off.
+        if (awayOnSettings) {
+            awayOnSettings = false
+            settingsVisits++
+            scrollContent.postDelayed({ if (resumed) checkForAutoAdvance() }, 700)
+            scrollContent.postDelayed({
+                if (resumed) {
+                    checkForAutoAdvance()
+                    updateKeepAwakeNote()
+                }
+            }, 1800)
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -236,16 +308,18 @@ class SetupActivity : Activity() {
             super.onBackPressed()
             return
         }
-        // The keep-alive screen is optional: leaving it counts as "not now" and
-        // never traps anyone behind the system Back button.
-        if (allGranted() && step == steps.lastIndex) {
-            KeepAlive.markSkipped(this)
-            finish()
+        // People come back from a settings page by pressing Back, often once more
+        // than needed. That extra press must not skip the screen they came back to.
+        if (advancing || SystemClock.uptimeMillis() - resumedAt < 800) return
+        // From the second keep-awake screen, Back returns to the first.
+        if (allGranted() && step > 0 && steps[step].keepAwake != null && steps[step - 1].keepAwake != null) {
+            step--
+            renderStep(animate = true)
             return
         }
         Toast.makeText(
             this,
-            "Please finish granting these permissions to continue.",
+            "Please finish these steps to continue.",
             Toast.LENGTH_SHORT,
         ).show()
     }
@@ -276,7 +350,7 @@ class SetupActivity : Activity() {
         micGranted() && overlayGranted() && accessibilityGranted()
 
     /// True once every screen of the walker is done: the three required
-    /// permissions plus the optional keep-alive step (granted or skipped).
+    /// permissions plus the keep-awake settings.
     private fun journeyDone(): Boolean = steps.all { it.isGranted() }
 
     /// Re-checks the CURRENT step's permission on every resume/permission
@@ -470,7 +544,21 @@ class SetupActivity : Activity() {
     /// ten-screen journey (hero=1, the three permissions=2..4 — the React
     /// wizard's name/Groq/language/overlay/dictate-test/done steps continue
     /// 5..10 on the other side of this activity finishing).
-    private fun globalStepNumber(): Int = if (showingHero) 1 else step + 2
+    ///
+    /// The one or two keep-awake screens share a single number (which phones show
+    /// the second one varies, and the total must match the React wizard's).
+    private fun globalStepNumber(): Int = when {
+        showingHero -> 1
+        steps[step].keepAwake != null -> steps.indexOfFirst { it.keepAwake != null } + 2
+        else -> step + 2
+    }
+
+    private fun stepLabel(): String {
+        val base = "Step ${globalStepNumber()} of $TOTAL_ONBOARDING_STEPS"
+        val parts = steps.count { it.keepAwake != null }
+        if (steps[step].keepAwake == null || parts < 2) return base
+        return "$base, part ${step - steps.indexOfFirst { it.keepAwake != null } + 1} of $parts"
+    }
 
     private fun renderProgress() {
         progressContainer.removeAllViews()
@@ -525,6 +613,9 @@ class SetupActivity : Activity() {
     private fun renderStep(animate: Boolean) {
         val s = steps[step]
         stepEnteredGranted = s.isGranted()
+        awayOnSettings = false
+        settingsVisits = 0
+        keepAwakeNote = null
         renderProgress()
         footerBack.visibility = if (step > 0) View.VISIBLE else View.GONE
         updateFooterForStep(s, stepEnteredGranted)
@@ -580,7 +671,7 @@ class SetupActivity : Activity() {
     private fun stepHeader(s: PermStep): LinearLayout {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(TextView(this).apply {
-            text = "Step ${globalStepNumber()} of $TOTAL_ONBOARDING_STEPS"
+            text = stepLabel()
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(mutedColor)
@@ -653,7 +744,8 @@ class SetupActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
-            loadUrl("file:///android_asset/${s.howToPage}/index.html")
+            val hash = if (s.howToVariant.isEmpty()) "" else "#${s.howToVariant}"
+            loadUrl("file:///android_asset/${s.howToPage}/index.html$hash")
         }
         frame.addView(still)
         frame.addView(web)
@@ -668,6 +760,7 @@ class SetupActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
         howToWeb?.onPause()
     }
 
@@ -692,7 +785,7 @@ class SetupActivity : Activity() {
             ).apply { topMargin = dp(24) }
         }
         topText.addView(TextView(this).apply {
-            text = "Step ${globalStepNumber()} of $TOTAL_ONBOARDING_STEPS"
+            text = stepLabel()
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(mutedColor)
@@ -725,32 +818,47 @@ class SetupActivity : Activity() {
         return outer
     }
 
-    /// The small actions under the keep-alive picture: Xiaomi-family phones get an
-    /// extra link to their Autostart list, and everyone can say "Not now".
-    private fun keepAliveExtras(): View {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-        fun link(label: String, onClick: () -> Unit) = TextView(this).apply {
-            text = label
+    /// The line under a keep-awake animation. Empty until the person comes back from
+    /// the settings page with nothing changed; then it says what is still missing.
+    /// There is no "skip": without these settings the phone stops Bulbul. But a phone
+    /// that never reports the change must not lock anyone out of the app, so from
+    /// the second return (or the first, if the phone cannot tell) it becomes a link
+    /// to go on.
+    private fun keepAwakeNoteView(): View {
+        val note = TextView(this).apply {
             textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(accentColor)
             gravity = Gravity.CENTER
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { onClick() }
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            minHeight = dp(44)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        if (KeepAlive.hasAutostartList()) {
-            box.addView(link("Also allow Autostart for Bulbul") { KeepAlive.openAutostart(this) })
+        keepAwakeNote = note
+        return note
+    }
+
+    private fun updateKeepAwakeNote() {
+        val note = keepAwakeNote ?: return
+        val s = steps[step]
+        val k = s.keepAwake ?: return
+        if (advancing || s.isGranted() || settingsVisits == 0) return
+        if (k.canTell() && settingsVisits < 2) {
+            note.text = k.stillOff
+            note.setTextColor(bodyColor)
+            return
         }
-        box.addView(link("Not now") {
-            KeepAlive.markSkipped(this)
-            advanceManually()
-        })
-        return box
+        note.text = "I\u2019ve turned it on, continue"
+        note.setTextColor(accentColor)
+        note.setOnClickListener {
+            if (advancing) return@setOnClickListener
+            k.confirm()
+            if (journeyDone()) finish() else advanceManually()
+        }
+    }
+
+    private fun openKeepAwakeSettings(open: () -> Unit) {
+        awayOnSettings = true
+        open()
     }
 
     /// A picture that fills its box edge to edge (cropping, never stretching), the
@@ -878,7 +986,20 @@ class SetupActivity : Activity() {
     }
 
     private fun openAccessibilitySettings() {
-        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        // Android's own way to point at one row: where the phone's Settings app
+        // supports it, it scrolls to Bulbul and flashes it. Others ignore these.
+        val row = ComponentName(packageName, BulbulAccessibilityService::class.java.name).flattenToString()
+        startActivity(
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .putExtra(":settings:fragment_args_key", row)
+                .putExtra(
+                    ":settings:show_fragment_args",
+                    Bundle().apply { putString(":settings:fragment_args_key", row) },
+                ),
+        )
+        SettingsGuide.guideAccessibility(this) {
+            isAccessibilityServiceEnabled(it, BulbulAccessibilityService::class.java)
+        }
     }
 
     // ---------------- Accessibility: prominent disclosure + consent ----------------
@@ -928,7 +1049,7 @@ class SetupActivity : Activity() {
             heading(this, "What is sent, and only when you use Bulbul")
             append("When you dictate, the audio you just recorded and its transcript are sent to the provider you set up, Groq with your own key unless you chose another provider, a server you run, or a model on this phone (which sends nothing). The name of the app you are typing in is included so the tone can match, and, if you leave personalization on, a few of your recent dictations as style examples.\n\n")
             append("If you use Command mode, the text you have selected in the other app is also sent, with your spoken instruction, to your language-model provider so it can carry out the edit. Nothing is sold or used for ads.\n\n")
-            append("Some payment apps, including UPI apps, block payments while any accessibility service is on. Turn Bulbul\u2019s Accessibility off in Android Settings before you pay, and back on afterwards.\n\n")
+            append("Some payment apps, including Google Pay in India, may block payments while Bulbul\u2019s Accessibility service is on. If that happens, turn Bulbul\u2019s Accessibility off in Android Settings, restart your phone, and turn it back on after you pay.\n\n")
             append("You can turn Accessibility off at any time in Android Settings.")
         }
         val text = TextView(this).apply {
@@ -982,7 +1103,7 @@ class SetupActivity : Activity() {
                 .getBoolean("hero_seen", false)
 
         /// Total screens across the whole onboarding journey: this
-        /// activity's hero + 4 screens (3 permissions and the optional keep-alive
+        /// activity's hero + 4 screens (3 permissions and the keep-awake
         /// step), then the React wizard's name,
         /// Groq key, language, overlay tuning, dictate test, and done — 11
         /// in all. Kept as a plain shared constant (not literally synced

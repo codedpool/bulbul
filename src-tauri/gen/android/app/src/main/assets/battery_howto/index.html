@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Allow background usage</title>
-<!-- Kept in two places: this copy is loaded by the native setup screen; public/battery_howto/ is the same file for the setup replay. Edit both. -->
+<!-- Kept in two places: this copy is loaded by the native setup screen; public/battery_howto/ is the same file for the setup replay. Edit both.
+     Three animations, picked by the #hash:
+       (none)          App battery usage, Allow background usage, Unrestricted
+       #norestrictions Battery details, No restrictions (Xiaomi, Redmi, POCO)
+       #autostart      the Autostart list (Xiaomi, Redmi, POCO) -->
 <style>
   :root {
     --ink: #181b21;
@@ -19,6 +23,17 @@
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { background: transparent; font-family: system-ui, -apple-system, "Roboto", sans-serif; color: var(--ink); overflow: hidden; user-select: none; -webkit-user-select: none; }
   .how { width: 100%; padding: 4px 2px 0; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+
+  /* The bird stands on top of the phone screen and says one short line per scene. */
+  .perch { width: 100%; max-width: 300px; height: 98px; margin-bottom: -19px; position: relative; z-index: 2; }
+  .bird { position: absolute; right: 14px; bottom: 0; width: 104px; height: 92px; animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+  .bird img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; opacity: 0; transform: scale(.7); transform-origin: 50% 100%; transition: opacity .18s, transform .45s cubic-bezier(.3,1.7,.5,1); }
+  .bird img.on { opacity: 1; transform: none; }
+  @keyframes bob { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.02, .97); } }
+  .say { position: absolute; right: 117px; bottom: 32px; max-width: 172px; padding: 8px 13px; border-radius: 16px; background: #fff; box-shadow: 0 4px 12px -5px rgba(31,90,100,.35); font-size: 13.5px; font-weight: 600; line-height: 1.3; transition: opacity .18s; }
+  .say::after { content: ""; position: absolute; right: -5px; bottom: 11px; width: 12px; height: 12px; border-radius: 2px; background: #fff; transform: rotate(45deg); }
+  .say.swap { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .bird { animation: none; } .bird img { transition: none; } }
 
   /* The phone screen, drawn on a fixed 340x280 canvas and scaled to the width. */
   .stage { width: 100%; max-width: 300px; aspect-ratio: 340 / 280; position: relative; border-radius: 24px; background: var(--card); box-shadow: 0 1px 0 #fff inset, 0 0 0 1px rgba(24,27,33,.06), 0 18px 34px -16px rgba(31,90,100,.35); overflow: hidden; }
@@ -54,6 +69,18 @@
   .opt .tick { flex: none; width: 22px; height: 22px; display: grid; place-items: center; opacity: 0; transform: scale(.4); transition: opacity .25s, transform .3s cubic-bezier(.3,1.6,.5,1); }
   .opt.sel .tick { opacity: 1; transform: none; }
   .opt.sel .nm, .opt.sel .sb { color: #2f7cf6; }
+  /* Battery details page: the choices are plain rows with the tick on the right */
+  .opt.plain { padding: 0 16px; }
+
+  /* Autostart list */
+  .row.app .ic { flex: none; width: 30px; height: 30px; border-radius: 9px; background: #dfe3ea; }
+  .row.app img.ic { background: none; }
+  .row.app .bar1 { height: 9px; border-radius: 5px; background: #dfe3ea; }
+  .sw { flex: none; width: 40px; height: 24px; border-radius: 12px; background: #d5dae2; position: relative; transition: background .25s; }
+  .sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .25s; }
+  .sw.on { background: #2f7cf6; }
+  .sw.on::after { transform: translateX(16px); }
+
   .ok { position: absolute; left: 50%; top: 186px; transform: translateX(-50%) scale(.8); display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px; border-radius: 999px; background: var(--mint-wash); color: var(--teal); font-size: calc(14px * var(--tz, 1)); font-weight: 700; opacity: 0; transition: opacity .3s, transform .4s cubic-bezier(.3,1.5,.5,1); white-space: nowrap; }
   .ok.on { opacity: 1; transform: translateX(-50%) scale(1); }
 
@@ -81,6 +108,15 @@
 </head>
 <body>
 <div class="how">
+  <div class="perch" aria-hidden="true">
+    <div class="say" id="say"></div>
+    <div class="bird" id="bird">
+      <img id="b-sleepy" src="bird-sleepy.webp" alt="">
+      <img id="b-singing" src="bird-singing.webp" alt="">
+      <img id="b-search" src="bird-search.webp" alt="">
+      <img id="b-box" src="bird-box.webp" alt="">
+    </div>
+  </div>
   <div class="stage" id="stage">
     <div class="canvas" id="canvas">
       <div class="bar">
@@ -103,13 +139,34 @@
         <div class="ok" id="ok"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1f8c82"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Bulbul can run in the background</div>
       </div>
 
+      <!-- #norestrictions: Bulbul's Battery details page -->
+      <div class="scr" id="s3">
+        <div class="row app" style="top:4px;height:46px"><img class="ic" src="bulbul-mark.png" alt=""><div class="tx"><div class="nm">Bulbul</div></div></div>
+        <div class="sec" style="top:58px">Battery saver</div>
+        <div class="row opt plain" id="n-no" style="top:76px;height:52px"><div class="tx"><div class="nm">No restrictions</div><div class="sb">Battery saver doesn't restrict app's activity</div></div><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f7cf6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div></div>
+        <div class="row opt plain sel" id="n-bs" style="top:130px;height:40px"><div class="tx"><div class="nm">Battery saver (recommended)</div></div><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2f7cf6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div></div>
+        <div class="row opt plain ghost" style="top:170px;height:32px"><div class="tx"><div class="nm">Close apps after 10 minutes</div></div></div>
+        <div class="row opt plain ghost" style="top:200px;height:32px"><div class="tx"><div class="nm">Restrict background apps</div></div></div>
+        <div class="ok" id="ok3" style="top:180px"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1f8c82"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Bulbul can run in the background</div>
+      </div>
+
+      <!-- #autostart: the Autostart list -->
+      <div class="scr" id="s4">
+        <div class="sec" style="top:4px">Not allowed to start in the background</div>
+        <div class="row app" style="top:24px;height:44px"><div class="ic"></div><div class="tx"><div class="bar1" style="width:92px"></div></div><div class="sw"></div></div>
+        <div class="row app" style="top:70px;height:44px"><div class="ic"></div><div class="tx"><div class="bar1" style="width:64px"></div></div><div class="sw"></div></div>
+        <div class="row app" id="a-bb" style="top:116px;height:46px"><img class="ic" src="bulbul-mark.png" alt=""><div class="tx"><div class="nm">Bulbul</div></div><div class="sw" id="a-sw"></div></div>
+        <div class="row app" style="top:164px;height:44px"><div class="ic"></div><div class="tx"><div class="bar1" style="width:78px"></div></div><div class="sw"></div></div>
+        <div class="ok" id="ok4" style="top:180px"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1f8c82"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Bulbul can start by itself</div>
+      </div>
+
       <div class="dot" id="dot"></div>
     </div>
   </div>
 
   <div class="cap" id="cap"><div class="n" id="cn"></div><div class="t" id="ct"></div><div class="s" id="cs"></div></div>
-  <div class="segs" id="segs"><i><b></b></i><i><b></b></i><i><b></b></i></div>
-  <p class="hint">Yours may look a little different. Some phones say No restrictions instead of Unrestricted.</p>
+  <div class="segs" id="segs"></div>
+  <p class="hint" id="hint">Yours may look a little different. Some phones say No restrictions instead of Unrestricted.</p>
 </div>
 
 <script>
@@ -155,8 +212,9 @@
   addEventListener("resize", function () { fit(); report(); });
   addEventListener("load", report);
 
-  var scr = [null, $("s1"), $("s2")];
+  var scr = [null, $("s1"), $("s2"), $("s3"), $("s4")];
   var segs = $("segs").children;
+  var total = 3;
   var timers = [];
   var clock = 0;            // freeze mode: schedule order, not wall time
   function at(ms, fn) {
@@ -165,8 +223,8 @@
   }
   function clearAll() { timers.forEach(clearTimeout); timers = []; }
 
-  function show(n) {           // which of the two screens is on
-    for (var i = 1; i <= 2; i++) {
+  function show(n) {           // which screen is on
+    for (var i = 1; i < scr.length; i++) {
       scr[i].classList.toggle("on", i === n);
       scr[i].classList.remove("out");
     }
@@ -174,18 +232,27 @@
   function move(x, y) { dot.classList.add("show"); dot.style.transform = "translate(" + x + "px," + y + "px)"; }
   function hide() { dot.classList.remove("show"); }
   function tap() { dot.classList.remove("tap"); void dot.offsetWidth; dot.classList.add("tap"); }
+  // Which bird is on the perch, and what it says.
+  function bird(pose, line) {
+    var imgs = $("bird").children;
+    for (var i = 0; i < imgs.length; i++) imgs[i].classList.toggle("on", imgs[i].id === "b-" + pose);
+    var say = $("say");
+    if (say.textContent === line) return;
+    say.classList.add("swap");
+    setTimeout(function () { say.textContent = line; say.classList.remove("swap"); }, freeze ? 0 : 180);
+  }
   function title(t) { $("ttl").textContent = t; }
 
   function caption(i, t, s, dur) {
     var cap = $("cap");
     cap.classList.add("swap");
     setTimeout(function () {
-      $("cn").textContent = "Step " + i + " of 3";
+      $("cn").textContent = "Step " + i + " of " + total;
       $("ct").textContent = t;
       $("cs").textContent = s || "";
       cap.classList.remove("swap");
     }, freeze ? 0 : 200);
-    for (var k = 0; k < 3; k++) {
+    for (var k = 0; k < total; k++) {
       segs[k].className = k < i - 1 ? "done" : (k === i - 1 ? "cur" : "");
     }
     segs[i - 1].style.setProperty("--dur", dur + "ms");
@@ -195,9 +262,9 @@
     segs[i - 1].className = "cur";
   }
 
-  var scenes = [
+  var background = [
     { ms: 3300, run: function () {
-      show(1); title("App battery usage");
+      show(1); title("App battery usage"); bird("sleepy", "Yawn\u2026 my phone keeps sending me to sleep.");
       caption(1, "Tap Allow background usage", "Bulbul's battery page opens straight to it.", 3300);
       $("r-bg").classList.remove("hit");
       at(300, function () { move(250, 190); });
@@ -205,6 +272,7 @@
     } },
     { ms: 3300, run: function () {
       show(2); title("Allow background usage");
+      bird("sleepy", "This one keeps me awake.");
       $("o-un").classList.remove("sel", "hit"); $("o-op").classList.add("sel"); $("ok").classList.remove("on");
       caption(2, "Choose Unrestricted", "Not Optimised.", 3300);
       move(300, 270);
@@ -214,6 +282,7 @@
     } },
     { ms: 3000, run: function () {
       show(2); title("Allow background usage");
+      bird("singing", "I\u2019m awake! Ready when you are.");
       $("o-op").classList.remove("sel"); $("o-un").classList.add("sel", "hit");
       caption(3, "Done. Go back to Bulbul", "Bulbul now stays ready in the background.", 3000);
       hide();
@@ -221,6 +290,64 @@
       at(2700, function () { $("ok").classList.remove("on"); });
     } }
   ];
+
+  // Xiaomi, Redmi and POCO: "No restrictions" is one tap on the page Bulbul opens.
+  var norestrictions = [
+    { ms: 3600, run: function () {
+      show(3); title("Battery details");
+      bird("sleepy", "Yawn\u2026 my phone keeps sending me to sleep.");
+      $("n-no").classList.remove("sel", "hit"); $("n-bs").classList.add("sel"); $("ok3").classList.remove("on");
+      caption(1, "Tap No restrictions", "It is the first choice under Battery saver.", 3600);
+      at(300, function () { move(262, 146); });
+      at(1500, function () { tap(); $("n-no").classList.add("hit"); });
+      at(1800, function () { $("n-bs").classList.remove("sel"); $("n-no").classList.add("sel"); });
+    } },
+    { ms: 3000, run: function () {
+      show(3); title("Battery details");
+      bird("singing", "I\u2019m awake! Ready when you are.");
+      $("n-bs").classList.remove("sel"); $("n-no").classList.add("sel", "hit");
+      caption(2, "That's it", "Bulbul stays ready in the background.", 3000);
+      hide();
+      at(200, function () { $("ok3").classList.add("on"); });
+      at(2700, function () { $("ok3").classList.remove("on"); });
+    } }
+  ];
+
+  var autostart = [
+    { ms: 2600, run: function () {
+      show(4); title("Background autostart");
+      bird("search", "Can you spot me?");
+      $("a-bb").classList.remove("hit"); $("a-sw").classList.remove("on"); $("ok4").classList.remove("on");
+      caption(1, "Find Bulbul in the list", "The list is in A to Z order.", 2600);
+      at(300, function () { move(180, 183); });
+      at(1200, function () { $("a-bb").classList.add("hit"); });
+    } },
+    { ms: 3000, run: function () {
+      show(4); title("Background autostart");
+      $("a-bb").classList.add("hit"); $("a-sw").classList.remove("on");
+      bird("search", "There I am! Flip my switch.");
+      caption(2, "Turn its switch on", "", 3000);
+      at(300, function () { move(296, 183); });
+      at(1300, function () { tap(); $("a-sw").classList.add("on"); });
+    } },
+    { ms: 3000, run: function () {
+      show(4); title("Background autostart");
+      $("a-bb").classList.add("hit"); $("a-sw").classList.add("on");
+      bird("box", "Peekaboo! I can come back by myself.");
+      caption(3, "That's it", "The bubble can come back by itself.", 3000);
+      hide();
+      at(200, function () { $("ok4").classList.add("on"); });
+      at(2700, function () { $("ok4").classList.remove("on"); });
+    } }
+  ];
+
+  var variant = location.hash.slice(1);
+  var scenes = variant === "norestrictions" ? norestrictions : variant === "autostart" ? autostart : background;
+  // These two pages look just like the drawing, so the "may look different" note goes.
+  if (scenes !== background) $("hint").style.display = "none";
+  total = scenes.length;
+  $("segs").innerHTML = new Array(total + 1).join("<i><b></b></i>");
+  report();
 
   var idx = 0;
   function play() {

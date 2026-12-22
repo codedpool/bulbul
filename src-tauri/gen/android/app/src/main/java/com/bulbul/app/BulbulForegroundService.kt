@@ -56,6 +56,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.app.NotificationCompat
 import java.io.File
 import java.io.FileOutputStream
@@ -1046,6 +1047,53 @@ private class BubbleView(context: Context, private val cb: BubbleCallbacks) : Vi
 
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null)
+        // Reachable by TalkBack, Switch Access and Voice Access. They press the
+        // bubble through performClick, never through onTouchEvent.
+        isClickable = true
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        updateLabel()
+    }
+
+    /// The spoken label. Deliberately not a live announcement: speech from the
+    /// phone while the mic is open would end up in the dictation.
+    private fun updateLabel() {
+        contentDescription = context.getString(
+            when {
+                recording -> R.string.bubble_stop
+                after == After.PROCESSING -> R.string.bubble_working
+                after == After.FAILED && failedCanRetry -> R.string.bubble_retry
+                else -> R.string.bubble_start
+            }
+        )
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        cb.onTap()
+        return true
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = "android.widget.Button"
+        // Double-tap already means "press" in TalkBack, so Command mode is
+        // offered as a named action instead.
+        if (!recording) {
+            info.addAction(
+                AccessibilityNodeInfo.AccessibilityAction(
+                    R.id.action_bubble_command,
+                    context.getString(R.string.bubble_command),
+                )
+            )
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
+        if (action == R.id.action_bubble_command) {
+            if (!recording) cb.onDoubleTap()
+            return true
+        }
+        return super.performAccessibilityAction(action, arguments)
     }
 
     private var params: WindowManager.LayoutParams? = null
@@ -1093,6 +1141,7 @@ private class BubbleView(context: Context, private val cb: BubbleCallbacks) : Vi
         post {
             if (active) setAfterNow(After.NONE)
             recording = active
+            updateLabel()
             // A different colour while listening for a command, so it's clear
             // that this isn't a dictation.
             pulsePaint.color = if (command) COLOR_COMMAND else COLOR_RECORDING
@@ -1121,6 +1170,7 @@ private class BubbleView(context: Context, private val cb: BubbleCallbacks) : Vi
         removeCallbacks(clearAfter)
         afterAnimator?.cancel(); afterAnimator = null
         after = state
+        updateLabel()
         when (state) {
             After.PROCESSING -> {
                 afterAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
