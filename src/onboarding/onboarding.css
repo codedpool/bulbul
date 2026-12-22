@@ -1178,19 +1178,6 @@ html.platform-android .onb-actions-center .onb-btn.primary {
   max-width: 640px;
 }
 
-.onb-lang-suggested {
-  margin-left: 8px;
-  font-size: 10.5px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #2f8c84;
-  background: rgba(94, 200, 192, 0.14);
-  border: 1px solid rgba(94, 200, 192, 0.35);
-  padding: 1px 7px;
-  border-radius: 999px;
-  vertical-align: 2px;
-}
 
 .onb-combo {
   position: relative;

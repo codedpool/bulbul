@@ -275,7 +275,6 @@
 .onb-v2 .ob-row-end { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; min-width: 0; }
 .onb-v2 .ob-hint-inline { font-size: 12.5px; color: var(--text-muted); }
 .onb-v2 .ob-row.on .ob-hint-inline { color: var(--ob-ink); }
-.onb-v2 .ob-suggest { color: var(--ob-teal); font-size: 11px; }
 .onb-v2 .ob-list.roomy .ob-row { height: 54px; }
 .onb-v2 .ob-list.tight .ob-row { height: 40px; }
 .onb-v2 .ob-row-end .onb-combo { width: 168px; }

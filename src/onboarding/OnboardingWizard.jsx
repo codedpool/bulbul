@@ -1384,21 +1384,6 @@ export const OTHER_LANGUAGES = [
   { code: "uk", label: "Ukrainian" },
   { code: "vi", label: "Vietnamese" },
 ];
-const OTHER_LANGUAGE_CODES = OTHER_LANGUAGES.map((l) => l.code);
-
-// Map BCP-47 system locale to a wizard "bucket" so we can pre-select a
-// sensible default. Pakistani/Indian Urdu speakers also get suggested Hindi:
-// in practice they want Devanagari output for code-switched Hindustani, and
-// can pick Hinglish instead if they'd rather have it romanized. There is no
-// Urdu/Arabic-script option. English-locale users get English.
-export function detectDefaultLanguage() {
-  const tag = (navigator.language || "en").toLowerCase();
-  const primary = tag.split("-")[0];
-  if (primary === "hi" || primary === "ur") return { bucket: "hindi", otherCode: "" };
-  if (primary === "en") return { bucket: "english", otherCode: "" };
-  if (OTHER_LANGUAGE_CODES.includes(primary)) return { bucket: "other", otherCode: primary };
-  return { bucket: "auto", otherCode: "" };
-}
 
 export function codeFromPick(bucket, otherCode) {
   if (bucket === "english") return "en";
@@ -1412,7 +1397,7 @@ export function bucketFromCode(code) {
   if (code === "en") return "english";
   if (code === "hi") return "hindi";
   if (code === "hi-Latn") return "hinglish";
-  if (code === "auto" || !code) return null;
+  if (code === "auto" || !code) return "auto";
   return "other";
 }
 
@@ -1420,30 +1405,14 @@ export function bucketFromCode(code) {
 export function languageLabel(code) {
   const bucket = bucketFromCode(code);
   if (bucket === "other") return OTHER_LANGUAGES.find((l) => l.code === code)?.label || code;
-  return LANG_BADGE[bucket || "auto"];
+  return LANG_BADGE[bucket];
 }
 
 function StepLanguage({ config, updateConfig, onBack, onNext }) {
-  const detected = useRef(detectDefaultLanguage()).current;
-  const initialBucket =
-    bucketFromCode(config.language) ?? detected.bucket;
-  const initialOther =
-    config.language && bucketFromCode(config.language) === "other"
-      ? config.language
-      : detected.otherCode || "es";
-  const [pick, setPick] = useState(initialBucket);
-  const [other, setOther] = useState(initialOther);
-
-  // Sync config to match the initial pick on mount. For fresh installs this
-  // commits the locale-suggested default so users who just click Continue
-  // still get a sensible language. For returning visits it's a no-op.
-  useEffect(() => {
-    const code = codeFromPick(initialBucket, initialOther);
-    if (code !== config.language) {
-      updateConfig({ ...config, language: code });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Auto-detect unless the person has chosen a language; never guessed from the
+  // system's own language, which says little about what someone dictates in.
+  const [pick, setPick] = useState(bucketFromCode(config.language));
+  const [other, setOther] = useState(pick === "other" ? config.language : "es");
 
   // Android: the list scrolls, so keep whichever row was just picked in view.
   const langListRef = useRef(null);
@@ -1483,32 +1452,34 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
       <div className="onb-lang-grid">
       <div ref={langListRef} className={`onb-lang-list${IS_ANDROID ? " onb-lang-list-scroll" : ""}`}>
         <LangRow
+          checked={pick === "auto"}
+          onClick={() => choose("auto")}
+          label="Auto-detect"
+          detail={IS_ANDROID ? "English-leaning. Hindi-sounding speech comes out as Hinglish." : "English-leaning. Hindi/Urdu-sounding speech comes out as Hinglish (Latin letters) — pick Hindi below if you want Devanagari instead."}
+        />
+        <LangRow
           checked={pick === "english"}
           onClick={() => choose("english")}
           label="English"
           detail="Best for purely English dictation."
-          suggested={detected.bucket === "english"}
         />
         <LangRow
           checked={pick === "hindi"}
           onClick={() => choose("hindi")}
           label="Hindi"
           detail={IS_ANDROID ? "Devanagari script. English words stay in Latin." : "Devanagari script, even if Whisper hears it as Urdu. Code-switched English words still come out in Latin."}
-          suggested={detected.bucket === "hindi"}
         />
         <LangRow
           checked={pick === "hinglish"}
           onClick={() => choose("hinglish")}
           label="Hinglish"
           detail={IS_ANDROID ? "Hindi spelled in Latin letters, English as spoken." : "Everything romanized in Latin letters — Hindi spelled phonetically, English as spoken."}
-          suggested={detected.bucket === "hinglish"}
         />
         <LangRow
           checked={pick === "other"}
           onClick={() => choose("other")}
           label="Another language"
           detail={pick === "other" ? null : "Pick from the full list."}
-          suggested={detected.bucket === "other"}
         >
           {pick === "other" && (
             <LanguageCombo
@@ -1518,13 +1489,6 @@ function StepLanguage({ config, updateConfig, onBack, onNext }) {
             />
           )}
         </LangRow>
-        <LangRow
-          checked={pick === "auto"}
-          onClick={() => choose("auto")}
-          label="Auto-detect"
-          detail={IS_ANDROID ? "English-leaning. Hindi-sounding speech comes out as Hinglish." : "English-leaning. Hindi/Urdu-sounding speech comes out as Hinglish (Latin letters) — pick Hindi above if you want Devanagari instead."}
-          suggested={detected.bucket === "auto"}
-        />
       </div>
       {!IS_ANDROID && (
         <LangSide
@@ -1766,7 +1730,7 @@ function ComboChevron() {
   );
 }
 
-function LangRow({ checked, onClick, label, detail, suggested, children }) {
+function LangRow({ checked, onClick, label, detail, children }) {
   return (
     <label className={`onb-hotkey-row ${checked ? "selected" : ""}`}>
       <input
@@ -1778,7 +1742,6 @@ function LangRow({ checked, onClick, label, detail, suggested, children }) {
       <div className="onb-hotkey-meta">
         <div className="onb-hotkey-label">
           {label}
-          {suggested && <span className="onb-lang-suggested">{IS_ANDROID ? "Suggested" : "Suggested for your system"}</span>}
         </div>
         {detail && <div className="onb-hotkey-detail">{detail}</div>}
         {children}

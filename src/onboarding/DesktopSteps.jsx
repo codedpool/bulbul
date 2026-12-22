@@ -49,7 +49,6 @@ import {
   VIDEO_URL,
   bucketFromCode,
   codeFromPick,
-  detectDefaultLanguage,
   displayPart,
   domKeyToName,
   formatComboForDisplay,
@@ -631,22 +630,10 @@ const LANG_ROWS = [
 ];
 
 export function DesktopLanguage({ config, updateConfig, onBack, onNext }) {
-  const detected = useRef(detectDefaultLanguage()).current;
-  const initialBucket = bucketFromCode(config.language) ?? detected.bucket;
-  const initialOther =
-    config.language && bucketFromCode(config.language) === "other"
-      ? config.language
-      : detected.otherCode || "es";
-  const [pick, setPick] = useState(initialBucket);
-  const [other, setOther] = useState(initialOther);
-
-  // Commit the locale-suggested default on arrival so "Continue" alone is a
-  // sensible choice. A no-op for anyone coming back to this step.
-  useEffect(() => {
-    const code = codeFromPick(initialBucket, initialOther);
-    if (code !== config.language) updateConfig({ ...config, language: code });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Auto-detect unless the person has chosen a language; never guessed from the
+  // system's own language, which says little about what someone dictates in.
+  const [pick, setPick] = useState(bucketFromCode(config.language));
+  const [other, setOther] = useState(pick === "other" ? config.language : "es");
 
   function choose(nextBucket, nextOther) {
     setPick(nextBucket);
@@ -656,7 +643,6 @@ export function DesktopLanguage({ config, updateConfig, onBack, onNext }) {
 
   const sample = (pick === "other" ? OTHER_SAMPLES[other] : LANG_SAMPLES[pick]) || LANG_SAMPLES.english;
   const label = pick === "other" ? OTHER_LANGUAGES.find((l) => l.code === other)?.label || "Other" : LANG_BADGE[pick];
-  const star = (b) => detected.bucket === b && <span className="ob-suggest" title="Suggested for your system">✦</span>;
 
   return (
     <div className="ob-step">
@@ -675,7 +661,6 @@ export function DesktopLanguage({ config, updateConfig, onBack, onNext }) {
             {LANG_ROWS.map((t) => (
               <Row key={t.bucket} on={pick === t.bucket} onSelect={() => choose(t.bucket)} end={<span className="ob-hint-inline">{t.hint}</span>}>
                 {t.label}
-                {star(t.bucket)}
               </Row>
             ))}
             <Row
@@ -690,7 +675,6 @@ export function DesktopLanguage({ config, updateConfig, onBack, onNext }) {
               }
             >
               Another language
-              {star("other")}
             </Row>
           </div>
 
