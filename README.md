@@ -70,20 +70,20 @@ The transcript types itself into whatever app has focus — your browser, VS Cod
 
 ## What's in the box
 
-- **Run it your way**: Groq by default, or transcribe on your own device with a downloadable model (desktop and Android), or use your own OpenAI-compatible server (Ollama, whisper.cpp, LM Studio) or another cloud provider. Cleanup can use a server you run too. Set it up in the wizard or under **Settings → Providers / Local models**.
+- **Run it your way**: Groq by default, or transcribe on your own device with a downloadable model (desktop and Android), or use your own OpenAI-compatible server (Ollama, whisper.cpp, LM Studio) or another cloud provider. Cleanup can use a server you run too. Set it up in the wizard or under **Settings → Providers**.
 - **Two-step pipeline**: Whisper Large v3 Turbo (STT) → a fast cleanup LLM on Groq (Qwen 3), with an automatic fallback chain so dictation keeps working if a model is busy or retired.
-- **Cleanup modes**: Raw (just fix obvious errors), Clean (remove fillers, fix punctuation — default), Polished (rewrite for clarity).
+- **Cleanup modes**: Raw (exactly what was heard, no cleanup step), Clean (remove fillers, fix punctuation — default), Polished (rewrite for clarity). Clean can also fix grammar, if you switch that on.
 - **All lowercase**: everything Bulbul types comes out in small letters, with no capitals. One switch in Settings or on the strip at the window's right edge.
 - **Languages**: Auto-detect, English, Hindi (Devanagari), Hinglish (Hindi in Latin letters), and many more.
-- **Polish hotkey**: a second hold-to-talk shortcut that forces Polished mode regardless of your global setting. Default `Shift+Win` (`Shift+Alt+Z` on Linux).
-- **Modifier-only hotkeys**: hold `Ctrl+Win`, `Alt+Win` or `Shift+Win`. No letter needed.
+- **Polish hotkey**: a second hold-to-talk shortcut that forces Polished mode regardless of your global setting. Default `Shift+Win` on Windows, `Option+X` on macOS, `Shift+Alt+Z` on Linux.
+- **Modifier-only hotkeys**: on Windows hold `Ctrl+Win`, `Alt+Win` or `Shift+Win`; on macOS `Control+Command` or `Option+Command`. No letter needed. On Linux the defaults include a regular key: dictation is `Ctrl+Alt+Space`.
 - **Per-app style**: pick a tone (Formal / Casual / Very Casual) per app category. The cleanup model adapts.
 - **Venue-aware**: Bulbul tells the cleanup model which app you're dictating into ("Windows Terminal" vs. "Outlook") so output formatting fits.
 - **Bullet-list detection**: enumerate items aloud, get a markdown bullet list out.
 - **Dictionary**: word substitutions (e.g. "groq" → "Groq") that fire after cleanup.
 - **Snippets**: triggers that expand (e.g. "my email" → real email address).
 - **Transforms**: per-text rewrites — Polish, Make Formal, Translate, Bulletize, or your own custom prompts. Bind to `Alt+1` through `Alt+9` by default, or record your own custom combo per transform.
-- **Command mode**: hold a separate hotkey and speak an instruction. With text selected it rewrites the selection; with nothing selected it writes what you ask at the cursor. Android: double-tap the bubble.
+- **Command mode**: hold a separate hotkey (`Alt+Win` on Windows, `Option+Command` on macOS, `Shift+Alt+C` on Linux) and speak an instruction. With text selected it rewrites the selection; with nothing selected it writes what you ask at the cursor. Android: double-tap the bubble.
 - **Tap to talk**: an alternative to holding the hotkey — one press starts recording, the next stops it. Tap to talk, Mouse mode and All lowercase are one click away on the thin strip at the right edge of the window.
 - **Mouse mode**: bind a mouse button (middle-click by default) to start and stop dictation, independent of any keyboard hotkey.
 - **Pill position and buttons** *(desktop)*: pin the floating overlay to the bottom-left, bottom-center, or bottom-right of the screen, and choose which buttons appear beside it.
@@ -95,7 +95,7 @@ The transcript types itself into whatever app has focus — your browser, VS Cod
 
 ## Privacy posture
 
-- **By default your audio is sent to Groq** for transcription. Audio is processed under Groq's privacy policy ([review it before dictating sensitive content](https://groq.com/privacy-policy)). If you choose an on-device model (desktop), your audio never leaves your computer; if you choose your own server or another cloud provider, it goes only there. Cleanup sends your text to whichever cleanup provider you pick.
+- **By default your audio is sent to Groq** for transcription. Audio is processed under Groq's privacy policy ([review it before dictating sensitive content](https://groq.com/privacy-policy)). If you choose an on-device model (desktop or Android), your audio never leaves your device; if you choose your own server or another cloud provider, it goes only there. Cleanup sends your text to whichever cleanup provider you pick.
 - **No Bulbul-owned server.** There is no backend storing your transcripts, hotkeys, or dictionary.
 - **All your dictation history lives locally** in `%APPDATA%\Bulbul\bulbul.db` (SQLite). Delete it anytime; back it up if you care.
 - **Anonymous usage stats** (counts, durations, error categories) are sent by default through bulbultypes.xyz, where every event is validated and rate-limited, so the maintainer can see what's used and what breaks. **Never** your transcripts, audio, dictionary, or which app you're typing into. Off-toggle in **Settings → Privacy**.
@@ -105,7 +105,7 @@ The transcript types itself into whatever app has focus — your browser, VS Cod
 ## Requirements
 
 - **Windows** 10/11 (x64), **macOS** 11+ (Apple Silicon or Intel), **Linux** (X11 or Wayland; `.deb` / `.rpm` / AppImage), or **Android** (arm64)
-- A **free Groq API key** — [console.groq.com](https://console.groq.com)
+- A **free Groq API key** — [console.groq.com](https://console.groq.com) — unless you use an on-device model, your own server or another provider
 - A microphone, and an internet connection unless you use an on-device model (Groq is cloud-hosted)
 
 ---

@@ -4,24 +4,31 @@ All notable changes to Bulbul are tracked here. Format follows [Keep a Changelog
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-25
+
 ### Added
 
-- **Command mode** — a second hold-to-talk hotkey (default Alt+Win on Windows and macOS, Shift+Alt+C on Linux, plus an optional mouse button; if dictation is already on Alt+Win, Command mode takes Ctrl+Win, and Bulbul asks before swapping them if you pick one the other holds) for speaking an instruction instead of dictating. With text selected, your instruction is applied to it and the result replaces it ("make this friendlier", "translate to Hindi"); with nothing selected, it does what you ask at the cursor ("write a short email asking for Friday off"). Your selection is only replaced once a result arrives. On Android, double-tap the bubble to start a command and tap once to run it. Uses whichever model handles cleanup and transforms.
-- **On-device transcription** — download a speech model once and dictate without the internet. On desktop, pick from nine models (Moonshine tiny, Parakeet TDT 110M and 0.6B v2, Whisper tiny, base, small and large-v3 turbo, Qwen3-ASR 0.6B, Omnilingual ASR 300M). On Android, four models that run faster than real time on a mid-range phone: Moonshine tiny, Parakeet 110M, Whisper tiny and Whisper base, run in their own process so a crash can't take the app down in the setup wizard or under Settings → Local models. Downloads resume if interrupted, are checked against published hashes, and check free disk space first. Models run in a separate small program, so a crash there can't take Bulbul down.
+- **Command mode** — a second hold-to-talk hotkey (default Alt+Win on Windows, Option+Command on macOS, Shift+Alt+C on Linux, plus an optional mouse button; Bulbul asks before swapping if you pick a hotkey that dictation already holds) for speaking an instruction instead of dictating. With text selected, your instruction is applied to it and the result replaces it ("make this friendlier", "translate to Hindi"); with nothing selected, it does what you ask at the cursor ("write a short email asking for Friday off"). Your selection is only replaced once a result arrives. On Android, double-tap the bubble to start a command and tap once to run it. Uses whichever model handles cleanup and transforms.
+- **On-device transcription** — download a speech model once and dictate without the internet. On desktop, pick from nine models (Moonshine tiny, Parakeet TDT 110M and 0.6B v2, Whisper tiny, base, small and large-v3 turbo, Qwen3-ASR 0.6B, Omnilingual ASR 300M). On Android, four models that run faster than real time on a mid-range phone: Moonshine tiny, Parakeet 110M, Whisper tiny and Whisper base. Pick one during setup or under Settings → Providers. Downloads resume if interrupted, are checked against published hashes, and check free disk space first. Models run in a separate small program, so a crash there can't take Bulbul down.
 - **Use your own server for transcription and cleanup** — point Bulbul at any OpenAI-compatible server (Ollama, whisper.cpp, LM Studio, or a cloud provider) from the same dialog. Keys are never sent over plain http outside your own network.
-- **Another cloud provider for cleanup**, with an OpenAI preset.
-- **Retry on Groq** — if a non-Groq transcription fails and you have a Groq key, that dictation is retried on Groq and you're told. Switch it off in the provider dialog.
+- **Other cloud providers, picked from a list.** For transcription: OpenAI, Deepgram, Google Gemini, Mistral, Together AI and Fireworks AI. For cleanup: OpenAI, Claude, Gemini, Mistral, OpenRouter and others, or type in any OpenAI-compatible address.
+- **Fix grammar.** A switch in Clean mode that also corrects plainly wrong grammar, in whichever language you speak. It never translates and never finishes a sentence for you. Off by default. Works on Android too.
+- **Themed icons.** Small clay icons across the app, on by default. Prefer plain ones? Switch them off in Settings → General → Look and feel.
+- **Retry on Groq** — if another provider fails during transcription or cleanup and you have a Groq key, that dictation is retried on Groq and you're told. Switch it off in the provider dialog.
 - **Add your own on-device model** from a folder of sherpa-onnx files (advanced), and choose how long an idle model stays in memory.
 - **All lowercase.** Everything Bulbul types comes out in small letters, with no capitals, whatever the cleanup mode. Switch it in Settings → General → Dictation, or from the strip on the right edge of the window. Works on Android too.
 - **Also copy to clipboard, now on Windows, macOS and Linux.** Keep every dictation, command and transform on the clipboard, so it is one paste away if it landed in the wrong place. Off by default: Bulbul puts back whatever you had copied. Switch it in Settings → General → Dictation. (Thanks to @marquitoeldulce, #11.)
 - **Choose the buttons on the pill.** Turn off the language, scratchpad and hide buttons that appear beside the pill when you hover it (Settings → General → Look and feel).
-- **Polish can be a modifier-only hotkey.** The polish hotkey no longer needs a letter key, so it can be a short chord like Shift+Win, the way dictation and Command mode already could.
+- **Polish can be a modifier-only hotkey.** The polish hotkey no longer needs a letter key, so on Windows and macOS it can be a short chord like Shift+Win, the way dictation and Command mode already could.
 - **Write to the developer from Settings.** The same message dialog as the note button beside Sponsor, now also in Settings → About → Help and support.
-- **A Hinglish language option** — everything romanized in Latin script instead of Devanagari. Alongside Hindi, English and Auto-detect, these are the only language choices; speech that sounds like Hindi or Urdu never comes out in Urdu script, no matter which of the two you pick.
+- **A Hinglish language option** — everything romanized in Latin script instead of Devanagari. It sits beside Auto-detect, English, Hindi and the other languages, and is one hover away on the pill.
 
 ### Changed
 
-- **Polish hotkey default is now Shift+Win** on Windows and macOS (Shift+Alt+Z on Linux), instead of Shift+Alt+P. Setups that already have a polish hotkey keep it. Holding Shift together with Ctrl+Win no longer starts dictation, because that is ambiguous with Shift+Win.
+- **A new setup on every system.** Each step now has its own illustration and fits the screen without scrolling. On macOS it also has its own microphone step. (Thanks to @Pskuntal1248, #9.)
+- **Android setup keeps Bulbul running.** It now walks you through your phone's battery setting, and Autostart on Xiaomi, Redmi and POCO phones, so the bubble doesn't disappear after a while. Setup also explains what the Accessibility service is used for before asking you to switch it on.
+- **Android has a new look**, with one Providers screen, shorter settings, and a banner that tells you if the Accessibility service has stopped.
+- **Polish hotkey default is now Shift+Win** on Windows, Option+X on macOS and Shift+Alt+Z on Linux, instead of Shift+Alt+P. Setups that already have a polish hotkey keep it. Holding Shift together with Ctrl+Win no longer starts dictation, because that is ambiguous with Shift+Win.
 - **Quick switches moved to a strip on the right edge.** Tap to talk, Mouse mode, Open at startup and Hide tray icon used to sit at the bottom of the sidebar. They are now icons on a thin strip at the right of the window that opens on hover, and it never opens by itself.
 - **Settings is reorganised into tabs.** General is split into Dictation, Look and feel, About you and Startup and tray; About into Updates and setup and Help and support; Tap to talk and Mouse mode sit under Hotkeys; the Account pane is merged into Providers. Cleanup mode now shows what each mode does to a sentence, and Privacy shows a live summary of where your audio and text go. Every button in About lines up in one aligned column.
 - **A new look for Home, Insights, Style, Transforms, Dictionary, Snippets and Scratchpad.** Flat pages that fit the default window without scrolling. Style shows the same sentence in each tone, Transforms shows its shortcuts as keys, and on the dark theme the wordmark and your name are gold. Dialogs match.
@@ -39,6 +46,9 @@ All notable changes to Bulbul are tracked here. Format follows [Keep a Changelog
 
 ### Fixed
 
+- **Your words no longer appear in the app's own log output** on Windows, macOS and Linux. Dictations, commands, transforms and corrections were written there for debugging, and some Linux systems keep that output in the system journal. Bulbul now logs only lengths and timings. Nothing was ever sent anywhere. Android has worked this way since 1.2.4.
+- **Mixed Hindi and English is no longer translated.** Cleanup keeps each half of the sentence in the language you said it in.
+- **Android: setup and the bubble work properly on tablets**, and the bubble shows up more reliably when you tap into a text field.
 - **macOS: the microphone is reopened when the input device changes**, and a denied microphone permission is reported instead of recording silence.
 - **macOS: the dashboard can be dragged by its header**, and the listening pill follows the screen you are dictating on.
 - **The empty Scratchpad and the Dictation settings pane no longer scroll** when everything fits.
@@ -278,7 +288,8 @@ The first public release. Everything below is in the box.
 - **Local SQLite** — dictation history, dictionary, snippets, transforms, notes all in `%APPDATA%\Bulbul\bulbul.db`
 - **Anonymous usage telemetry** — opt-out — counts, durations, error categories, mode and language. Never your transcripts, audio, dictionary, or the foreground app name. Toggleable in Settings → Privacy
 
-[Unreleased]: https://github.com/codedpool/bulbul/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/codedpool/bulbul/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/codedpool/bulbul/releases/tag/v1.3.0
 [1.2.3]: https://github.com/codedpool/bulbul/releases/tag/v1.2.3
 [1.2.2]: https://github.com/codedpool/bulbul/releases/tag/v1.2.2
 [1.2.1]: https://github.com/codedpool/bulbul/releases/tag/v1.2.1
