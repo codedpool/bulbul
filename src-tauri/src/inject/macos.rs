@@ -114,7 +114,14 @@ pub fn inject_text(text: &str, keep_clipboard: bool) -> Result<()> {
     let previous = read_pasteboard_text().ok().filter(|_| !keep_clipboard);
 
     let payload = text.to_string();
-    write_pasteboard_text_transient(&payload).context("writing transcript to pasteboard")?;
+    if keep_clipboard {
+        // The user asked for a copy, so it is written like any other copy:
+        // clipboard managers may record it.
+        write_pasteboard_text_plain(&payload)
+    } else {
+        write_pasteboard_text_transient(&payload)
+    }
+    .context("writing transcript to pasteboard")?;
 
     thread::sleep(CLIPBOARD_SETTLE);
 
@@ -139,6 +146,11 @@ pub fn inject_text(text: &str, keep_clipboard: bool) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Put `text` on the clipboard and leave it there.
+pub fn copy_text(text: &str) -> Result<()> {
+    write_pasteboard_text_plain(text)
 }
 
 /// Synthesize Cmd+V. Used by the Transform pipeline after writing

@@ -807,9 +807,26 @@ function GeneralDictation({ config, updateConfig }) {
         checked={!!config.lowercase_mode}
         onChange={(v) => updateConfig({ ...config, lowercase_mode: v })}
       />
+      {!IS_ANDROID && <CopyResultRow config={config} updateConfig={updateConfig} />}
       </Group>
       {IS_MAC && <MacAudioSettings config={config} updateConfig={updateConfig} />}
     </>
+  );
+}
+
+function CopyResultRow({ config, updateConfig }) {
+  return (
+    <ToggleRow
+      title="Also copy to clipboard"
+      hint="Keeps a copy of every dictation, one paste away."
+      info={
+        IS_ANDROID
+          ? "Handy if it landed in the wrong place. It replaces whatever you had copied."
+          : "Handy if it landed in the wrong place. Commands and Transforms are copied too. It replaces whatever you had copied; when this is off, Bulbul puts that back."
+      }
+      checked={config.copy_result_to_clipboard === true}
+      onChange={(v) => updateConfig({ ...config, copy_result_to_clipboard: v })}
+    />
   );
 }
 
@@ -1461,15 +1478,7 @@ function PanePersonalization({ config, updateConfig }) {
         checked={config.personalize_cleanup === true}
         onChange={(v) => updateConfig({ ...config, personalize_cleanup: v })}
       />
-      {IS_ANDROID && (
-        <ToggleRow
-          title="Also copy to clipboard"
-          hint="Keeps a copy of every dictation, one paste away."
-          info="Handy if it landed in the wrong place. It replaces whatever you had copied."
-          checked={config.copy_result_to_clipboard === true}
-          onChange={(v) => updateConfig({ ...config, copy_result_to_clipboard: v })}
-        />
-      )}
+      {IS_ANDROID && <CopyResultRow config={config} updateConfig={updateConfig} />}
       <ToggleRow
         title="Learn from my corrections"
         hint={`Remembers your edits and applies them next time.${learned ? ` ${learned >= 100 ? "100+" : learned} learned so far.` : ""}`}

@@ -13,6 +13,7 @@ All notable changes to Bulbul are tracked here. Format follows [Keep a Changelog
 - **Retry on Groq** — if a non-Groq transcription fails and you have a Groq key, that dictation is retried on Groq and you're told. Switch it off in the provider dialog.
 - **Add your own on-device model** from a folder of sherpa-onnx files (advanced), and choose how long an idle model stays in memory.
 - **All lowercase.** Everything Bulbul types comes out in small letters, with no capitals, whatever the cleanup mode. Switch it in Settings → General → Dictation, or from the strip on the right edge of the window. Works on Android too.
+- **Also copy to clipboard, now on Windows, macOS and Linux.** Keep every dictation, command and transform on the clipboard, so it is one paste away if it landed in the wrong place. Off by default: Bulbul puts back whatever you had copied. Switch it in Settings → General → Dictation. (Thanks to @marquitoeldulce, #11.)
 - **Choose the buttons on the pill.** Turn off the language, scratchpad and hide buttons that appear beside the pill when you hover it (Settings → General → Look and feel).
 - **Polish can be a modifier-only hotkey.** The polish hotkey no longer needs a letter key, so it can be a short chord like Shift+Win, the way dictation and Command mode already could.
 - **Write to the developer from Settings.** The same message dialog as the note button beside Sponsor, now also in Settings → About → Help and support.

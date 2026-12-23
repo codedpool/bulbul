@@ -74,6 +74,9 @@ const CLIPBOARD_POST_COMBO: Duration = Duration::from_millis(150);
 // screen flicker.
 const WL_CLIPBOARD_SETTLE: Duration = Duration::from_millis(60);
 const WL_POST_COMBO: Duration = Duration::from_millis(90);
+/// Wait between typing the last character and copying the result, when the
+/// user keeps results on the clipboard.
+const COPY_AFTER_TYPING: Duration = Duration::from_millis(150);
 
 #[derive(Clone, Copy)]
 enum Combo {
@@ -128,10 +131,12 @@ fn tool_install_hint() -> String {
     }
 }
 
-/// Linux types through uinput where available and otherwise goes through
-/// wl-copy/xclip, so there is no post-paste clipboard restore to skip — the
-/// `keep_clipboard` flag (config `copy_result_to_clipboard`) is a no-op here.
-pub fn inject_text(text: &str, _keep_clipboard: bool) -> Result<()> {
+/// Put `text` into the focused app.
+///
+/// `keep_clipboard` (config `copy_result_to_clipboard`) leaves the text on the
+/// clipboard afterwards. The paste paths skip putting the old contents back;
+/// direct typing never touches the clipboard, so there it is copied separately.
+pub fn inject_text(text: &str, keep_clipboard: bool) -> Result<()> {
     if text.is_empty() {
         return Ok(());
     }
@@ -145,7 +150,21 @@ pub fn inject_text(text: &str, _keep_clipboard: bool) -> Result<()> {
     // through to the clipboard path below, which is layout/Unicode safe.
     if super::linux_uinput::is_ready() {
         match super::linux_uinput::type_text(text) {
-            Ok(()) => return Ok(()),
+            Ok(()) => {
+                if keep_clipboard {
+                    // Off-thread and after a short wait: on GNOME, wl-copy
+                    // briefly takes focus, which must not happen while the
+                    // app is still receiving the last typed characters.
+                    let text = text.to_string();
+                    thread::spawn(move || {
+                        thread::sleep(COPY_AFTER_TYPING);
+                        if let Err(e) = copy_text(&text) {
+                            tracing::warn!("couldn't copy the result to the clipboard: {e:#}");
+                        }
+                    });
+                }
+                return Ok(());
+            }
             Err(e) => {
                 tracing::info!("uinput direct typing unavailable ({e}); using clipboard paste");
             }
@@ -159,10 +178,31 @@ pub fn inject_text(text: &str, _keep_clipboard: bool) -> Result<()> {
     // would rewrite the clipboard via arboard and clobber the good
     // wl-copy selection, so we don't.
     if is_wayland() {
-        inject_text_wayland(text)
+        inject_text_wayland(text, keep_clipboard)
     } else {
-        inject_text_x11(text)
+        inject_text_x11(text, keep_clipboard)
     }
+}
+
+/// Put `text` on the clipboard and leave it there. Uses wl-copy on Wayland for
+/// the same reason the paste path does; elsewhere the arboard handle is kept
+/// alive, because on X11 the text is gone once its last owner is dropped
+/// (unless the desktop runs a clipboard manager).
+pub fn copy_text(text: &str) -> Result<()> {
+    if wayland_clipboard_available() {
+        return wl_copy_write(text);
+    }
+    let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
+    clipboard.set_text(text.to_string()).context("writing to clipboard")?;
+    hold_clipboard(clipboard);
+    Ok(())
+}
+
+/// Keeps serving the text last put on the clipboard until something replaces it.
+fn hold_clipboard(clipboard: arboard::Clipboard) {
+    static HELD: std::sync::Mutex<Option<arboard::Clipboard>> = std::sync::Mutex::new(None);
+    let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+    *held = Some(clipboard);
 }
 
 /// uinput first, in EVERY session — not just Wayland. The kernel virtual
@@ -241,7 +281,7 @@ fn wayland_keystroke_tool() -> Option<WaylandTool> {
     }
 }
 
-fn inject_text_wayland(text: &str) -> Result<()> {
+fn inject_text_wayland(text: &str, keep_clipboard: bool) -> Result<()> {
     // Clipboard via wl-copy if available, else fall back to arboard.
     // This choice matters more than it looks: wl-copy forks a process
     // that *holds* the Wayland selection, so the paste target can read
@@ -260,7 +300,9 @@ fn inject_text_wayland(text: &str) -> Result<()> {
         );
     }
 
-    let previous = if use_wl_copy {
+    let previous = if keep_clipboard {
+        None
+    } else if use_wl_copy {
         wl_paste_read().ok()
     } else {
         arboard::Clipboard::new()
@@ -274,6 +316,9 @@ fn inject_text_wayland(text: &str) -> Result<()> {
     } else {
         let mut clipboard = arboard::Clipboard::new().context("opening arboard clipboard")?;
         clipboard.set_text(payload.clone()).context("arboard write")?;
+        if keep_clipboard {
+            hold_clipboard(clipboard);
+        }
     }
 
     // A short settle before the combo, a short wait after for the app to
@@ -488,7 +533,7 @@ pub fn wayland_clipboard_write(text: &str) -> Result<()> {
 
 // === X11 path =============================================================
 
-fn inject_text_x11(text: &str) -> Result<()> {
+fn inject_text_x11(text: &str, keep_clipboard: bool) -> Result<()> {
     let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
     let previous = clipboard.get_text().ok();
 
@@ -506,14 +551,19 @@ fn inject_text_x11(text: &str) -> Result<()> {
     // auto-typing silently fail on X11.
     thread::sleep(CLIPBOARD_POST_COMBO);
 
-    drop(clipboard);
+    if keep_clipboard {
+        hold_clipboard(clipboard);
+        return Ok(());
+    }
     if let Some(prev) = previous {
+        // The handle moves into the thread: dropping it first would empty the
+        // clipboard on desktops without a clipboard manager, and the check
+        // below would then never match.
         thread::spawn(move || {
             thread::sleep(CLIPBOARD_RESTORE_DELAY);
-            let Ok(mut cb) = arboard::Clipboard::new() else { return };
-            if let Ok(current) = cb.get_text() {
-                if current == payload {
-                    let _ = cb.set_text(prev);
+            if let Ok(current) = clipboard.get_text() {
+                if current == payload && clipboard.set_text(prev).is_ok() {
+                    hold_clipboard(clipboard);
                 }
             }
         });

@@ -4137,8 +4137,12 @@ async fn transform_pipeline(app: AppHandle, cfg: Config, transform: Option<db::T
     // Drop the pipeline's clipboard handle so the background restore can
     // open its own. Then async-defer the 250ms wait + restore. Safety
     // guard: only restore if the clipboard still holds our paste — that
-    // way nothing the user copies in between gets overwritten.
+    // way nothing the user copies in between gets overwritten. When results
+    // are kept on the clipboard there is nothing to put back.
     drop(clipboard);
+    if cfg.copy_result_to_clipboard {
+        return;
+    }
     // Wayland: output was typed directly and never went through the
     // clipboard, but we cleared the clipboard during capture — put the
     // user's original contents back (best-effort, after a short delay).
@@ -4152,9 +4156,7 @@ async fn transform_pipeline(app: AppHandle, cfg: Config, transform: Option<db::T
         }
         return;
     }
-    // With `copy_result_to_clipboard` the transformed text stays on the
-    // clipboard, same as a dictation would.
-    if let Some(orig) = original.filter(|_| !cfg.copy_result_to_clipboard) {
+    if let Some(orig) = original {
         let our_paste = final_text;
         thread::spawn(move || {
             thread::sleep(Duration::from_millis(250));
@@ -4571,6 +4573,13 @@ async fn process_pipeline(
         bulbul_foreground,
         meta.foreground_app
     );
+    // Text that goes to one of Bulbul's own windows never passes through
+    // inject_text, so the copy is made here.
+    if cfg.copy_result_to_clipboard && (route_to_standalone || route_to_main) {
+        if let Err(e) = inject::copy_text(&final_text) {
+            tracing::warn!("couldn't copy the result to the clipboard: {e:#}");
+        }
+    }
     if route_to_standalone {
         // Nudge the standalone forward so the user actually sees the
         // text land — otherwise a scratchpad tucked behind another

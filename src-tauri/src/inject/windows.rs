@@ -63,6 +63,12 @@ pub fn inject_text(text: &str, keep_clipboard: bool) -> Result<()> {
     Ok(())
 }
 
+/// Put `text` on the clipboard and leave it there.
+pub fn copy_text(text: &str) -> Result<()> {
+    let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
+    clipboard.set_text(text.to_string()).context("writing to clipboard")
+}
+
 pub fn send_ctrl_v() -> Result<()> {
     send_ctrl_combo(VK_V)
 }
