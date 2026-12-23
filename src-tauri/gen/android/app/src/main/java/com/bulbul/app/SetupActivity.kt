@@ -1038,7 +1038,7 @@ class SetupActivity : Activity() {
             sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         val body = SpannableStringBuilder().apply {
-            append("Bulbul is a voice dictation app. To type what you say into other apps, it needs Android\u2019s Accessibility service. Here is exactly what that involves.\n\n")
+            append("Bulbul is a voice typing accessibility tool for people who find typing painful, tiring or difficult, for example because of RSI, arthritis or limited hand movement. To type what you say into other apps, it needs Android\u2019s Accessibility service. Here is exactly what that involves.\n\n")
             heading(this, "What Bulbul does with it")
             append("\u2022 Notices when you tap into a text field in another app, so the floating bubble can appear.\n")
             append("\u2022 Reads the text already in that field, so your dictation is typed at the cursor, and keeps reading it for up to 12 seconds afterwards to notice if you fix a word by hand.\n")
