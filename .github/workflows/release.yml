@@ -72,6 +72,17 @@ jobs:
             libasound2-dev \
             patchelf
 
+      - name: Place the AppImage launcher with permissions every user can run
+        if: matrix.platform == 'ubuntu-22.04'
+        # The bundler saves this file as 0770, so an AppImage mounted by one
+        # user can't be started by another (sandboxes, the AppImage catalog's
+        # test). It skips its own download when the file is already there.
+        run: |
+          mkdir -p ~/.cache/tauri
+          curl -fsSL --retry 3 -o ~/.cache/tauri/AppRun-x86_64 https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          echo "f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f  $HOME/.cache/tauri/AppRun-x86_64" | sha256sum -c
+          chmod 755 ~/.cache/tauri/AppRun-x86_64
+
       - name: Install frontend dependencies
         run: npm install
 

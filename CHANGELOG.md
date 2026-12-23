@@ -49,6 +49,7 @@ All notable changes to Bulbul are tracked here. Format follows [Keep a Changelog
 - **Your words no longer appear in the app's own log output** on Windows, macOS and Linux. Dictations, commands, transforms and corrections were written there for debugging, and some Linux systems keep that output in the system journal. Bulbul now logs only lengths and timings. Nothing was ever sent anywhere. Android has worked this way since 1.2.4.
 - **Mixed Hindi and English is no longer translated.** Cleanup keeps each half of the sentence in the language you said it in.
 - **Android: setup and the bubble work properly on tablets**, and the bubble shows up more reliably when you tap into a text field.
+- **Linux AppImage: the icon now shows in file managers and AppImage installers**, and the app can be started by a different user than the one who opened the AppImage.
 - **macOS: the microphone is reopened when the input device changes**, and a denied microphone permission is reported instead of recording silence.
 - **macOS: the dashboard can be dragged by its header**, and the listening pill follows the screen you are dictating on.
 - **The empty Scratchpad and the Dictation settings pane no longer scroll** when everything fits.
