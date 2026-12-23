@@ -691,6 +691,20 @@ function App() {
               </label>
               <label
                 className="sidebar-toggle-row"
+                title="Keep each dictated text on the clipboard after it is pasted. If a paste lands in the wrong place, just press Ctrl+V. Off: your previous clipboard content is restored after each dictation."
+              >
+                <span className="sidebar-toggle-label">Keep on clipboard</span>
+                <span className={`toggle ${config.copy_result_to_clipboard ? "on" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={!!config.copy_result_to_clipboard}
+                    onChange={(e) => updateConfig({ ...config, copy_result_to_clipboard: e.target.checked })}
+                  />
+                  <span className="toggle-thumb" />
+                </span>
+              </label>
+              <label
+                className="sidebar-toggle-row"
                 title="When on, the dashboard pops up at startup. When off, Bulbul boots silently to the tray — the pill still appears when you dictate."
               >
                 <span className="sidebar-toggle-label">Open at startup</span>

@@ -12,14 +12,18 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 /// Inject text into the focused application via clipboard + Ctrl+V.
 /// This is more reliable than per-character SendInput across web apps,
 /// autocomplete-aware editors (VS Code, Notion), and rich-text fields.
-pub fn inject_text(text: &str) -> Result<()> {
+///
+/// `keep_clipboard` (config `copy_result_to_clipboard`) leaves the pasted
+/// text on the clipboard instead of restoring the user's previous content,
+/// so a paste that landed in the wrong window is one Ctrl+V away.
+pub fn inject_text(text: &str, keep_clipboard: bool) -> Result<()> {
     if text.is_empty() {
         return Ok(());
     }
 
     let mut clipboard = arboard::Clipboard::new().context("opening clipboard")?;
     // Best-effort: preserve previous text clipboard content and restore after paste.
-    let previous = clipboard.get_text().ok();
+    let previous = clipboard.get_text().ok().filter(|_| !keep_clipboard);
 
     let payload = text.to_string();
     clipboard

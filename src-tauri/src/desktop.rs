@@ -3744,7 +3744,8 @@ async fn transform_pipeline(app: AppHandle, cfg: Config, transform: Option<db::T
     // makes dictation reliable here; use it for transforms too.
     #[cfg(target_os = "linux")]
     let inject_result: Result<(), String> =
-        inject::inject_text(&final_text).map_err(|e| format!("{e:#}"));
+        inject::inject_text(&final_text, cfg.copy_result_to_clipboard)
+            .map_err(|e| format!("{e:#}"));
     #[cfg(not(target_os = "linux"))]
     let inject_result: Result<(), String> =
         clipboard_set_and_paste(&mut clipboard, &final_text).await;
@@ -3791,7 +3792,9 @@ async fn transform_pipeline(app: AppHandle, cfg: Config, transform: Option<db::T
         }
         return;
     }
-    if let Some(orig) = original {
+    // With `copy_result_to_clipboard` the transformed text stays on the
+    // clipboard, same as a dictation would.
+    if let Some(orig) = original.filter(|_| !cfg.copy_result_to_clipboard) {
         let our_paste = final_text;
         thread::spawn(move || {
             thread::sleep(Duration::from_millis(250));
@@ -4180,7 +4183,7 @@ async fn process_pipeline(
         let _ = app.emit_to("scratchpad", "scratchpad-append", final_text.clone());
     } else if route_to_main {
         let _ = app.emit_to("main", "bulbul-focused-insert", final_text.clone());
-    } else if let Err(e) = inject::inject_text(&final_text) {
+    } else if let Err(e) = inject::inject_text(&final_text, cfg.copy_result_to_clipboard) {
         tracing::error!("inject failed: {e:#}");
         emit_status(&app, "error", Some(format!("Inject: {e:#}")));
         // On Linux every inject path writes the clipboard before the

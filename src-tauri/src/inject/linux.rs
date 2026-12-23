@@ -128,7 +128,10 @@ fn tool_install_hint() -> String {
     }
 }
 
-pub fn inject_text(text: &str) -> Result<()> {
+/// Linux types through uinput where available and otherwise goes through
+/// wl-copy/xclip, so there is no post-paste clipboard restore to skip — the
+/// `keep_clipboard` flag (config `copy_result_to_clipboard`) is a no-op here.
+pub fn inject_text(text: &str, _keep_clipboard: bool) -> Result<()> {
     if text.is_empty() {
         return Ok(());
     }
