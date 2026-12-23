@@ -511,7 +511,7 @@ pub async fn transcribe(
             Ok(body) => match serde_json::from_str::<TranscriptionResponse>(&body) {
                 Ok(parsed) => return Ok(parsed.text.trim().to_string()),
                 Err(e) => {
-                    tracing::warn!("STT: model {model} gave unparseable body ({e:#}): {body}; trying next");
+                    tracing::warn!("STT: model {model} gave unparseable body ({e:#}, {} bytes); trying next", body.len());
                     last_err = Some(anyhow!("STT parse error: {e}"));
                     continue;
                 }
@@ -819,8 +819,6 @@ async fn cleanup_attempt(
         };
         let make = || target.auth(client.post(url.as_str()).json(&request));
 
-        // TEMP(v1.2.0-eval): time the cleanup call to compare candidate models
-        // on real dictation. Strip before shipping.
         let started = std::time::Instant::now();
         let body = match send_once(make).await {
             Ok(b) => b,
@@ -832,7 +830,7 @@ async fn cleanup_attempt(
         let parsed: ChatResponse = match serde_json::from_str(&body) {
             Ok(p) => p,
             Err(e) => {
-                tracing::warn!("cleanup: model {model} gave unparseable body ({e:#}): {body}; trying next");
+                tracing::warn!("cleanup: model {model} gave unparseable body ({e:#}, {} bytes); trying next", body.len());
                 continue;
             }
         };
@@ -855,14 +853,12 @@ async fn cleanup_attempt(
             continue;
         }
 
-        // TEMP(v1.2.0-eval): per-dictation record for model comparison. Strip before shipping.
+        // Never log the words themselves: on Linux this output can end up in
+        // the system journal. Same rule for every log line in the app.
         tracing::debug!(
-            "[EVAL] model={} mode={:?} {}ms\n  RAW:     {:?}\n  CLEANED: {:?}",
-            model,
+            "cleanup: model={model} mode={:?} {}ms",
             cfg.mode,
-            started.elapsed().as_millis(),
-            transcript.trim(),
-            cleaned
+            started.elapsed().as_millis()
         );
 
         // Expansion guard: cleanup should preserve length almost exactly. A 2×
@@ -883,7 +879,7 @@ async fn cleanup_attempt(
         // it. Requires both a tell-tale opening AND low overlap with the raw.
         if looks_like_answer_back(&cleaned, transcript) {
             tracing::warn!(
-                "cleanup answer-back guard tripped ({model}): raw={transcript:?} cleaned={cleaned:?}. Falling back to raw transcript."
+                "cleanup answer-back guard tripped ({model}). Falling back to raw transcript."
             );
             return CleanupAttempt::GuardTripped;
         }

@@ -116,7 +116,9 @@ fn run_watch(injected: &str, app: Option<&str>, db: &db::Db) {
     match extract_correction(injected, &before, &latest) {
         Some(corrected) => {
             tracing::info!(
-                "correction-watch: learned app={app:?}\n  injected:  {injected:?}\n  corrected: {corrected:?}"
+                "correction-watch: learned a correction, app={app:?} ({} -> {} chars)",
+                injected.chars().count(),
+                corrected.chars().count()
             );
             if let Err(e) = db::add_correction(db, injected, &corrected, app) {
                 tracing::warn!("correction-watch: failed to store correction: {e:#}");

@@ -227,8 +227,8 @@ pub async fn run(
         return;
     }
     tracing::info!(
-        "command: instruction={:?} selection={} chars",
-        instruction.chars().take(120).collect::<String>(),
+        "command: instruction={} chars selection={} chars",
+        instruction.chars().count(),
         selected.as_deref().map(|s| s.chars().count()).unwrap_or(0)
     );
 
@@ -367,10 +367,14 @@ mod tests {
     #[test]
     fn the_hotkey_is_empty_when_the_feature_is_off() {
         let mut cfg = Config::default();
-        assert_eq!(hotkey(&cfg).key.as_deref(), Some("C"));
-        assert!(hotkey(&cfg).shift && hotkey(&cfg).alt);
+        // Alt+Win on Windows and macOS, Shift+Alt+C on Linux (config.rs).
+        assert!(hotkey(&cfg).alt);
+        #[cfg(target_os = "linux")]
+        assert!(hotkey(&cfg).shift && hotkey(&cfg).key.as_deref() == Some("C"));
+        #[cfg(not(target_os = "linux"))]
+        assert!(hotkey(&cfg).meta && hotkey(&cfg).key.is_none());
         cfg.command_mode_enabled = false;
-        assert!(hotkey(&cfg).key.is_none());
+        assert!(hotkey(&cfg).key.is_none() && !hotkey(&cfg).alt);
         assert!(mouse_button(&cfg).is_none());
     }
 

@@ -4040,10 +4040,9 @@ async fn transform_pipeline(app: AppHandle, cfg: Config, transform: Option<db::T
     }
     let input_chars = selected.chars().count();
     tracing::info!(
-        "transform[{}] input ({} chars): {:?}",
+        "transform[{}] input ({} chars)",
         transform_name,
-        selected.len(),
-        selected.chars().take(200).collect::<String>()
+        input_chars
     );
 
     let db = app.state::<AppState>().db.clone();
@@ -4068,11 +4067,7 @@ async fn transform_pipeline(app: AppHandle, cfg: Config, transform: Option<db::T
         }
     };
     let t_llm_ms = t_llm_start.elapsed().as_millis() as u64;
-    tracing::info!(
-        "transform output ({} chars): {:?}",
-        polished.len(),
-        polished.chars().take(200).collect::<String>()
-    );
+    tracing::info!("transform output ({} chars)", polished.chars().count());
     if let Some(t) = &transform {
         let _ = db::bump_transform_hits(&db, t.id);
     }
@@ -4342,9 +4337,9 @@ async fn process_pipeline(
         }
     };
     let t_stt_ms = t_stt_start.elapsed().as_millis() as u64;
-    tracing::debug!("raw transcript: {transcript}");
+    tracing::debug!("raw transcript: {} chars", transcript.chars().count());
     if transcript.trim().is_empty() || groq::is_likely_hallucination(&transcript) {
-        tracing::info!("dropping likely-hallucinated transcript: {transcript:?}");
+        tracing::info!("dropping likely-hallucinated transcript ({} chars)", transcript.chars().count());
         // Persist the rejected transcript so users can see WHAT Whisper
         // returned when their hotkey produced no output. If history shows
         // "thanks for watching" / "thank you" / "music", that's diagnostic
@@ -4466,7 +4461,7 @@ async fn process_pipeline(
         }
     };
     let t_cleanup_ms = t_cleanup_start.elapsed().as_millis() as u64;
-    tracing::debug!("cleaned: {cleaned}");
+    tracing::debug!("cleaned: {} chars", cleaned.chars().count());
 
     let t_local_start = Instant::now();
     let regex_cache = app.state::<AppState>().regex_cache.clone();
