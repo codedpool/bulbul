@@ -449,8 +449,8 @@ pub struct Config {
     #[serde(default = "default_learn_corrections")]
     pub learn_corrections: bool,
 
-    /// Android: also put every finished dictation on the clipboard, so it is
-    /// one paste away if it landed somewhere unexpected. Off by default.
+    /// Also keep every finished dictation on the clipboard, so it is one
+    /// paste away if it landed somewhere unexpected. Off by default.
     #[serde(default = "default_copy_result_to_clipboard")]
     pub copy_result_to_clipboard: bool,
 

@@ -98,7 +98,12 @@ extern "C" {
 
 // ----- Public API ----------------------------------------------------------
 
-pub fn inject_text(text: &str) -> Result<()> {
+/// Inject text into the focused application via clipboard + Cmd+V.
+///
+/// `keep_clipboard` (config `copy_result_to_clipboard`) leaves the pasted
+/// text on the clipboard instead of restoring the user's previous content,
+/// so a paste that landed in the wrong window is one Cmd+V away.
+pub fn inject_text(text: &str, keep_clipboard: bool) -> Result<()> {
     if text.is_empty() {
         return Ok(());
     }
@@ -106,7 +111,7 @@ pub fn inject_text(text: &str) -> Result<()> {
     // Snapshot existing clipboard before we overwrite. None means the
     // pasteboard was empty (or held non-string content) — we just skip
     // the restore in that case.
-    let previous = read_pasteboard_text().ok();
+    let previous = read_pasteboard_text().ok().filter(|_| !keep_clipboard);
 
     let payload = text.to_string();
     write_pasteboard_text_transient(&payload).context("writing transcript to pasteboard")?;

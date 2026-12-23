@@ -270,7 +270,8 @@ pub async fn run(
     // The result is pasted as returned: no dictionary or snippet pass, no
     // dictation formatting. With text selected the paste replaces it.
     #[cfg(target_os = "linux")]
-    let pasted: Result<(), String> = inject::inject_text(&result).map_err(|e| format!("{e:#}"));
+    let pasted: Result<(), String> =
+        inject::inject_text(&result, cfg.copy_result_to_clipboard).map_err(|e| format!("{e:#}"));
     #[cfg(not(target_os = "linux"))]
     let pasted: Result<(), String> = if clipboard.is_some() {
         crate::clipboard_set_and_paste(&mut clipboard, &result).await
@@ -320,8 +321,12 @@ pub async fn run(
     );
 
     // Put the user's clipboard back after the paste has landed, but only if it
-    // still holds our result (so nothing they copied meanwhile is lost).
+    // still holds our result (so nothing they copied meanwhile is lost). When
+    // results are kept on the clipboard there is nothing to put back.
     drop(clipboard);
+    if cfg.copy_result_to_clipboard {
+        return;
+    }
     #[cfg(target_os = "linux")]
     if use_wl {
         if let Some(orig) = original {
