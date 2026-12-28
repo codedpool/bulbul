@@ -5162,9 +5162,8 @@ html:not(.platform-android) .ico-img {
   width: 28px;
   height: 28px;
   /* Drawn larger than the row it sits in: the margin cancels the extra, so the
-     rows keep their original height and the menu can grow (it gains Note Taker
-     and Meeting Helper) without ever needing more room. The side margins do the
-     same for width, so labels like "Meeting Helper" keep their one line. */
+     rows keep their original height and the menu never needs more room. The side
+     margins do the same for width, so longer labels keep their one line. */
   margin: -6px;
   box-sizing: border-box;
   border-radius: 9px;

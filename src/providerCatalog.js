@@ -26,8 +26,8 @@ export const STT_PROVIDERS = [
   { id: "gemini", icon: "gemini", name: "Google Gemini", url: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-transcribe-1", keyUrl: "https://aistudio.google.com/apikey" },
 ];
 
-// Cleanup: services that accept the OpenAI /chat/completions request. Same
-// providers the Note Taker's Ask box offers, plus the fast inference hosts.
+// Cleanup: services that accept the OpenAI /chat/completions request. The
+// well-known providers, plus the fast inference hosts.
 export const LLM_PROVIDERS = [
   { id: "openai", icon: "openai", name: "OpenAI", url: "https://api.openai.com/v1", model: "gpt-4o-mini", keyUrl: "https://platform.openai.com/api-keys" },
   { id: "anthropic", icon: "anthropic", name: "Anthropic (Claude)", url: "https://api.anthropic.com/v1", model: "claude-haiku-5-5", keyUrl: "https://console.anthropic.com/settings/keys" },
